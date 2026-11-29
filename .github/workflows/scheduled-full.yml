@@ -39,6 +39,18 @@ on:
           - ASAPSettings
           - TMSOnboarding
 
+# Shared with every workflow that tests the same environment: staging slows
+# sharply under test load (login page 1.7s idle, 6.4s median with one
+# 4-worker run, 10-24s with two overlapping runs; measured 2026-11-29), so
+# runs against it queue instead of overlapping. GitHub keeps one run in
+# progress and ONE pending per group: a newer run replaces (cancels) a
+# pending one, so re-run a cancelled check if that happens.
+# Workflow-level, not job-level: a job-level group would queue this workflow's
+# own matrix legs against each other and cancel the middle one.
+concurrency:
+  group: e2e-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
 jobs:
   # Check if secrets are configured
   check-secrets:

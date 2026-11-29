@@ -132,6 +132,11 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ---
 
+### Staging load
+Every workflow that tests staging (the `test` job in `playwright.yml`, `scheduled-staging.yml`, `scheduled-full.yml`, `qa-agent.yml` on staging) shares the **`e2e-staging`** concurrency group, so they queue instead of overlapping, and CI runs against staging use **2 workers**. Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10–24s with two overlapping runs). GitHub keeps one run in progress and one pending per group; a newer run replaces a pending one, which then shows as cancelled.
+
+---
+
 ## Running Workflows Manually
 
 ### Via GitHub UI
