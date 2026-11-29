@@ -46,7 +46,13 @@ export default defineConfig({
   retries: isCI ? 1 : 1,
 
   // Worker configuration - more workers locally, fewer in CI for stability
-  workers: isCI ? 4 : 4,
+  // 2 workers when CI tests staging: one 4-worker run alone pushed staging's
+  // login page from 1.7s to 6.4s median / 14s worst; 2 workers kept it at
+  // 2.9s / 7.6s for ~30% more run time (measured 2026-11-29). Locally and on
+  // other environments keep 4. PW_WORKERS overrides either.
+  workers: process.env.PW_WORKERS
+    ? Number(process.env.PW_WORKERS)
+    : isCI && ENV === "staging" ? 2 : 4,
 
   // Per-test timeout. Kept ABOVE navigationTimeout (NAVIGATION) so a single
   // slow navigation under full-suite parallel load on staging leaves headroom
