@@ -11,6 +11,11 @@ name: QA Agent (report-only)
 #     denied; everything not allowlisted is auto-denied via --permission-mode dontAsk);
 #   - credentials reach the agent only as env vars for its test runs; reading
 #     .env*, auth state and /proc is denied;
+#   - shell grep/rg/find are denied too: Claude Code runs read-only shell
+#     commands without an allowlist entry, and a recursive `grep -r` on a parent
+#     folder skipped the Read(...) deny rules (tested on CLI 2.1.332; cat/head
+#     of a denied path and env/printenv were already refused). The Grep and
+#     Glob tools honour the deny rules, so the agent searches with those;
 #   - production is never a target (input choice + guard step).
 #   - the full transcript (every tool call, its output, refused calls) is kept,
 #     but only after .github/scripts/qa_agent_transcript.py redacts every
@@ -352,6 +357,7 @@ jobs:
           - Do NOT edit or create files, open branches or pull requests, or create or comment on issues. Skip Step 4 (test authoring), Step 5 (bug hunting) and the PR/issue parts of Steps 3 and 6.
           - Still classify every failure (APP_BUG / TEST_OUTDATED / LOCATOR_BROKEN / FLAKY / ENV_ISSUE / NEEDS_HUMAN) and state the action you WOULD take.
           - build_version was already read from the deployed page by the workflow. Use it as given; fetching pages yourself isn't permitted here, so don't try. Your own transcript file in agent-runs/ is being written as you work; it is not a previous run.
+          - Search and list files with your Grep, Glob and Read tools. Shell grep/rg/find are refused, and so is piping test output into another command; run the test command on its own and read its output or the report files.
           - Run tests only with `npx playwright test --project=chromium ...`. The environment is fixed by the workflow (ENV and BASE_URL are already set); never override them. Login is handled by the setup project.
           - Time: this run is stopped at 28 minutes. Stop running tests by about 20 minutes and write the report, even if triage is incomplete (say what's left).
           EOF
@@ -404,6 +410,7 @@ jobs:
               "Bash(git -C app-src log:*)" "Bash(git -C app-src diff:*)" "Bash(git -C app-src show:*)" \
             --disallowedTools "Edit" "Write" "NotebookEdit" "WebFetch" "WebSearch" \
               "Read(./.env*)" "Read(./playwright/.auth/**)" "Read(//proc/**)" \
+              "Bash(grep:*)" "Bash(egrep:*)" "Bash(fgrep:*)" "Bash(rg:*)" "Bash(find:*)" \
             < /dev/null > "$RAW" || rc=$?
           if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then
             echo "::warning::The agent was stopped at the 28-minute limit; keeping its partial transcript."
