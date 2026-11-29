@@ -102,99 +102,108 @@ test.describe("ASAP Organization Settings Tests @asap @settings", () => {
     }
   });
 
-  test("ORG-EDIT-002: Edit & update Organization Name succeeds and persists @crud @manager", async () => {
-    // Five loads of the heavy settings page (reset, edit, verify, restore,
-    // verify) plus a possible mid-test re-login don't fit the default 90s: the
-    // first run with restore-first timed out inside the final restore.
-    test.setTimeout(180_000);
+  // ORG-EDIT-002 renames the shared org (to "<name> QA") and restores it, while
+  // 003/004 compare the exact name before and after. Under fullyParallel they
+  // ran at the same time on different workers: 003 read "Automated OD ASAP",
+  // then 002's rename, and failed (main push run, 2026-11-29). mode "default"
+  // runs this group in order on one worker; the rest of the file stays parallel.
+  test.describe("Org name edits (one at a time)", () => {
+    test.describe.configure({ mode: "default" });
 
-    // Restore to the canonical name, NOT whatever is displayed. Reading the
-    // displayed name as "original" let failed restores stack suffixes: staging
-    // ended up as "Automated OD ASAP QA QA QA QA" (2026-11-27).
-    const original = ASAP_ORG_CONFIG.name;
-    const edited = `${original} QA`;
+    test("ORG-EDIT-002: Edit & update Organization Name succeeds and persists @crud @manager", async () => {
+      // Five loads of the heavy settings page (reset, edit, verify, restore,
+      // verify) plus a possible mid-test re-login don't fit the default 90s: the
+      // first run with restore-first timed out inside the final restore.
+      test.setTimeout(180_000);
 
-    // Start from the canonical name too, in case an earlier run left it changed.
-    await restoreOrgName(original);
+      // Restore to the canonical name, NOT whatever is displayed. Reading the
+      // displayed name as "original" let failed restores stack suffixes: staging
+      // ended up as "Automated OD ASAP QA QA QA QA" (2026-11-27).
+      const original = ASAP_ORG_CONFIG.name;
+      const edited = `${original} QA`;
 
-    let testError: unknown;
-    try {
-      // Edit -> Update -> success (modal closes)
-      await orgSettingsPage.openEditModal();
-      await orgSettingsPage.setOrgName(edited);
-      await orgSettingsPage.clickUpdate();
-      await orgSettingsPage.expectUpdateSuccess();
+      // Start from the canonical name too, in case an earlier run left it changed.
+      await restoreOrgName(original);
 
-      // Persisted: reload the Organization settings and verify the new name
+      let testError: unknown;
+      try {
+        // Edit -> Update -> success (modal closes)
+        await orgSettingsPage.openEditModal();
+        await orgSettingsPage.setOrgName(edited);
+        await orgSettingsPage.clickUpdate();
+        await orgSettingsPage.expectUpdateSuccess();
+
+        // Persisted: reload the Organization settings and verify the new name
+        await settingsPage.navigateToSettings(baseUrl);
+        await settingsPage.clickTab("Organization");
+        expect(await orgSettingsPage.getDisplayedOrgName()).toBe(edited);
+      } catch (e) {
+        testError = e;
+      }
+
+      // Always restore — and don't let a restore failure hide the test's own error
+      // (a throwing `finally` used to mask it).
+      try {
+        await restoreOrgName(original);
+      } catch (restoreError) {
+        if (!testError) throw restoreError;
+        throw new Error(
+          `${(testError as Error).message}\n\n` +
+            `ALSO: restoring the organization name to "${original}" failed — fix it on staging by hand:\n` +
+            `${(restoreError as Error).message}`
+        );
+      }
+      if (testError) throw testError;
+    });
+
+    /**
+     * Make the displayed organization name equal `name`. Reloads Settings first,
+     * which also gets rid of an edit modal left open by a failed step (an open
+     * modal blocks the edit button). No-op when the name already matches.
+     */
+    async function restoreOrgName(name: string): Promise<void> {
       await settingsPage.navigateToSettings(baseUrl);
       await settingsPage.clickTab("Organization");
-      expect(await orgSettingsPage.getDisplayedOrgName()).toBe(edited);
-    } catch (e) {
-      testError = e;
+      if ((await orgSettingsPage.getDisplayedOrgName()) === name) return;
+      await orgSettingsPage.openEditModal();
+      await orgSettingsPage.setOrgName(name);
+      await orgSettingsPage.clickUpdate();
+      await settingsPage.navigateToSettings(baseUrl);
+      await settingsPage.clickTab("Organization");
+      expect(await orgSettingsPage.getDisplayedOrgName()).toBe(name);
     }
 
-    // Always restore — and don't let a restore failure hide the test's own error
-    // (a throwing `finally` used to mask it).
-    try {
-      await restoreOrgName(original);
-    } catch (restoreError) {
-      if (!testError) throw restoreError;
-      throw new Error(
-        `${(testError as Error).message}\n\n` +
-          `ALSO: restoring the organization name to "${original}" failed — fix it on staging by hand:\n` +
-          `${(restoreError as Error).message}`
-      );
-    }
-    if (testError) throw testError;
-  });
+    test("ORG-EDIT-003: Clearing the required Organization Name does not save @negative @manager", async () => {
+      const original = await orgSettingsPage.getDisplayedOrgName();
+      await orgSettingsPage.openEditModal();
+      await orgSettingsPage.orgNameInput.fill("");
+      await orgSettingsPage.orgNameInput.dispatchEvent("keyup");
+      await orgSettingsPage.orgNameInput.dispatchEvent("change");
 
-  /**
-   * Make the displayed organization name equal `name`. Reloads Settings first,
-   * which also gets rid of an edit modal left open by a failed step (an open
-   * modal blocks the edit button). No-op when the name already matches.
-   */
-  async function restoreOrgName(name: string): Promise<void> {
-    await settingsPage.navigateToSettings(baseUrl);
-    await settingsPage.clickTab("Organization");
-    if ((await orgSettingsPage.getDisplayedOrgName()) === name) return;
-    await orgSettingsPage.openEditModal();
-    await orgSettingsPage.setOrgName(name);
-    await orgSettingsPage.clickUpdate();
-    await settingsPage.navigateToSettings(baseUrl);
-    await settingsPage.clickTab("Organization");
-    expect(await orgSettingsPage.getDisplayedOrgName()).toBe(name);
-  }
+      // The required name must not persist empty: either Update stays disabled,
+      // or submitting keeps the modal open (validation) — nothing should save.
+      if (await orgSettingsPage.updateButton.isEnabled()) {
+        await orgSettingsPage.updateButton.click();
+        await orgSettingsPage.page.waitForTimeout(1000);
+      }
+      if (await orgSettingsPage.editModal.isVisible()) {
+        await orgSettingsPage.cancelEdit();
+      }
 
-  test("ORG-EDIT-003: Clearing the required Organization Name does not save @negative @manager", async () => {
-    const original = await orgSettingsPage.getDisplayedOrgName();
-    await orgSettingsPage.openEditModal();
-    await orgSettingsPage.orgNameInput.fill("");
-    await orgSettingsPage.orgNameInput.dispatchEvent("keyup");
-    await orgSettingsPage.orgNameInput.dispatchEvent("change");
+      // The displayed name is unchanged after a reload
+      await settingsPage.navigateToSettings(baseUrl);
+      await settingsPage.clickTab("Organization");
+      expect(await orgSettingsPage.getDisplayedOrgName()).toBe(original);
+    });
 
-    // The required name must not persist empty: either Update stays disabled,
-    // or submitting keeps the modal open (validation) — nothing should save.
-    if (await orgSettingsPage.updateButton.isEnabled()) {
-      await orgSettingsPage.updateButton.click();
-      await orgSettingsPage.page.waitForTimeout(1000);
-    }
-    if (await orgSettingsPage.editModal.isVisible()) {
+    test("ORG-EDIT-004: Cancel closes the edit modal without saving @regression @manager", async () => {
+      const original = await orgSettingsPage.getDisplayedOrgName();
+      await orgSettingsPage.openEditModal();
+      await orgSettingsPage.setOrgName(`${original} TEMP`);
       await orgSettingsPage.cancelEdit();
-    }
-
-    // The displayed name is unchanged after a reload
-    await settingsPage.navigateToSettings(baseUrl);
-    await settingsPage.clickTab("Organization");
-    expect(await orgSettingsPage.getDisplayedOrgName()).toBe(original);
-  });
-
-  test("ORG-EDIT-004: Cancel closes the edit modal without saving @regression @manager", async () => {
-    const original = await orgSettingsPage.getDisplayedOrgName();
-    await orgSettingsPage.openEditModal();
-    await orgSettingsPage.setOrgName(`${original} TEMP`);
-    await orgSettingsPage.cancelEdit();
-    await expect(orgSettingsPage.editModal).toBeHidden();
-    expect(await orgSettingsPage.getDisplayedOrgName()).toBe(original);
+      await expect(orgSettingsPage.editModal).toBeHidden();
+      expect(await orgSettingsPage.getDisplayedOrgName()).toBe(original);
+    });
   });
 
   // ---------- Manage CTA navigation ----------
