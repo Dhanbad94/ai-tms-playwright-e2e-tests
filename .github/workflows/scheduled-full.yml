@@ -1,4 +1,6 @@
 name: Scheduled Tests - Full Suite (Multi-Browser)
+# The environment in the run name is what wait_for_env_turn.sh reads.
+run-name: Full Suite [${{ inputs.environment || 'staging' }}]
 
 # Schedule:
 # - Saturday at 5:00 AM UTC - Comprehensive multi-browser run on staging
@@ -38,18 +40,6 @@ on:
           - all
           - ASAPSettings
           - TMSOnboarding
-
-# Shared with every workflow that tests the same environment: staging slows
-# sharply under test load (login page 1.7s idle, 6.4s median with one
-# 4-worker run, 10-24s with two overlapping runs; measured 2026-11-29), so
-# runs against it queue instead of overlapping. GitHub keeps one run in
-# progress and ONE pending per group: a newer run replaces (cancels) a
-# pending one, so re-run a cancelled check if that happens.
-# Workflow-level, not job-level: a job-level group would queue this workflow's
-# own matrix legs against each other and cancel the middle one.
-concurrency:
-  group: e2e-${{ inputs.environment || 'staging' }}
-  cancel-in-progress: false
 
 jobs:
   # Check if secrets are configured
@@ -129,7 +119,11 @@ jobs:
     runs-on: ubuntu-24.04
     needs: setup
     if: needs.setup.outputs.can_run == 'true'
-    timeout-minutes: 120
+    # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
+    timeout-minutes: 210
+    permissions:
+      contents: read
+      actions: read          # wait_for_env_turn.sh lists workflow runs
 
     strategy:
       fail-fast: false
@@ -166,6 +160,13 @@ jobs:
             echo "STAGING_OPERATOR_EMAIL=${{ secrets.PREPROD_OPERATOR_EMAIL }}" >> .env.local
             echo "STAGING_OPERATOR_PASSWORD=${{ secrets.PREPROD_OPERATOR_PASSWORD }}" >> .env.local
           fi
+
+      - name: Wait for earlier runs on this environment
+        # First-come-first-served queue per environment, so runs never overlap
+        # on the test servers (see .github/scripts/wait_for_env_turn.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh "${{ needs.setup.outputs.environment }}" 90
 
       - name: Run Playwright tests
         run: |

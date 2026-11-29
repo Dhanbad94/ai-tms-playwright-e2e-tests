@@ -1,4 +1,7 @@
 name: Playwright Tests
+# Manual runs carry their environment in the run name; wait_for_env_turn.sh
+# reads it. Empty = GitHub's default name (PR title / commit message).
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Playwright Tests [{0}]', inputs.environment) || '' }}
 on:
   push:
     branches: [main]
@@ -31,6 +34,13 @@ permissions:
   checks: write
   pull-requests: write
 
+# A new push to a PR replaces that PR's older, now-stale run so it doesn't
+# hold up the staging queue. Pushes to main and manual runs get a group of
+# their own (run_id) and are never cancelled.
+concurrency:
+  group: playwright-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
 env:
   CI: true
   NODE_ENV: test
@@ -38,18 +48,10 @@ env:
 
 jobs:
   test:
-    # Shared with every workflow that tests the same environment: staging slows
-    # sharply under test load (login page 1.7s idle, 6.4s median with one
-    # 4-worker run, 10-24s with two overlapping runs; measured 2026-11-29), so
-    # runs against it queue instead of overlapping. GitHub keeps one run in
-    # progress and ONE pending per group: a newer run replaces (cancels) a
-    # pending one, so re-run a cancelled check if that happens.
-    concurrency:
-      group: e2e-${{ github.event.inputs.environment || 'staging' }}
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
+      actions: read          # wait_for_env_turn.sh lists workflow runs
       checks: write
       pull-requests: write
     outputs:
@@ -86,6 +88,13 @@ jobs:
           echo "environment=$ENV" >> $GITHUB_OUTPUT
           echo "Testing against: $ENV"
       
+      - name: Wait for earlier runs on this environment
+        # First-come-first-served queue per environment, so runs never overlap
+        # on the test servers (see .github/scripts/wait_for_env_turn.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh "${{ steps.env.outputs.environment }}" 90
+
       - name: Run Playwright tests
         env:
           ENV: ${{ steps.env.outputs.environment }}

@@ -225,10 +225,13 @@ fail with no obvious cause.
   Slack summary (`helpers/notify-slack.ts` or an inline rich block) with a
   "View Report Results" CTA — see `docs/slack-report.md`.
 - **Staging can't take much parallel load.** CI runs against staging use 2 workers
-  (`playwright.config.ts`; `PW_WORKERS` overrides), and every workflow that tests
-  staging shares the `e2e-staging` concurrency group, so runs queue instead of
-  overlapping. GitHub keeps one pending run per group: a newer one cancels a
-  pending one, so re-run a cancelled check if needed. (Measured 2026-11-29: login
+  (`playwright.config.ts`; `PW_WORKERS` overrides), and every test job first runs
+  `.github/scripts/wait_for_env_turn.sh`, which waits until no earlier run is
+  testing the same environment, so runs queue first-come-first-served instead
+  of overlapping, and nothing gets cancelled. Don't add an environment-wide
+  `concurrency:` group: GitHub keeps only one pending run per group and cancels
+  the rest. A new workflow that tests an environment needs that wait step,
+  `actions: read`, and an entry in the script. (Measured 2026-11-29: login
   page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10-24s with two
   overlapping runs.)
 - **Never point any of this at production with a mutating test.** The prod/

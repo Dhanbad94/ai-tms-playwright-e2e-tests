@@ -65,22 +65,15 @@ jobs:
           fi
 
   staging-tests:
-    # Shared with every workflow that tests the same environment: staging slows
-    # sharply under test load (login page 1.7s idle, 6.4s median with one
-    # 4-worker run, 10-24s with two overlapping runs; measured 2026-11-29), so
-    # runs against it queue instead of overlapping. GitHub keeps one run in
-    # progress and ONE pending per group: a newer run replaces (cancels) a
-    # pending one, so re-run a cancelled check if that happens.
-    concurrency:
-      group: e2e-staging
-      cancel-in-progress: false
     name: Staging ${{ github.event.inputs.test_type || 'Scheduled' }} Tests
     runs-on: ubuntu-24.04
     needs: check-secrets
     if: needs.check-secrets.outputs.secrets_configured == 'true'
-    timeout-minutes: 60
+    # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
+    timeout-minutes: 150
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
+      actions: read          # wait_for_env_turn.sh lists workflow runs
     outputs:
       test_type: ${{ steps.test-config.outputs.test_type }}
       test_suite: ${{ steps.test-config.outputs.test_suite }}
@@ -144,6 +137,13 @@ jobs:
           echo "test_suite=$TEST_SUITE" >> $GITHUB_OUTPUT
           echo "📋 Test Type: $TEST_TYPE"
           echo "📁 Test Suite: $TEST_SUITE"
+
+      - name: Wait for earlier runs on staging
+        # First-come-first-served queue per environment, so runs never overlap
+        # on the test servers (see .github/scripts/wait_for_env_turn.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh staging 90
 
       - name: Run Playwright tests
         id: run-tests
