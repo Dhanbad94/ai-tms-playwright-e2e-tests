@@ -347,6 +347,7 @@ jobs:
           - Still classify every failure (APP_BUG / TEST_OUTDATED / LOCATOR_BROKEN / FLAKY / ENV_ISSUE / NEEDS_HUMAN) and state the action you WOULD take.
           - build_version was already read from the deployed page by the workflow. Use it as given; fetching pages yourself isn't permitted here, so don't try. Your own transcript file in agent-runs/ is being written as you work; it is not a previous run.
           - Run tests only with `npx playwright test --project=chromium ...`. The environment is fixed by the workflow (ENV and BASE_URL are already set); never override them. Login is handled by the setup project.
+          - Time: this run is stopped at 28 minutes. Stop running tests by about 20 minutes and write the report, even if triage is incomplete (say what's left).
           EOF
           )
           OVERRIDE_TAIL=$(cat <<'EOF'
@@ -380,6 +381,11 @@ jobs:
           rc=0
 
           # Model pinned so cost and behaviour don't drift with the CLI default.
+          # Hard stop at 28 min (the agent's 30-min budget, hard rule 8), well inside the
+          # job's 45-min limit: if GitHub cancels the job instead, the transcript,
+          # upload and Slack steps may never run. SIGINT lets the CLI exit cleanly;
+          # exit 124 = stopped by the limit.
+          timeout --signal=INT --kill-after=60s 28m \
           claude -p "$RUN_BLOCK" \
             --model claude-opus-5-5 \
             --append-system-prompt "$PROMPT
@@ -393,6 +399,10 @@ jobs:
             --disallowedTools "Edit" "Write" "NotebookEdit" "WebFetch" "WebSearch" \
               "Read(./.env*)" "Read(./playwright/.auth/**)" "Read(//proc/**)" \
             < /dev/null > "$RAW" || rc=$?
+          if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then
+            echo "::warning::The agent was stopped at the 28-minute limit; keeping its partial transcript."
+            echo "stopped at the 28-minute limit" > agent-runs/timed-out.txt
+          fi
           # (< /dev/null: no stdin in CI; otherwise the CLI waits 3s for piped input.)
 
           # Redact, render the transcript files, print the redacted timeline here.
@@ -435,6 +445,9 @@ jobs:
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "No Slack webhook configured; skipping"; exit 0; fi
           MSG=$(cat agent-runs/slack.txt 2>/dev/null || true)
+          if [ -z "$MSG" ] && [ -f agent-runs/timed-out.txt ]; then
+            MSG="QA Agent (report-only) | $ENV | stopped at the 28-minute limit before it could write its summary (staging slow?). Partial transcript in the run artifact."
+          fi
           [ -z "$MSG" ] && MSG="QA Agent (report-only) | $ENV | run ended without a summary block — see the run log."
           payload=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1] + "\n\n_Operator web app · report-only dry run_ · " + sys.argv[2]}))' "$MSG" "$RUN_URL")
           curl -s -X POST -H 'Content-type: application/json' --data "$payload" "$SLACK_WEBHOOK_URL" >/dev/null
