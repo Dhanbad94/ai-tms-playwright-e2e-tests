@@ -1,4 +1,6 @@
 name: QA Agent (report-only)
+# The environment in the run name is what wait_for_env_turn.sh reads.
+run-name: QA Agent [${{ inputs.environment || 'staging' }}]
 
 # v1 of the AI QA Agent described in docs/QA_AGENT_PROMPT.md, run with Claude
 # Code in headless mode. Modelled on the rider-app repo's qa-agent.yml, keeping
@@ -64,24 +66,16 @@ on:
 
 permissions:
   contents: read
-  actions: read   # find the previous successful run and its saved result
+  actions: read   # find the previous successful run and its saved result; wait_for_env_turn.sh
 
-# Shared with every workflow that tests the same environment: staging slows
-# sharply under test load (login page 1.7s idle, 6.4s median with one
-# 4-worker run, 10-24s with two overlapping runs; measured 2026-11-29), so
-# runs against it queue instead of overlapping. GitHub keeps one run in
-# progress and ONE pending per group: a newer run replaces (cancels) a
-# pending one, so re-run a cancelled check if that happens.
-concurrency:
-  group: e2e-${{ inputs.environment || 'staging' }}
-  cancel-in-progress: false
 
 jobs:
   qa-agent:
     runs-on: ubuntu-24.04
     # Agent budget is 30 min (QA_AGENT_PROMPT.md hard rule 8); the extra time
     # covers checkout, npm ci and the browser install.
-    timeout-minutes: 45
+    # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
+    timeout-minutes: 135
     # Explicit `shell: bash` runs steps with `-eo pipefail`. Without it GitHub
     # uses plain `bash -e`, and `claude ... | tee` reports tee's success even
     # when the agent fails (seen on the rider-app agent's first run).
@@ -298,6 +292,13 @@ jobs:
             echo "prev_build=$PREV_BUILD"
           } >> "$GITHUB_OUTPUT"
           echo "env=$ENV branch=$BRANCH base_url=$BASE_URL range=$RANGE ($RANGE_NOTE) build_id=$BUILD_ID prev_build=$PREV_BUILD"
+
+      - name: Wait for earlier runs on this environment
+        # First-come-first-served queue per environment, so runs never overlap
+        # on the test servers (see .github/scripts/wait_for_env_turn.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh "$ENV" 90
 
       - name: Run QA agent (report-only)
         env:

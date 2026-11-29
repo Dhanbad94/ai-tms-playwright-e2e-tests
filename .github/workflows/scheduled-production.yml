@@ -107,9 +107,11 @@ jobs:
     if: |
       needs.check-secrets.outputs.secrets_configured == 'true' &&
       needs.safety-check.outputs.proceed == 'true'
-    timeout-minutes: 45
+    # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
+    timeout-minutes: 135
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
+      actions: read          # wait_for_env_turn.sh lists workflow runs
     outputs:
       test_type: ${{ steps.test-config.outputs.test_type }}
       test_suite: ${{ steps.test-config.outputs.test_suite }}
@@ -164,6 +166,13 @@ jobs:
           echo "🚨 PRODUCTION Environment"
           echo "📋 Test Type: $TEST_TYPE"
           echo "📁 Test Suite: $TEST_SUITE"
+
+      - name: Wait for earlier runs on production
+        # First-come-first-served queue per environment, so runs never overlap
+        # on the test servers (see .github/scripts/wait_for_env_turn.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh production 90
 
       - name: Run Playwright tests
         id: run-tests

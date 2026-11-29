@@ -133,7 +133,16 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 ---
 
 ### Staging load
-Every workflow that tests staging (the `test` job in `playwright.yml`, `scheduled-staging.yml`, `scheduled-full.yml`, `qa-agent.yml` on staging) shares the **`e2e-staging`** concurrency group, so they queue instead of overlapping, and CI runs against staging use **2 workers**. Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10–24s with two overlapping runs). GitHub keeps one run in progress and one pending per group; a newer run replaces a pending one, which then shows as cancelled.
+Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10–24s with two overlapping runs), so CI runs against staging use **2 workers** and runs against the same environment never overlap.
+
+Every test job (`playwright.yml`, `scheduled-staging.yml`, `scheduled-full.yml`, `scheduled-preprod.yml`, `scheduled-production.yml`, `qa-agent.yml`) starts its test step with **`.github/scripts/wait_for_env_turn.sh <env>`**. It lists the repo's unfinished runs and waits while any run that started earlier targets the same environment: a first-come-first-served queue. The wait shows in the job log as "waiting for earlier run(s) on staging" with links to them.
+
+- **Nothing is cancelled.** This replaced the shared `e2e-staging` concurrency group (PR #34), which kept only one pending run and cancelled the rest.
+- **Environment of a run:** fixed by the workflow file, or, for `playwright.yml` (manual runs), `scheduled-full.yml` and `qa-agent.yml`, the `[<env>]` at the end of the run name.
+- **Matrix legs** of one `scheduled-full.yml` run don't wait for each other.
+- **A re-run** queues behind the runs already waiting.
+- **Limits:** the wait gives up after 90 minutes and starts anyway, with a warning; if the API fails, it doesn't wait at all. Job timeouts include those 90 minutes.
+- **Stale PR runs:** a new push to a PR cancels that PR's older `playwright.yml` run.
 
 ---
 
