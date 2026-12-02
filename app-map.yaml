@@ -89,7 +89,33 @@ features:
     spec_files: ["tests/TMSOnboarding/dashboard.spec.ts"]
     test_id_prefix: "none — descriptive titles"
     tags: ["@smoke", "@operator", "@manager", "@rbac", "@performance", "@navigation", "@profile"]
-    notes: "Menu visibility per role (Operator vs Manager), menu navigation timing, profile access from dashboard."
+    notes: >
+      Menu visibility per role (Operator vs Manager), menu navigation timing,
+      profile access from dashboard. Since Dec 2026: Manager has 6 menus
+      (Dispatch, Shuttles, Stops, Alerts, Replay, Reports); Operator has 4
+      (Dispatch, Shuttles, Replay, Reports). Analytics was removed for every
+      role; Reports (-> /insights) replaced it — see feature "reports".
+
+  - id: reports
+    name: Reports (Insights analytics, replaced the Analytics menu)
+    urls: ["/insights", "analytics-<env>.trackmyshuttle.com/<org_key>/{ops,rides,feedback,safety,engagement,raw}"]
+    app_code_path: unknown
+    page_objects: ["pages/reports_page.ts"]
+    spec_files: ["tests/TMSOnboarding/reports.spec.ts"]
+    test_id_prefix: "REP-, REP-TAB-"
+    tags: ["@reports", "@smoke", "@regression", "@manager", "@operator", "@prod"]
+    known_issues:
+      - "Staging only (2026-12-02): the Insights frame shows 'Organization not available' for the ODASAP org (analytics-staging doesn't recognise its org key); preprod works. REP-005 is marked test.fail on staging and REP-006/REP-TAB/REP-008 skip there. Environment issue, not a test bug: when REP-005 'unexpectedly passes' on staging, remove its test.fail line."
+    notes: >
+      Top-nav Reports link (Managers AND Operators) opens /insights, a shell
+      around iframe#insightsFrame. The frame has its own tab bar: Operations
+      (/ops), Dispatches (/rides), Feedback, Alerts (/safety), Engagement,
+      Raw data (/raw); the active tab has aria-current="page". The iframe src
+      carries a short-lived JWT in its #fragment (sub = tracking ID, aud
+      tms-analytics, ~8h): never log the src. The old pages still answer by
+      URL: /analytics (both roles) and /reports (manager; operator is
+      redirected) — no test asserts them while Operator permissions are being
+      redesigned.
 
   - id: profile
     name: User Profile
@@ -181,7 +207,11 @@ features:
     spec_files: ["tests/ASAPSettings/settings-rbac.spec.ts"]
     test_id_prefix: "RBAC-"
     tags: ["@asap", "@settings", "@rbac", "@manager", "@operator", "@negative", "@regression", "@smoke", "@prod"]
-    notes: "Each describe block logs in explicitly (own session) rather than reusing shared storageState."
+    notes: >
+      Each describe block logs in explicitly (own session) rather than reusing
+      shared storageState. RBAC-002 checks only what both User Management
+      designs share (heading, Add User, table columns): staging and preprod
+      run different versions while the page is redesigned (Dec 2026).
 
   - id: settings_whatsapp
     name: "Settings — WhatsApp Notification tab"
@@ -240,9 +270,11 @@ features:
       OperationHoursPage, RiderAppSettingsPage, LiveDisplaySettingsPage,
       AlertsSettingsPage, and DispatchPage — their .page.ts files and specs
       were deleted on this branch. Also missing entirely: Shuttles, Stops,
-      Replay, Alerts Dashboard, Analytics, Reports (previously documented as
-      automated in an earlier phase, per project memory — not present in the
-      current tree). Re-scaffold these as the corresponding features return.
+      Replay, Alerts Dashboard (previously documented as automated in an
+      earlier phase, per project memory — not present in the current tree).
+      Re-scaffold these as the corresponding features return. Analytics no
+      longer exists in the menu; its replacement Reports is covered by the
+      "reports" feature.
 
 # ---------------------------------------------------------------------------
 # Page objects with no feature mapping above (sanity list — keep at zero)

@@ -121,7 +121,12 @@ test.describe("ASAP Settings RBAC Tests @asap @settings @rbac", () => {
     });
 
     test("RBAC-009: Operator cannot see Analytics menu @regression", async ({ page }) => {
-      // Analytics should not be visible for Operator
+      // Analytics was removed from the menu for every role in Dec 2026 (Reports
+      // replaced it; see tests/TMSOnboarding/reports.spec.ts). Wait for the nav
+      // first so "not visible" isn't just "not rendered yet".
+      await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible({
+        timeout: TIMEOUTS.short,
+      });
       await expect(page.getByRole("link", { name: "Analytics" })).not.toBeVisible({
         timeout: TIMEOUTS.short,
       });

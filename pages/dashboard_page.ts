@@ -27,7 +27,6 @@ export class DashboardPage {
 
   // Additional menu items for Manager role
   readonly stopsTab: Locator;
-  readonly analyticsTab: Locator;
   readonly alertsTab: Locator;
   readonly reportsTab: Locator;
 
@@ -72,7 +71,6 @@ export class DashboardPage {
 
     // Manager-specific tabs
     this.stopsTab = this.getEnvironmentAwareTab("Stops");
-    this.analyticsTab = this.getEnvironmentAwareTab("Analytics");
     this.alertsTab = this.getEnvironmentAwareTab("Alerts");
     this.reportsTab = this.getEnvironmentAwareTab("Reports");
 
@@ -655,14 +653,14 @@ export class DashboardPage {
     expect(hasShuttles).toBe(true);
     expect(hasReplay).toBe(true);
 
-    // Verify operator does NOT have access to manager-only menus
-    const hasStops = await this.isTabVisible("Stops");
-    const hasAnalytics = await this.isTabVisible("Analytics");
-    const hasReports = await this.isTabVisible("Reports");
+    // Reports (/insights) replaced Analytics in Dec 2026 and is shown to
+    // Operators too.
+    expect(await this.isTabVisible("Reports")).toBe(true);
 
-    expect(hasStops).toBe(false);
-    expect(hasAnalytics).toBe(false);
-    expect(hasReports).toBe(false);
+    // Verify operator does NOT have access to manager-only menus
+    expect(await this.isTabVisible("Stops")).toBe(false);
+    // Analytics was removed from the menu for every role
+    expect(await this.isTabVisible("Analytics")).toBe(false);
 
     // Note: Alerts might be visible due to RBAC issues, so we'll warn but not fail
     const hasAlerts = await this.isTabVisible("Alerts");
@@ -677,21 +675,22 @@ export class DashboardPage {
   async verifyManagerMenuAccess(): Promise<void> {
     await this.waitForDashboardLoad();
 
-    // Verify manager has access to all menus
+    // Verify manager has access to all menus. Reports (/insights) replaced
+    // Analytics in Dec 2026, so a manager has 6 menus.
     const requiredMenus = [
       "Dispatch",
       "Shuttles",
       "Replay",
       "Stops",
-      "Analytics",
       "Alerts",
       "Reports",
     ];
 
     for (const menu of requiredMenus) {
       const isVisible = await this.isTabVisible(menu);
-      expect(isVisible).toBe(true);
+      expect(isVisible, `${menu} menu visible`).toBe(true);
     }
+    expect(await this.isTabVisible("Analytics"), "Analytics menu removed").toBe(false);
   }
 
   /**

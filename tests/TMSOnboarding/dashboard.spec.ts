@@ -147,7 +147,6 @@ async function countAccessibleMenus(
         'text="Analytics"',
         '[data-original-title="Analytics"]',
         'a:has-text("Analytics")',
-        '[href*="report"]',
       ],
     },
     {
@@ -166,6 +165,7 @@ async function countAccessibleMenus(
         '[data-original-title="Reports"]',
         'button:has-text("Reports")',
         'a:has-text("Reports")',
+        '[href*="insights"]',
       ],
     },
   ];
@@ -250,19 +250,22 @@ test.describe("Role-Based Dashboard Access Tests", () => {
         // Fallback to manual verification
         const menuData = await countAccessibleMenus(page);
 
-        // Verify operator has the core required menus
+        // Verify operator has the core required menus. Reports (/insights)
+        // replaced Analytics in Dec 2026 and is shown to Operators too.
         expect(menuData.menus).toContain("Dispatch");
         expect(menuData.menus).toContain("Shuttles");
         expect(menuData.menus).toContain("Replay");
+        expect(menuData.menus).toContain("Reports");
 
-        // Operator should have 3-4 menus max (allowing for RBAC variations)
-        expect(menuData.count).toBeGreaterThanOrEqual(3);
-        expect(menuData.count).toBeLessThanOrEqual(4);
+        // 4 menus; 5 allowed while Operator permissions are being redesigned
+        // (Alerts may appear — see verifyOperatorMenuAccess).
+        expect(menuData.count).toBeGreaterThanOrEqual(4);
+        expect(menuData.count).toBeLessThanOrEqual(5);
 
-        // Operator should NOT have these specific manager-only menus
+        // Operator should NOT have the manager-only Stops menu, and Analytics
+        // was removed for every role
         expect(menuData.menus).not.toContain("Stops");
         expect(menuData.menus).not.toContain("Analytics");
-        expect(menuData.menus).not.toContain("Reports");
       }
     });
 
@@ -309,15 +312,16 @@ test.describe("Role-Based Dashboard Access Tests", () => {
       } catch (error) {
         const menuData = await countAccessibleMenus(page);
 
-        // Manager should have 7+ menus including all operator menus plus additional ones
-        expect(menuData.count).toBeGreaterThanOrEqual(7);
+        // Manager has 6 menus: all operator menus plus Stops and Alerts.
+        // Reports (/insights) replaced Analytics in Dec 2026.
+        expect(menuData.count).toBeGreaterThanOrEqual(6);
         expect(menuData.menus).toContain("Dispatch");
         expect(menuData.menus).toContain("Shuttles");
         expect(menuData.menus).toContain("Stops");
         expect(menuData.menus).toContain("Alerts");
         expect(menuData.menus).toContain("Replay");
-        expect(menuData.menus).toContain("Analytics");
         expect(menuData.menus).toContain("Reports");
+        expect(menuData.menus).not.toContain("Analytics");
       }
     });
 
@@ -435,11 +439,14 @@ test.describe("Role-Based Dashboard Access Tests", () => {
       // Only perform assertions if we have meaningful data
       if (operatorMenuData.count > 0 && managerMenuData.count > 0) {
         // Flexible validation based on current system behavior
+        // Operator 4 menus (5 if Alerts appears), manager 6 (Dec 2026).
         expect(operatorMenuData.count).toBeGreaterThanOrEqual(2);
-        expect(operatorMenuData.count).toBeLessThanOrEqual(4);
+        expect(operatorMenuData.count).toBeLessThanOrEqual(5);
 
         expect(managerMenuData.count).toBeGreaterThanOrEqual(4);
         expect(managerMenuData.count).toBeLessThanOrEqual(8);
+        // A manager always has more menus than an operator
+        expect(managerMenuData.count).toBeGreaterThan(operatorMenuData.count);
 
         // Verify operator has some core menus (flexible check)
         const operatorCoreMenus = ["Dispatch", "Shuttles", "Replay"];
@@ -511,7 +518,7 @@ test.describe("Role-Based Dashboard Access Tests", () => {
     }> = [
       {
         role: "OPERATOR",
-        expectedMenus: ["Dispatch", "Shuttles", "Replay"],
+        expectedMenus: ["Dispatch", "Shuttles", "Replay", "Reports"],
       },
       {
         role: "MANAGER",
@@ -520,7 +527,6 @@ test.describe("Role-Based Dashboard Access Tests", () => {
           "Shuttles",
           "Replay",
           "Stops",
-          "Analytics",
           "Alerts",
           "Reports",
         ],
@@ -633,7 +639,7 @@ test.describe("Role-Based Dashboard Access Tests", () => {
         await page.waitForLoadState('domcontentloaded', { timeout: 3000 }).catch(() => {});
 
         // Reduced test scope - only test core menus
-        const coreManagerMenus = ["Dispatch", "Stops", "Analytics"];
+        const coreManagerMenus = ["Dispatch", "Stops", "Reports"];
 
         let successCount = 0;
         let attemptedCount = 0;
