@@ -70,7 +70,7 @@ Tags actually in use (grep `tests/**/*.spec.ts` for the current source of truth)
 | `@negative` | invalid-input / error-path tests |
 | `@e2e` | multi-step journeys spanning more than one page object |
 | `@manager`, `@operator` | which role the test logs in as |
-| `@asap`, `@settings`, `@whatsapp`, `@rbac`, `@profile` | feature-area grouping |
+| `@asap`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
 | `@performance` | has a timing assertion |
 | `@navigation` | pure nav-flow check |
 | `@system`, `@integration` | TMSOnboarding legacy classification |
@@ -98,6 +98,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 |---|---|
 | `OS-` | Organization Settings (display) |
 | `ORG-EDIT-`, `ORG-E2E-` | Organization edit flow |
+| `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |

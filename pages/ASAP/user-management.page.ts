@@ -154,8 +154,10 @@ export class UserManagementPage {
    * Verify user management page is loaded
    */
   async verifyPageLoaded(): Promise<void> {
+    // Only what every version of the page shares. The page is being redesigned
+    // (Dec 2026): staging labels the table "All Users", preprod has no label at
+    // all, so the old "Users" sub-heading (usersHeading) isn't checked here.
     await expect(this.pageHeading).toBeVisible({ timeout: 10000 });
-    await expect(this.usersHeading).toBeVisible({ timeout: 5000 });
     await expect(this.addUserButton).toBeVisible({ timeout: 5000 });
   }
 
