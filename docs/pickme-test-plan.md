@@ -1,0 +1,371 @@
+# Pick Me (Fixed Route mode): end-to-end automation plan
+
+Planning only (2026-12-04). Nothing was automated, changed, filed or run against an environment.
+
+**Where the work goes:** every Pick Me task lives in its own folders, separate from the rest of the suite:
+- specs: `tests/FRPickMe/` (fixtures in `tests/FRPickMe/fixtures/`)
+- page objects: `pages/FRPickMe/` (barrel `index.ts`)
+- tag `@fr-pickme`, test ID prefixes `PM-*` (section 2), added to `CONVENTIONS.md` and `app-map.yaml` in P0
+
+Each phase in section 3 is one reviewable PR. Every area covers positive, negative and edge cases.
+
+Security-relevant findings are not listed in this public repository; they were shared with the team separately.
+
+**Sources read** (read-only):
+- TMSLive `staging-ecs` @ `d38a22411c`: the docs in `docs/pickme-route-schedule-simulation/` and the three QA runs (16, 17, 18 Nov).
+- `HANDOFF_pickme-driver-list.md`.
+- The code listed in section 1.
+- The three QA test repos (operator web, rider web, driver app).
+
+**Legend**
+- **Verified:** read in code or doc.
+- **Suspected:** not reproduced on staging.
+- Mutating flags: `@prod` = read-only, safe on preprod and production; `@crud` = writes data, staging only.
+
+---
+
+## 0. Existing coverage (to avoid duplicates)
+
+| Repo | Pick Me / FR coverage today |
+|---|---|
+| `ai-tms-playwright-e2e-tests` (operator web, this repo) | **None.** It has On-Demand ASAP (`tests/ASAPOperationMode`), Settings, Reports and login only. |
+| `ai-tms-riderapp-playwright-e2e-tests` (rider web) | **None.** It has On-Demand only (`tests/on-demand/{asap-only,future-booking-only,platform}`). |
+| `tms-driverapp-e2e-tests` (Kotlin/Appium, driver app) | **None.** It is an On-Demand foundation; per its README it is "not yet built or executed". |
+| TMSLive's own dev tests (`scripts/test_pickme_*`) | Unit and headless coverage for the dev team, not e2e on staging:<br>- `test_pickme_lifecycle.php`: 92 classifier cases (timezones, DST, 24:30 trips)<br>- query builder / request window / operator identity / dashboard queries<br>- `test_pickme_driver_contract.js`<br>- `test_pickme_map_browser.cjs`, `test_pickme_popup.cjs`, `test_pickme_load_error_browser.cjs` (stubbed map and socket) |
+| A local Rider-Web checkout | Stale (Aug 2025): it only has `FR/FrRoute`, no `PickMeModal`. The rider UI must be studied on staging rider web. |
+
+Consequence: all e2e coverage below is new. Pure classifier and timezone logic is already unit-tested by dev, so e2e covers only representative lifecycle cases plus the staging wiring.
+
+---
+
+## 1. Feature inventory
+
+| # | Area / actor | What it does | TMSLive files (operator side) | Status |
+|---|---|---|---|---|
+| F1 | **Operation Settings (FR)** | Pick Me Requests on/off (`pickme_enabled`); Request availability Any time / As per Route Schedule (`pickme_availability`); Driver Assignment Driver self / Operator only (`pickme_assignment`). Mode of Operation is admin-only. Routes without a schedule are listed as a warning. | `views/profile/fr-operation-setting.php`, `controllers/Ajax.php:3156` (allowed values), `updateSettingWithAllChecks` | **Implemented, saved and shown.** Whether other services enforce it depends on them:<br>- the rider API (`pickme_enabled`, `availability`) — implementation not confirmed<br>- the driver server (`pickme_assignment`) — **not confirmed**<br>(OPERATION-SETTINGS.md: "change nothing until those teams add the checks") |
+| F2 | **Rider creates a request** (Rider-Web + rider API) | `POST /pick-me-request/` needs an on-demand stop (`rs_type 2`).<br>- Refused after the day's last trip (L16).<br>- With `schedule`, refused before the first trip ("Pick Me opens at …").<br>- With `enabled = 0`, refused ("not available right now").<br>- Duplicate (same rider, stop and day) returns the open request.<br>- SMS "Ride request submitted" with a link.<br>- Socket `fr_pickme_request`. | Not in TMSLive (TMSRiderAPI, Rider-Web) | Create: **implemented**. Availability API `pick-me-availability`: on staging per the 1 Dec docs, **verify**. Rider cancel: **not implemented** as of the 28 Oct hand-off, **verify**. |
+| F3 | **Operator bell / banner / request list** | Banner "You've New Pick Me Requests · View Requests"; the bell badge counts **pending** only.<br>- Active tab: pending + waiting + on_trip.<br>- History tab: latest 100, labelled No response / Not picked up / Trip completed / Declined / Cancelled / Expired.<br>- Reloads from the DB on load, bell open, focus, every socket event, reconnect and `next_change_at`.<br>- Error codes `REQUESTS_TIMEOUT`, `SESSION_REQUIRED`, etc. | `js-v1/pickup-notification.js`, `Dashboard::pickmeRequests` (4218), `models/Pickme_Lifecycle.php` | **Implemented** |
+| F4 | **Operator map** | - Pins: orange = waiting with rider count, purple = accepted; one pin per stop and status.<br>- Popup: top-3 drivers, ASSIGN `<NAME>`, REJECT/Dismiss, "Request k of K" pager, waiting time (amber from 5 min).<br>- See / View all drivers panel with ‹ back, ✕ and Exit Selection.<br>- Driver preview: dashed line, ringed shuttle.<br>- Accepted popup: View shuttle.<br>- Shuttle Pick Me card `pickmeShuttle`: "Stop k of N", skipped stops, "Waiting for trip start / Heading to pickup / Picked up".<br>- Stop info-window section "PICK ME WAITING AT THIS STOP".<br>- Esc closes. No Google Maps → module silent. | `js-v1/pickme-map.js`, `css-v2/pickme-map.css`, `Dashboard::pickmeShuttle` (4319), `pickmeByVin` | **Implemented.** ETA / "Trip delayed" impact chips are **not built** (no data). |
+| F5 | **Operator assign / reject** | Assign re-reads the DB, then the driver server `POST driver/api/v1/pickme-action {action:'assign', driver_id, assigned_by}`. Reject = `{action:'decline'}`. Driver list = `driver/api/v1/pickme-drivers` (ranked, `assignable`, `assign_error`, `shuttle_capacity`); a warning needs a `confirm()`.<br>Legacy orgs (`PICKME_LEGACY_ORG_KEYS`) are Dismiss-only and client-side. | `pickup-notification.js:233, 509, 2074` | Operator side **implemented**. Driver-server endpoints are called; the 28 Oct docs said "exist on no driver branch". **Verify on staging first (P0)**: if missing, the popup shows "Could not load drivers". |
+| F6 | **Operator creates a request** (1 Dec) | Form: route, on-demand stop, 1–4 riders, name (cleaned, ≤ 50), phone with country code (6–15 digits), note ≤ 255.<br>- Create / Create & Dispatch / Create & Assign from a shuttle; five entry points plus a map-click stop pick.<br>- A closed route shows the rider API's message and blocks submit.<br>- Server: `guest-user` + `pick-me-request` with an HMAC operator token (`created_by`).<br>- Card shows "Created by you / operator". | `js-v1/pickme-create.js`, `Dashboard::pickmeCreateRequest/pickmeAvailability/pickmeCreateOptions` (4503–4752) | **Implemented** in TMSLive. Needs:<br>- `PICKME_OPERATOR_SECRET` set on both sides, or the form returns "not set up for this environment"<br>- `created_by` column (`004_fr_schema.sql` §11) on the staging DB — **open**<br>- rider API `x-pickme-operator` support |
+| F7 | **Driver app** (tms-driver + mobile) | - Pending list (`getPendingPickMe`, `pickMeSlot`: offered while the next trip can carry it, 15 min buffer).<br>- Accept / reject `POST /pick-me-action` (row lock, `pending` guard).<br>- Start Trip claims accepted requests and inserts OD stops (`placeOnDemandStops`).<br>- Stop progress (`arrived_at` / `departed_at`), end trip releases unvisited ones. | Not in TMSLive | Accept / reject / start: **implemented**. Stop progress, saved road (L2/L3), expiry sweep: **designed; staging status unknown**. |
+| F8 | **Lifecycle / history / expiry** | Classifier states: pending, waiting, on_trip, completed, not_served, no_response, declined, cancelled, expired. Constants: `PENDING_GRACE` 1 h, `PENDING_TRIP_GRACE` 15 min, `TRIP_GRACE` 2 h, `RUN_HOURS` 24.<br>Driver-server expiry sweep (`expired` with a reason) designed 30 Nov. | `Pickme_Lifecycle.php`, `Dashboard::pickmeRequests` | Classifier: **implemented**. Sweep / `broadcast_until`: **designed; nobody wrote `broadcast_until` as of the docs**. |
+| F9 | **Guards** (don't strand a held rider) | Refuses, with a `pickme_block` modal, when an Active Pick Me rider is held:<br>- changing a driver's shuttle or deleting / blocking a driver<br>- deleting a route or editing its stops (removing an on-demand stop)<br>- schedule trip edits (skip / cancel on booked trips) | `models/Pickme_Guard_Model.php`, `js-v1/pickme-guard-modal.js`; callers: `Ajax.php:50`, `Dashboard.php:3927/3950/4060`, `Route.php:817/964/988/999`, `Fr_Schedule.php:1383`, `admin/Ajax_Util.php:475` | **Implemented** |
+| F10 | **Sockets / contracts** | `fr_pickme_request` → `new_fr_pickme_request`; `pickup_request` (accept / reject / assign / expired); `pickmeStatus` to the rider room (expiry design); session-lock fix (50 ms retry). | `pickup-notification.js`, `Session_predis_driver.php` | **Implemented**, relayed by the driver server |
+
+---
+
+## 2. Test case matrix
+
+Prefixes: `PM-SET`, `PM-RID`, `PM-BELL`, `PM-MAP`, `PM-ASG`, `PM-CRT`, `PM-DRV`, `PM-TRIP`, `PM-LIFE`, `PM-GRD`, `PM-API`, `PM-RBAC`, `PM-E2E`.
+
+Layer key:
+- **OP** = operator Playwright (this repo, `tests/FRPickMe/` + `pages/FRPickMe/`)
+- **RW** = rider Playwright repo
+- **DRV** = Kotlin driver repo
+- **API** = Playwright `request` API tests (this repo)
+
+Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
+
+### 2.1 Settings — PM-SET (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| SET-001 | P | Manager sees Pick Me Requests / Request availability / Driver Assignment with the current values; a missing key shows the defaults (Enabled / Any time / Driver self) | @prod | ✅ |
+| SET-002 | P | Toggle each setting, save, reload: the value persists (restore afterwards) | @crud | 🟡 |
+| SET-003 | P | "As per Route Schedule" lists routes without a schedule as a warning | @prod | 🟡 |
+| SET-004 | N | Manager: Mode of Operation On-Demand is disabled with "contact TrackMyShuttle Support" | @prod | ✅ |
+| SET-005 | N | Disabling Pick Me hides or disables the dependent options (as the UI defines it) | @crud | 🟡 |
+| SET-006 | N | Server rejects values outside {0,1} / {any,schedule} / {driver,operator} (forged `updateGlobalSettings` post on staging) | @crud | ✅ |
+| SET-007 | N | Operator role: no Settings access (RBAC) | @prod | 🟡 operator creds |
+| SET-008 | E | Rapid toggle on/off/on, and two tabs saving different values: last write wins, UI consistent after reload | @crud | ✅ |
+| SET-009 | E | Effect checks (cross-app, see E2E): `enabled = 0` → rider refused; `schedule` before the first trip → "Pick Me opens at h:mm"; `operator` → driver can't accept | @crud | ⛔ until the rider API / driver server enforce it |
+
+### 2.2 Rider request — PM-RID (RW + API)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| RID-001 | P | Rider opens an FR route; on-demand stops offer Pick Me; submit with 1–4 riders → "Ride request submitted", status pending | @crud | 🟡 |
+| RID-002 | P | Status page / polling shows pending → accepted (driver and shuttle) → on trip → picked up | @crud | 🟡 |
+| RID-003 | P | Same rider, stop and day again → the existing open request is returned (no duplicate row) | @crud | 🟡 |
+| RID-004 | N | Standard (non on-demand) stop → "This stop is not available for pick up requests" | @crud | ✅ API |
+| RID-005 | N | After the last trip of the day → "No more trips on this route today" | @crud | 🟡 time |
+| RID-006 | N | `pickme_enabled = 0` → "Pick Me requests are not available right now" / button hidden | @crud | ⛔ verify enforcement |
+| RID-007 | N | `schedule` before the first trip → "Pick Me opens at …" (`opens_at`) | @crud | 🟡 time |
+| RID-008 | N | Riders 0 / 5, name empty / > 50, phone < 6 / > 20, note > 255, missing country code → field errors (UI and Joi) | @prod (UI) / @crud (API) | ✅ |
+| RID-009 | E | Route without a schedule + `schedule` → accepted at any time (product decision) | @crud | 🟡 |
+| RID-010 | E | Schedule exists but no trips today → refused (L16); trips exist but none today or ahead → accepted | @crud | 🟡 |
+| RID-011 | E | Unicode / emoji / HTML in the name and note: stored cleaned, shown escaped on the operator side (no markup rendered) | @crud | ✅ |
+| RID-012 | E | Overnight window (22:00–02:00): request at 00:40 is saved for the previous service day (bugs B1 / B2) | @crud | 🟡 time |
+| RID-013 | N | Rider cancel → `cancelled`, operator card removed | @crud | ⛔ not implemented (verify) |
+
+### 2.3 Operator bell / list — PM-BELL (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| BELL-001 | P | A new request appears live (socket): banner with count, bell badge +1, card with riders · name · stop · phone, "Just now" | @crud | 🟡 |
+| BELL-002 | P | Badge = pending count; "Active N" = pending + waiting + on_trip; History ≤ 100 with labels | @prod | 🟡 data |
+| BELL-003 | P | Reload / refocus / reconnect re-renders from the DB (same cards, no duplicates keyed by id) | @prod | 🟡 |
+| BELL-004 | P | "View Requests" opens the list; the banner hides; it comes back on the next new request | @crud | 🟡 |
+| BELL-005 | N | Org with Pick Me off / non-FR org: no banner, bell section or card slots | @prod | 🟡 2nd org |
+| BELL-006 | N | Load failure shows "Could not load Pick Me requests" with `Ref: <code>`; Retry works (simulate with `page.route` abort) | @prod | ✅ |
+| BELL-007 | E | Socket card arrives before the DB row → one card after the reload (dedupe by id) | @crud | 🟡 |
+| BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | 🟡 |
+| BELL-009 | E | Waiting-time formatting: m → "h m" → "d h"; amber from 5 min (Playwright `clock` for browser time) | @prod | ✅ |
+| BELL-010 | E | Invalid UTF-8 / special characters in a name don't break the JSON (regression of the staging fix) | @crud | 🟡 |
+| BELL-011 | E | Legacy org (`PICKME_LEGACY_ORG_KEYS`): Dismiss only, no POST, no emit | @prod | 🟡 legacy org access |
+
+### 2.4 Operator map — PM-MAP (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| MAP-001 | P | Orange pin per stop with the rider count; purple for accepted ("OD · stop"); pins follow the route dropdown | @prod | 🟡 data |
+| MAP-002 | P | Pin click → popup (stop, route, N waiting, riders, top-3 drivers, first assignable preselected, button "ASSIGN `<NAME>`") | @prod (open only) | 🟡 |
+| MAP-003 | P | Pager "Request k of K" ‹ › steps oldest first | @prod | 🟡 |
+| MAP-004 | P | View all drivers panel: ‹ back keeps the selection, ✕ / Exit Selection / Esc close | @prod | 🟡 |
+| MAP-005 | P | Selecting a driver ring-highlights the shuttle and draws the dashed preview | @prod | 🟡 |
+| MAP-006 | P | Accepted pin popup: "accepted by `<driver>`", waiting for trip start / heading to pickup, View shuttle | @prod | 🟡 |
+| MAP-007 | P | Shuttle card Pick Me block is clickable (mouse and Enter) and opens the request popup | @prod | 🟡 |
+| MAP-008 | P | Stop info-window shows "PICK ME WAITING AT THIS STOP" with Assign | @prod | 🟡 |
+| MAP-009 | N | Org or stop without Pick Me: no extra controls; stop info-window HTML unchanged | @prod | ✅ |
+| MAP-010 | N | Google Maps blocked (`page.route`) → module silent, bell still works, no page errors | @prod | ✅ |
+| MAP-011 | N | Clicking an off-duty driver's shuttle while selecting → refused with the reason | @prod | 🟡 |
+| MAP-012 | E | Same stop on two routes → two pins; label and route identifiable (known UX gap #5) | @prod | 🟡 |
+| MAP-013 | E | > 9 waiting → pin shows "9+" while the popup says 10 (known UX #4) | @crud | 🟡 |
+| MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | ⛔ needs driver start trip |
+| MAP-015 | E | 1280×720 viewport: popup fits, the `<` toggle doesn't cover the badge (UX #17) | @prod | 🟡 |
+
+### 2.5 Assign / reject — PM-ASG (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| ASG-001 | P | Assign a pending request to the preselected driver → toast, card "Accepted · driver · Waiting for trip start", badge −1, shuttle selected | @crud | 🟡 |
+| ASG-002 | P | Assign from the panel to a non-default driver; from a stop info-window; from a shuttle card | @crud | 🟡 |
+| ASG-003 | P | Reject (Dismiss) → History "Declined"; drivers stop seeing it; the pin disappears | @crud | 🟡 |
+| ASG-004 | N | Driver accepted a moment earlier → Assign refused "Already accepted by X"; the open panel closes | @crud | 🟡 driver API |
+| ASG-005 | N | Reject after a driver accepted → refused, card shows Accepted, no emit | @crud | 🟡 |
+| ASG-006 | N | Driver list unavailable → "Could not load drivers. Try again"; Assign disabled | @prod (route mock) | ✅ |
+| ASG-007 | N | Non-assignable driver (`assignable 0`) shows `assign_error`; a warning needs `confirm()` (accept or cancel paths) | @crud | 🟡 |
+| ASG-008 | E | Two operators assign different drivers at the same time → one wins, the other gets a clear message | @crud | 🟡 2 contexts |
+| ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | ⛔ start trip |
+| ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | ⛔ |
+| ASG-011 | E | Seats: riders > free seats → row greyed, or warning (as built) | @crud | 🟡 |
+| ASG-012 | E | Legacy org: no Assign button | @prod | 🟡 |
+
+### 2.6 Operator create — PM-CRT (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| CRT-001 | P | Open the form from each of the five entry points; route list = FR routes; stops = on-demand only | @prod | ✅ |
+| CRT-002 | P | Create → request appears pending, "Created by you"; rider gets the SMS (safe number) | @crud | 🟡 secret + column + phone |
+| CRT-003 | P | Create & Dispatch → assign card opens; Create & Assign from a shuttle → that driver | @crud | 🟡 |
+| CRT-004 | P | Map click while the form is open picks the stop | @prod | ✅ |
+| CRT-005 | N | Each field rule: no stop; riders 0 / 5; empty name; name with digits / symbols (cleaned); phone < 6 / > 15 digits; no country code; note 256 chars → the exact messages | @prod (client) / @crud (server) | ✅ |
+| CRT-006 | N | Route closed (Pick Me off / before the first trip / after the last) → rider API message shown, submit blocked | @prod | 🟡 time |
+| CRT-007 | N | Environment without the secret → "Creating Pick Me requests is not set up for this environment" | @crud | 🟡 env |
+| CRT-008 | N | Session expired → "Your session has expired. Please sign in again." | @crud | ✅ |
+| CRT-009 | E | Same phone + stop + day again → open request reused; different phone → new request | @crud | 🟡 |
+| CRT-010 | E | Name exactly 50 / 51 characters (truncated); note exactly 255; Unicode letters accepted; HTML stripped | @crud | ✅ |
+| CRT-011 | E | Double-click submit → one request | @crud | ✅ |
+
+### 2.7 Driver app — PM-DRV (DRV, Kotlin/Appium)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| DRV-001 | P | On-duty driver sees the pending request (route, stop, riders) | @crud | ⛔ Appium env |
+| DRV-002 | P | Accept → operator card Accepted live; rider status accepted | @crud | ⛔ |
+| DRV-003 | P | Start Trip claims waiting requests; the OD stop sits at the right position in the stop list | @crud | ⛔ |
+| DRV-004 | P | Arrive / depart the Pick Me stop → rider picked up; end trip | @crud | ⛔ |
+| DRV-005 | N | Accept a request the operator rejected / that expired → "This request has expired" or refused | @crud | ⛔ |
+| DRV-006 | N | `pickme_assignment = operator` → no broadcast, accept refused | @crud | ⛔ verify enforcement |
+| DRV-007 | E | Looping route: OD stop placement (known bug: 21 % misplaced) | @crud | ⛔ |
+| DRV-008 | E | End trip with an unvisited Pick Me stop → request released and flagged | @crud | ⛔ |
+| DRV-009 | E | App sends no timezone → America/Chicago default (known) | @crud | ⛔ |
+
+*Until Appium is ready, cover DRV-002/003/005 at the API layer: driver login + `pick-me-action` + start trip through the driver API (PM-API), if the user approves driver API credentials.*
+
+### 2.8 Trip / run — PM-TRIP (OP, driven via the driver API)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| TRIP-001 | P | After the driver starts the trip: shuttle card "Heading to pickup", "Stop k of N", dashed → solid road when ready | @crud | ⛔/🟡 driver API |
+| TRIP-002 | P | Picked up → card "Picked up"; popup says the same (known BUG F1: popup still "heading to pickup") | @crud | ⛔ |
+| TRIP-003 | N | Stale unclosed run (> 24 h) not shown as "On trip" (regression of the 16 Nov fix) | @prod | 🟡 data |
+| TRIP-004 | E | Skipped stop shows "SKIPPED · time" / "WILL SKIP"; the base route is not redrawn | @prod | 🟡 |
+| TRIP-005 | E | 30 s `runFor` cache: popup updates within 30 s of Start Trip (known F2) | @crud | ⛔ |
+| TRIP-006 | E | Shuttle with ignition off but an open run → "On trip" card, no "not running" dialog | @prod | 🟡 |
+
+### 2.9 Lifecycle / expiry — PM-LIFE (OP + API)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| LIFE-001 | P | Rejected / cancelled → History immediately | @crud | 🟡 |
+| LIFE-002 | P | Accepted for a later trip → Active "Waiting for trip start" | @crud | 🟡 |
+| LIFE-003 | P | Trip ended with the rider on it → History "Trip completed" | @crud | ⛔ |
+| LIFE-004 | N | Pending, never answered past grace → History "No response" (amber), not "Pending" | @crud | 🟡 time |
+| LIFE-005 | N | Accepted, no run, day over → "Not picked up" | @crud | 🟡 time |
+| LIFE-006 | E | Expiry sweep: S2 / S3 / S5 / A2 scenarios → `expired` with a reason; the rider gets `pickmeStatus` | @crud | ⛔ sweep status unknown |
+| LIFE-007 | E | Overnight trip: Monday request at 23:10 still Active at 00:30 (B3) | @crud | 🟡 time |
+| LIFE-008 | E | Accept vs expiry in the same second → exactly one outcome | @crud | ⛔ |
+
+### 2.10 Guards — PM-GRD (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| GRD-001 | N | Change the shuttle of a driver holding a waiting / on-trip rider → refused, modal lists the stops (need driver / waiting trip / on trip) | @crud | 🟡 |
+| GRD-002 | N | Delete or block that driver (web and admin) → refused with the message | @crud | 🟡 |
+| GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | 🟡 |
+| GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | 🟡 |
+| GRD-005 | P | The same edits with no held rider (only pending ones) → allowed | @crud | 🟡 |
+| GRD-006 | E | Pending-only requests never block a driver change | @crud | 🟡 |
+| GRD-007 | E | Re-save a schedule with a booked Pick Me → trip kept (`tripsWithBookedPickup`) | @crud | 🟡 |
+
+### 2.11 API / contracts — PM-API (API)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| API-001 | P | `GET web/dashboard/pickmeRequests` shape: today / history, state, label, `next_change_at`; org comes from the session (a query-string `org_key` is ignored) | @prod | ✅ |
+| API-002 | N | No session → `SESSION_REQUIRED`; another org's data never returned | @prod | ✅ |
+| API-003 | P | `pickmeShuttle?vin=` returns only the session org's runs; unknown vin → empty | @prod | ✅ |
+| API-004 | P / N | `pickmeCreateRequest` validation matrix (mirrors CRT-005) | @crud | ✅ |
+| API-005 | P | `pickmeCreateOptions` = FR routes + `rs_type 2` stops only | @prod | ✅ |
+| API-006 | N | CSRF missing on create / settings → refused | @crud | ✅ |
+| API-007 | E | Parallel AJAX on dashboard load < 30 s (session-lock fix regression) | @prod | ✅ |
+
+### 2.12 RBAC — PM-RBAC (OP)
+
+| ID | Type | Case | Mut | Feas |
+|---|---|---|---|---|
+| RBAC-001 | P | Manager: bell, map, create, assign | @prod | ✅ |
+| RBAC-002 | P / N | Operator: dashboard Pick Me works; no Settings | @prod | 🟡 creds |
+| RBAC-003 | N | Signed out → all `pickme*` endpoints refuse; `/setting` → login | @prod | ✅ |
+
+### 2.13 Cross-app E2E — PM-E2E
+
+| ID | Flow | Feas |
+|---|---|---|
+| E2E-001 | Rider creates (API or RW) → operator sees it live → operator assigns → rider status accepted | 🟡 |
+| E2E-002 | Rider creates → driver accepts (driver API) → operator card Accepted live → operator Assign refused | 🟡 |
+| E2E-003 | Operator creates → SMS link → rider status page shows it | 🟡 |
+| E2E-004 | Full trip: assign → start trip → picked up → end → History "Trip completed" | ⛔ |
+| E2E-005 | Settings effect: `enabled = 0` → rider refused; restore | ⛔ enforcement |
+| E2E-006 | Reject → driver list drops it; driver accept refused | 🟡 |
+
+**Case counts** (P / N / E):
+
+| Area | P | N | E | Total |
+|---|---|---|---|---|
+| SET | 3 | 4 | 2 | 9 |
+| RID | 3 | 5 | 5 | 13 |
+| BELL | 4 | 2 | 5 | 11 |
+| MAP | 8 | 3 | 4 | 15 |
+| ASG | 3 | 4 | 5 | 12 |
+| CRT | 4 | 4 | 3 | 11 |
+| DRV | 4 | 2 | 3 | 9 |
+| TRIP | 2 | 1 | 3 | 6 |
+| LIFE | 3 | 2 | 3 | 8 |
+| GRD | 1 | 4 | 2 | 7 |
+| API | 3 | 2 | 2 | 7 (API-004 counted as P) |
+| RBAC | 2 | 1 | 0 | 3 |
+| E2E | — | — | — | 6 flows |
+| **All** | | | | **117** (111 cases + 6 E2E flows) |
+
+---
+
+## 3. Phased plan (one reviewable PR per phase)
+
+| Phase | Scope | Depends on | Layer | Can run in parallel with |
+|---|---|---|---|---|
+| **P0** | Discovery and foundation, read-only:<br>- confirm the staging FR org, routes (with / without schedule), on-demand stops, drivers / shuttles<br>- confirm `pickme-drivers` / `pickme-action` respond, the sweep exists, `created_by` column + secret are present<br>- folders `tests/FRPickMe/` and `pages/FRPickMe/`, page objects, an **FR-mode guard** fixture (like the ASAP guard) and the `appWrites` guard; tags `@fr-pickme`, prefixes `PM-*` | user inputs (section 4) | OP | — |
+| **P1** | PM-SET (read + staging save / restore), PM-RBAC basics | P0 | OP | P2a, P3 |
+| **P2a** | PM-API read endpoints (API-001/002/003/005/007), PM-BELL / PM-MAP read-only with route mocks (BELL-006, MAP-009/010, ASG-006) | P0 | OP / API | P1, P3 |
+| **P3** | **Seeding layer:** API helper that creates requests via the rider API `guest-user` + `pick-me-request` (safe phone, note tag `qa-pickme-<run>`), plus cleanup by operator reject. API validation (RID-004/008/011, API-004/006) | P0, phone number | API | P1, P2a |
+| **P4** | PM-CRT form (client validation @prod; submit @crud) | P3 (for the cleanup pattern) | OP | P5 |
+| **P5** | PM-BELL / PM-MAP live (socket arrival, pins, popup, pager, panel) on seeded data | P3 | OP | P4 |
+| **P6** | PM-ASG assign / reject / conflicts (two contexts), lifecycle LIFE-001/002 | P5; driver list working | OP | P7 |
+| **P7** | Rider web Pick Me (PM-RID UI) in the rider repo | P3 | RW | P6 |
+| **P8** | Guards PM-GRD (needs a held request from P6) | P6 | OP | — |
+| **P9** | Driver-side via the driver API: accept, start trip, progress, end (DRV-002/003/005 at API level), PM-TRIP, E2E-002/004 | driver API creds, approval | API + OP | — |
+| **P10** | Time-dependent: availability windows, expiry, overnight, `No response` / `Not picked up` (crafted schedules relative to now) | P9; schedule edit allowed | OP / API | — |
+| **P11** | Driver mobile app (Appium) PM-DRV | Appium env ready | DRV | any |
+| **P12** | CI wiring (staging-only `@crud`, `@prod` subset on preprod once Pick Me is there), `app-map.yaml`, QA agent mapping | all | CI | — |
+
+**Orchestration for the cross-app flows**
+- One worker per flow (`mode: 'serial'` inside a flow). Each flow owns unique data: rider name `QA-PM-<ts>-<worker>` and its own stop where possible.
+- Flows pass the request `uid` between steps (rider API → operator UI → driver API).
+- **Wait on real signals**, never sleeps:
+  - socket event `new_fr_pickme_request` / `pickup_request` (listen via `page.on('websocket')`, or poll `pickmeRequests`)
+  - the DB state through `pickmeRequests`
+- Cleanup in `afterEach`: reject pending requests, and end any started trip through the driver API.
+- The org's Pick Me state is shared (one org), so settings-changing tests run in a serial project that restores defaults.
+
+---
+
+## 4. Test data and prerequisites (ask the user)
+
+| Need | Why | Ask |
+|---|---|---|
+| A staging **FR org** with `pickup_request = 1`, `operation_mode = 1`, **not** in `PICKME_LEGACY_ORG_KEYS`, plus a Manager (and Operator) login | Everything | Org key, creds stored in `.env.local` / CI secrets |
+| ≥ 2 FR routes: one **with** a Route Schedule, one **without**; each with ≥ 2 on-demand stops (`rs_type 2`) and 1 standard stop | Availability rules, wording differences | Route ids / names |
+| ≥ 2 drivers with shuttles (one shuttle with low capacity), one driver without a shuttle | Driver list, seats, assignable / `assign_error` | Names; **driver API creds** to set on-duty / accept / start trip |
+| A **safe phone number** (or a range) for rider SMS | Rider create and operator create send SMS | Same blocker as ASAP Phase 3 |
+| Rider web URL + route code / link for the FR route | RW tests | URL |
+| Permission to edit the Pick Me settings, route schedules (crafted windows) and route stops on that org | SET, guards, time cases | Yes / no |
+| Confirmation of what is deployed on staging: `pickme-drivers`, `pickme-action`, expiry sweep, rider cancel, `pick-me-availability`, settings enforcement, `created_by` column, `PICKME_OPERATOR_SECRET` | Which cases are blocked | Dev team answer (P0 probes some of it) |
+| Optional: a second FR org with Pick Me **off**, and the legacy org | Negative cases | Org keys |
+
+**Making time-dependent cases deterministic**
+- **Server rules** (availability, L16, expiry, lifecycle) use the real clock in the org timezone. Create a dedicated test schedule whose trips are placed relative to "now" in the org tz (e.g. first trip now + 15 min for "before first trip"; last trip now − 20 min for "after last"). Delete it after the test.
+- **Browser-only labels** (waiting time, amber at 5 min, "h m" / "d h"): use Playwright `page.clock`.
+- **Overnight / DST:** keep them at API / unit level (dev's `test_pickme_lifecycle.php` already covers them). For e2e, one overnight case only if an org timezone where staging time falls in a 22:00–02:00 window can be arranged; otherwise mark it manual.
+
+---
+
+## 5. Bugs and risks identified (from code and docs; none reproduced on staging by this plan)
+
+| # | Sev | Class | Finding | Evidence |
+|---|---|---|---|---|
+| 1 | High | APP_BUG (legacy dashboard) | A route colour missing from the icon palette throws while the map loads, and **every shuttle after it is left off the map** | qa-2026-11-17/README.md "Found in the flow" F3 (`editRouteAction`, `drawNoShuttleRoute`, `new_icons[colour]` undefined) |
+| 2 | High | DESIGN_GAP | Nobody writes `broadcast_until` → pending requests never expire; the rider waits forever (expiry sweep designed 30 Nov, deploy status unknown) | PICKME-REQUEST-EXPIRY.md §1; phase1-operator-flow.md §8 Q3 |
+| 3 | High | APP_BUG (driver server) | Start Trip places a Pick Me stop at the nearest route-line point: 47/224 (21 %) misplaced on looping routes | qa-2026-11-16/README.md finding 1 |
+| 4 | High (verify: likely fixed) | APP_BUG (driver server) | Scheduled route, request accepted after the day's last trip → "ASAP today", never claimed by tomorrow's trip. A restriction was approved on 16 Nov ("No more trips on this route today"), and RIDER-PICKME-SETTINGS.md (26 Nov) describes it as live in the rider API, so it may already be fixed: confirm in P0 | qa-2026-11-16 finding 2 |
+| 5 | Med | APP_BUG (rider API) | B1: `serviceDate` uses the calendar date, so a 00:40 request on an overnight route is saved for the wrong day | PICKME-REQUEST-EXPIRY.md §2.2a |
+| 6 | Med | APP_BUG (rider API) | B2: `dayIsOver` uses the calendar date, so the rider is refused while an overnight trip is 20 min away | same |
+| 7 | Med | APP_BUG (TMSLive) | B3: a pending request leaves Active at 24:00 while drivers can still accept it until 00:45. Partly mitigated by `PENDING_GRACE` 1 h — **verify** | same; `Pickme_Lifecycle.php:17-18` |
+| 8 | Med | APP_BUG (driver server) | The driver app defaults "today" to America/Chicago when no timezone is sent | pickme-history-lifecycle.md §1 |
+| 9 | Med | APP_BUG (dashboard) | Rider joined mid-trip: the solid road is drawn without reaching their stop | qa-2026-11-17 #1, screenshot 17 |
+| 10 | Med | APP_BUG (dashboard) | After pickup, the shuttle card says "Picked up" but the request popup still says "heading to pickup" | qa-2026-11-17 F1 |
+| 11 | Low | APP_BUG (dashboard) | `runFor` caches trip data for 30 s: stale "Joins the route when the trip starts" after Start Trip | qa-2026-11-17 F2 |
+| 12 | Med | DESIGN_GAP | Rider cancel not implemented (only `cancel:false` is ever sent) | handoff-rider-app.md §1 (28 Oct) — verify |
+| 13 | Med | DESIGN_GAP | Settings are saved but not enforced by the rider API / driver server (`enabled`, `availability`, `assignment`) until those teams ship | OPERATION-SETTINGS.md "Status" — verify |
+| 14 | Med | ENV_ISSUE | Operator create needs the `created_by` column on the staging / prod DB and `PICKME_OPERATOR_SECRET` on both sides; otherwise "not set up" | OPERATOR-PICKME-CREATE.md §6, §7.4 |
+| 15 | Low | DESIGN_GAP | No drive time for the Pick Me leg → later planned times early by the detour; the road isn't saved yet (L2/L3) | qa-2026-11-16 findings 3, 5 |
+| 16 | Low | DESIGN_GAP | An operator reject and "every driver rejected" both store `rejected` (indistinguishable) | phase1-operator-flow.md §8 Q5 |
+| 17 | Low | APP_BUG (suspected) | Phone rule mismatch: TMSLive accepts 6–15 digits while its comment says the rider API's Joi allows 6–20. Country code only checked non-empty | `Dashboard.php` `pickmeCreateRequest`, ~line 4529 (comment at ~4527) |
+| 18 | Low | UX | Busiest stop's label hidden at zoom 15; overlapping pins (a click on a label opened the neighbour stop); "9+" vs 10; shared stop's two pins with one label; list newest first vs popup oldest first; rows don't name the route; "16 / 24 Active" unlabelled | qa-2026-11-17 #2–#5, #11–#15 |
+| 19 | Low | UX | "Waiting for trip start" shown while the shuttle is already On Trip (accepted after start) | qa-2026-11-16 finding 6 |
+| 20 | — | TEST_DATA | 100/630 local routes have duplicate `rs_index`, so stop order is arbitrary; check the staging test routes | qa-2026-11-16 finding 7 |
+| 21 | — | Product conflict | Settings say "Any time: riders can request at any hour" but the API still refuses after the last trip (L16) | RIDER-PICKME-SETTINGS.md §4 Q2 |
+| 22 | Regress | Fixed | Stale > 24 h run shown as "On trip" (fixed 16 Nov); "Could not load Pick Me requests" session-lock queuing (fixed 2 Nov) — add regression tests | qa-2026-11-16 #8; staging-verification.md §1 |
+
+---
+
+## 6. Suggestions and open questions
+
+**Testability (for dev)**
+1. `data-testid` on: banner, bell, request cards (keep `data-uid`), pins, popup, pager, driver rows, Assign / Reject, create form fields, guard modal.
+2. A staging-only cleanup endpoint, or a note tag, to delete `fr_pickme_requests` created by QA (`note LIKE 'qa-pickme-%'`).
+3. A staging-only "run expiry sweep now" trigger and a server clock-offset header, so expiry and availability tests don't depend on wall-clock windows.
+4. Expose socket events in a debug hook (e.g. `window.PickmeFR.events`) so tests assert on deliveries without sniffing websockets.
+5. Ship `pickme-drivers` contract tests in the driver server: the operator renders whatever it is sent.
+6. Document which staging services enforce the three settings, with dates.
+
+**Open questions (product / dev)**
+1. Lead time before the first trip ("Pick Me opens at") — exactly at departure?
+2. Should "Any time" disable L16?
+3. Overnight service-day rule (B1–B3): ship together?
+4. Expiry: reuse `expired`? Send an SMS on expiry? Show the reason?
+5. Phase-2 values (`pickme_trip_mode = one`, `pickme_max_wait_min`)?
+6. Wording D2 for "accepted after trip started".
+7. "Assign all at this stop" and seat checks?
+8. Which env gets Pick Me first after staging (preprod has no FR Pick Me data yet?)

@@ -17,6 +17,7 @@ tests/
   ASAPSettings/
     fixtures/test-data.ts           # ASAP-specific fixtures (org config, tab hashes, test users...)
     *.spec.ts                       # one spec file per settings tab / feature
+  FRPickMe/                         # Pick Me in Fixed Route mode only (plan: docs/pickme-test-plan.md)
   ASAPOperationMode/                # On-Demand ASAP operation mode only (see its README.md)
     fixtures/asap-fixtures.ts       # test.extend: page-object fixtures + auto ASAP-mode guard
     fixtures/asap-test-data.ts      # ASAP-mode data (stops, drivers, unique rider names)
@@ -28,6 +29,7 @@ pages/
     settings-base.page.ts           # shared tab nav + ensureAuthenticated, extend for new tabs
     *.page.ts                       # one page object per settings tab (kebab-case files)
   ASAPOperationMode/                # page objects for tests/ASAPOperationMode (barrel: index.ts)
+  FRPickMe/                         # page objects for tests/FRPickMe (created in Pick Me P0)
 constants/index.ts                  # global TIMEOUTS/VIEWPORTS/PATHS/TAGS (see "Two TIMEOUTS objects" below)
 utils/test-data.ts                  # TMSOnboarding environment/credential resolution (TEST_DATA)
 helpers/                            # cross-cutting utilities (report generation, Slack notify, cookie banner...)
