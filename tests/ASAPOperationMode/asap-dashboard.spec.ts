@@ -260,4 +260,273 @@ test.describe("ASAP dashboard: In-Progress and Completed tabs @asap-mode @manage
     await expect(dash.tabItem("progress")).toHaveClass(/\bactive\b/);
     await expect(dash.tabItem("new")).not.toHaveClass(/\bactive\b/);
   });
+  test("ASAP-DASH-025: Choosing a log tab saves it on the server for this user @regression @manager", async ({ asapDashboardPage: dash, page }) => {
+    // Documents WHY no test may assume its starting tab: the choice is saved per user
+    // (POST /update-mapfilter, od_filter.tab = 2 for In-Progress/Completed, 1 for New Requests).
+    // The reload itself isn't asserted: every worker shares the manager account, so another
+    // test can overwrite the saved tab between this test's save and its reload.
+    await dash.selectTab("new");
+    const saved = page.waitForRequest((r) => r.url().includes("update-mapfilter") && r.method() === "POST");
+    await dash.selectTab("completed");
+    const request = await saved;
+    const form = new URLSearchParams(request.postData() ?? "");
+    const filter = JSON.parse(form.get("data_value") ?? "{}");
+    expect(String(filter.tab), "saved tab (2 = dispatch log)").toBe("2");
+    expect((await request.response())?.ok(), "update-mapfilter response").toBe(true);
+  });
+});
+
+test.describe("ASAP dashboard: search edge cases @asap-mode @manager", () => {
+  test.beforeEach(async ({ asapDashboardPage }) => {
+    await openDashboard(asapDashboardPage);
+    await asapDashboardPage.selectTab("new");
+  });
+
+  test.afterEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
+  test("ASAP-DASH-013: Search ignores letter case @regression @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
+    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    appWrites.reset();
+
+    for (const query of [riderName.toLowerCase(), riderName.toUpperCase()]) {
+      await test.step(`"${query}"`, async () => {
+        await dash.search(query);
+        await expect(dash.visibleRequestCards.getByRole("heading", { name: riderName, exact: true })).toBeVisible();
+      });
+    }
+    appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-014: Search matches part of a name @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
+    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    test.skip(riderName.length < 6, "Rider name too short for a middle-of-name search");
+    const middle = riderName.slice(2, riderName.length - 2);
+
+    await dash.search(middle);
+    await expect(dash.visibleRequestCards.getByRole("heading", { name: riderName, exact: true })).toBeVisible();
+    for (const name of await dash.visibleRequestCards.getByRole("heading", { level: 4 }).allInnerTexts()) {
+      expect(name.toLowerCase()).toContain(middle.toLowerCase());
+    }
+  });
+
+  for (const [id, label, query] of [
+    ["015a", "regex/special characters", "(*+?[\\^$|"],
+    ["015b", "HTML markup", "<b>x</b><script>"],
+    ["015c", "a 300-character string", "x".repeat(300)],
+  ] as const) {
+    test(`ASAP-DASH-${id}: Search with ${label} finds nothing and doesn't break the page @regression @negative @manager @prod`, async ({ asapDashboardPage: dash, appWrites }) => {
+      const before = await dash.visibleRequestCards.count();
+      appWrites.reset();
+
+      await dash.search(query);
+      await expect(dash.visibleRequestCards).toHaveCount(0);
+      await expect(dash.noNewRequestMessage).toBeVisible();
+
+      await dash.clearSearch();
+      await expect.poll(() => dash.visibleRequestCards.count()).toBeGreaterThanOrEqual(before > 0 ? 1 : 0);
+      appWrites.expectNone();
+    });
+  }
+
+  test("ASAP-DASH-016: Map search covers riders, not stop names @regression @negative @manager @prod", async ({ asapDashboardPage: dash }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
+    // Placeholder: "Search by Rider or Driver". The List view search also covers stops; the Map search doesn't.
+    await dash.search(ASAP_MODE_DATA.stops[1]);
+    await expect(dash.visibleRequestCards).toHaveCount(0);
+    await expect(dash.noNewRequestMessage).toBeVisible();
+  });
+});
+
+test.describe("ASAP dashboard: card and driver panel edge cases @asap-mode @manager", () => {
+  test.beforeEach(async ({ asapDashboardPage }) => {
+    await openDashboard(asapDashboardPage);
+    await asapDashboardPage.selectTab("new");
+  });
+
+  test.afterEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
+  test("ASAP-DASH-017: Every request card has complete details, with Guest/Guests grammar @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    const count = await dash.requestCards.count();
+    test.skip(count === 0, "No ASAP requests in the queue to inspect");
+
+    for (let i = 0; i < count; i++) {
+      const card = dash.card(dash.requestCards.nth(i));
+      const name = (await card.riderName.innerText()).trim();
+      expect(name, `card ${i + 1} rider name`).not.toBe("");
+      const guests = (await card.guestCount.innerText()).trim();
+      const n = Number(guests.match(/^(\d+)/)?.[1]);
+      expect(n, `card ${i + 1} (${name}) guest count`).toBeGreaterThanOrEqual(1);
+      expect(guests, `card ${i + 1} (${name}) Guest/Guests`).toMatch(n === 1 ? /^1 Guest\b(?!s)/ : /^\d+ Guests\b/);
+      await expect(card.requestedAgo, `card ${i + 1} (${name}) wait time`).toHaveText(/ago|now/i);
+    }
+  });
+
+  test("ASAP-DASH-018: The card menu offers Reject Request and the rider's phone; clicking away closes it @regression @manager @prod", async ({ asapDashboardPage: dash, page, appWrites }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue");
+    appWrites.reset();
+
+    await dash.card(dash.visibleRequestCards.first()).menuButton.click();
+    await expect(dash.cardMenu).toBeVisible();
+    await expect(dash.cardMenu).toContainText("Reject Request");
+    await expect(dash.cardMenu.getByText(/^\+?[\d-]{7,}$|^--$/)).toBeVisible();
+
+    // Never click Reject here (that's a write). Close the menu by clicking elsewhere.
+    await page.mouse.click(5, 300);
+    await expect(dash.cardMenu).toHaveCount(0);
+    appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-019: The chevron on a collapsed card expands it @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    test.skip((await dash.visibleRequestCards.count()) < 2, "Needs at least two ASAP requests in the queue");
+    const collapsed = dash.visibleRequestCards.nth(1);
+    await expect(collapsed).not.toHaveClass(/\bactive\b/);
+
+    await dash.card(collapsed).expandToggle.click();
+    await expect(collapsed).toHaveClass(/\bactive\b/);
+    await expect(dash.card(collapsed).assignDriverButton).toBeVisible();
+    await expect(dash.selectedRequestCard).toHaveCount(1);
+  });
+
+  test("ASAP-DASH-020: Driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to open the panel for");
+    await dash.card(dash.selectedRequestCard).assignDriverButton.click();
+    await dash.expectDriverPanelOpen(true);
+    const allRows = await dash.driverPanelRows.count();
+    const [driver1, driver2] = ASAP_MODE_DATA.drivers;
+    appWrites.reset();
+
+    await test.step("Lower case and surrounding spaces still match", async () => {
+      await dash.searchDrivers(`   ${driver1.toLowerCase()}   `);
+      await expect(dash.driverPanelRow(driver1)).toBeVisible();
+      await expect(dash.driverPanelRow(driver2)).toBeVisible();
+    });
+    await test.step("A full name narrows to that driver", async () => {
+      await dash.searchDrivers(driver2.toUpperCase());
+      await expect(dash.driverPanelRows).toHaveCount(1);
+      await expect(dash.driverPanelRow(driver2)).toBeVisible();
+    });
+    await test.step("A shuttle name finds its driver", async () => {
+      await dash.searchDrivers("Automated Shuttle");
+      await expect(dash.driverPanelRow(driver1)).toBeVisible();
+    });
+    for (const query of ["zz-no-such-driver", "(*["]) {
+      await test.step(`No match for "${query}": empty message`, async () => {
+        await dash.searchDrivers(query);
+        await expect(dash.driverPanelRows).toHaveCount(0);
+        await expect(dash.driverPanelEmpty).toBeVisible();
+      });
+    }
+    await test.step("Clearing the search lists every driver again", async () => {
+      await dash.clearDriverSearch();
+      await expect(dash.driverPanelRows).toHaveCount(allRows);
+    });
+    appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-021: Picking a driver in the panel, picking again un-picks; Cancel clears the card @regression @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to open the panel for");
+    const card = dash.card(dash.selectedRequestCard);
+    await card.assignDriverButton.click();
+    await dash.expectDriverPanelOpen(true);
+    // A driver WITHOUT a shuttle: picking one with a shuttle starts route calculations on the server.
+    const row = dash.driverPanelRow(ASAP_MODE_DATA.drivers[1]);
+    appWrites.reset();
+
+    await row.click();
+    await expect(row).toHaveAttribute("aria-checked", "true");
+    await expect(card.driverSelect).not.toHaveValue("");
+
+    await row.click();
+    await expect(row).toHaveAttribute("aria-checked", "false");
+    await expect(card.driverSelect).toHaveValue("");
+
+    await row.click();
+    await expect(row).toHaveAttribute("aria-checked", "true");
+    await dash.driverPanelCancel.click();
+    await dash.expectDriverPanelOpen(false);
+    await expect(card.driverSelect).toHaveValue("");
+    appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-022: A tab badge shows its count, and is hidden at zero @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    for (const tab of ["new", "progress", "completed"] as const) {
+      await test.step(tab, async () => {
+        const badge = dash.tabBadge(tab);
+        if (await badge.isVisible()) {
+          await expect(badge).toHaveText(/^\s*[1-9]\d*\s*$/);
+        } else {
+          expect(await dash.tabCount(tab)).toBe(0);
+        }
+      });
+    }
+  });
+});
+
+test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => {
+  test.beforeEach(async ({ asapDashboardPage }) => {
+    await openDashboard(asapDashboardPage);
+    await asapDashboardPage.selectTab("new");
+  });
+
+  test.afterEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
+  test("ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
+    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
+    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    await dash.switchToListView();
+    await expect(dash.listRows.first()).toBeVisible();
+    const rowsBefore = await dash.listRows.count();
+    appWrites.reset();
+
+    await test.step("Matching rider", async () => {
+      await dash.searchList(riderName);
+      await expect(dash.listRows.filter({ hasText: riderName }).first()).toBeVisible();
+      for (const text of await dash.listRows.allInnerTexts()) expect(text).toContain(riderName);
+    });
+    await test.step("No match: message names the search, Clear search restores", async () => {
+      const query = `zz-no-such-rider-${Date.now()}`;
+      await dash.searchList(query);
+      await expect(dash.listRows).toHaveCount(0);
+      await expect(dash.listEmptyMessage).toContainText(query);
+      await dash.listEmptyMessage.getByRole("button", { name: "Clear search" }).click();
+      await expect(dash.listSearch).toHaveValue("");
+      await expect.poll(() => dash.listRows.count()).toBe(rowsBefore);
+    });
+    appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    await dash.switchToListView();
+    await expect
+      .poll(async () => {
+        const listText = await dash.listTab("new").innerText();
+        const listCount = Number(listText.match(/\d+/)?.[0] ?? 0);
+        return listCount - (await dash.tabCount("new"));
+      }, { message: "List New Requests count minus Map badge" })
+      .toBe(0);
+  });
+
+  test("ASAP-DASH-026: List view is kept after a reload (same tab session) @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    await dash.switchToListView();
+    await openDashboard(dash);
+    await expect(dash.listView).toBeVisible();
+    await dash.switchToMapView();
+  });
+});
+
+test.describe("ASAP dashboard: signed out @asap-mode", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("ASAP-DASH-027: Signed-out users are sent to login from the Dispatch page @regression @negative @prod", async ({ page }) => {
+    await page.goto(`${baseUrl}/dashboard`, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/login/);
+  });
 });

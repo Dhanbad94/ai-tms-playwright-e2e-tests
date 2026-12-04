@@ -51,8 +51,25 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 
 | Phase | Spec | Tests |
 |---|---|---|
-| 0 | `operation-mode.spec.ts` | ASAP-MODE-001..002 |
-| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..008 (`@prod`), ASAP-DASH-009..012 (tab switching, staging) |
+| 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
+| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
+
+Every phase covers positive, negative and edge cases:
+
+| Area | Positive | Negative | Edge |
+|---|---|---|---|
+| Operation mode | ASAP selected (001), descriptions + highlight (004) | Future/Both disabled (002), clicking them changes nothing (003), signed out → login (006) | still selected after reload (005) |
+| Layout, tabs | ASAP UI (001), badge = cards (002), tab filters (009–011) | — | badge hidden at 0 (022), tab saved on the server (025), List ↔ Map tab sync (012) |
+| Cards | details (003), selected card (004), select another (005), chevron (019) | — | every card's details and Guest/Guests grammar (017), card menu (018) |
+| Search | filters by rider (007) | stop names not searched (016), no match (007) | case (013), substring (014), special chars / HTML / 300 chars (015a–c) |
+| Driver panel | opens and cancels (006), pick / un-pick, Cancel clears (021) | no match, special chars (020) | case, spaces, shuttle name (020) |
+| List view | table columns (008), same count as Map (024) | no-match message and Clear search (023) | kept after reload (026) |
+| Access | — | signed out → login (027) | — |
+
+`appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
+actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
+or any uncaught page error, fails the test. Known background calls are ignored
+(see `BACKGROUND_REQUESTS`).
 
 ## Dashboard gotchas (Phase 1)
 
@@ -67,6 +84,26 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
   locator at `page`, never at a container (`.card-btn`, the pane).
 - The sort dropdown and the search box live in a collapsed bar: check the
   `hide` class for the sort option, and open search with the Search button.
+- The dashboard POSTs `routeReset` by itself (on load and on a timer). It's
+  housekeeping that expires dispatches older than `EXPIREDIN` hours. Any
+  visitor's page sends it, so the write guard ignores it.
+- Playwright won't click the label of a disabled radio (actionability); use
+  `force: true` when the test is that the browser ignores the click.
+- The saved tab is shared by every worker (one manager account), so assert the
+  save request (025), never what a reload shows.
+
+## Findings to confirm with the developers (2026-12-04, staging)
+
+- **Assign Driver panel, driver WITH a shuttle:** picking "Automation Driver"
+  starts route calculations (`distance-matrix` ~7.6s, then `api/optimized`
+  ~11s, both 200), but Dispatch stayed disabled for 60s. Picking a driver
+  WITHOUT a shuttle enables Dispatch at once, and the "no shuttle" note never
+  shows. Suspected bug, not covered by a test until the intended behaviour is
+  confirmed (Phase 3 dispatches for real).
+- **Search keeps a trailing space:** "PWRiderhdflqvx " finds nothing (the input
+  isn't trimmed; a leading space happens to match). Minor; not asserted.
+- **Map vs List search scope differ:** List search covers stops, room and flight
+  numbers; Map search covers rider/driver only (asserted as current behaviour, 016).
 
 ## Run
 

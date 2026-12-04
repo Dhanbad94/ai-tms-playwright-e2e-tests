@@ -9,6 +9,9 @@ import { getBaseUrl } from "./asap-test-data";
  *
  * - `operationModePage`: page object for Settings > Operation Settings.
  * - `asapDashboardPage`: page object for the ASAP Dispatch page (/dashboard).
+ * - `appWrites`: records the page's non-GET requests and uncaught page errors,
+ *   so a read-only (@prod) test can PROVE it changed nothing:
+ *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
  * - `asapMode` (worker): checks ONCE per worker, with the shared manager
  *   session, that the test org runs in ASAP operation mode.
  * - `requireAsapMode` (auto): skips every test when the org is NOT in ASAP mode,
@@ -16,7 +19,29 @@ import { getBaseUrl } from "./asap-test-data";
  *   could not be read at all (page error, timeout), the test FAILS instead:
  *   a broken Settings page must not turn the whole folder into silent skips.
  */
+/**
+ * Requests the app sends by itself, whatever the user does. They are not
+ * writes caused by a test:
+ * - socket.io, Google Maps, New Relic (NRJS / nr-data / /browser/): transport and telemetry
+ * - mapUseLogs: map usage logging; getUserMata, checkUpdates: reads over POST
+ * - routeReset: dashboard housekeeping on load and on a timer (expires stale
+ *   dispatches older than EXPIREDIN hours); any visitor's page sends it
+ * - jsErrorLog: the app's own JS error reporting (errors still surface as page errors)
+ */
+const BACKGROUND_REQUESTS =
+  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog/;
+
+export type AppWrites = {
+  /** Forget everything recorded so far (call right before the actions under test). */
+  reset(): void;
+  /** Non-GET requests and page errors recorded since the last reset. */
+  list(): string[];
+  /** Fails the test if the page sent a write or threw since the last reset. */
+  expectNone(): void;
+};
+
 type AsapTestFixtures = {
+  appWrites: AppWrites;
   operationModePage: OperationModePage;
   asapDashboardPage: AsapDashboardPage;
   requireAsapMode: void;
@@ -33,6 +58,22 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
 
   asapDashboardPage: async ({ page }, use) => {
     await use(new AsapDashboardPage(page));
+  },
+
+  appWrites: async ({ page }, use) => {
+    let events: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "GET" || BACKGROUND_REQUESTS.test(request.url())) return;
+      events.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
+    page.on("pageerror", (error) => events.push(`page error: ${error.message.split("\n")[0]}`));
+    await use({
+      reset: () => {
+        events = [];
+      },
+      list: () => [...events],
+      expectNone: () => expect(events, "writes or page errors during a read-only test").toEqual([]),
+    });
   },
 
   asapMode: [
