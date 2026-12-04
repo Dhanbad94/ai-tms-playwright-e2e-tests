@@ -8,10 +8,30 @@ export { getBaseUrl, getCredentials, ASAP_ORG_CONFIG } from "../../ASAPSettings/
 
 /** Fixed data in the ODASAP test org (observed on staging, 2026-12-04). */
 export const ASAP_MODE_DATA = {
-  /** Pre-defined on-demand stops offered in Create New Request (pick-up and drop-off) */
+  /**
+   * Two of the on-demand stops offered in Create New Request (pick-up and drop-off).
+   * The org has more (10 on 2026-12-04); tests read the full list at run time.
+   */
   stops: ["Automated OD ASAP", "Terminal 5E"],
   /** Drivers that always exist in the test org */
   drivers: ["Automation Driver", "Automation Driver 2"],
+  /**
+   * Driver with NO shuttle. Picking it in the form sends no request; picking a
+   * driver with a shuttle triggers route-calculation POSTs, so read-only tests use this one.
+   */
+  driverWithoutShuttle: "Automation Driver 2",
+} as const;
+
+/**
+ * Phone inputs for Create New Request validation (never submitted). The form's
+ * default country is India (+91), so "valid" means valid there.
+ */
+export const FORM_PHONES = {
+  valid: "9876543210",
+  /** 10+ digits but not a valid number: shows the format hint */
+  invalidLong: ["0000000000", "5555555555"],
+  /** Under 10 digits: no hint while typing, still blocked on submit */
+  short: "99999",
 } as const;
 
 /**

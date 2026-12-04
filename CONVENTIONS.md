@@ -75,6 +75,7 @@ Tags actually in use (grep `tests/**/*.spec.ts` for the current source of truth)
 | `@prod` | read-only, safe to run against production/preprod (see "Prod-safety" below) |
 | `@crud` | mutates data — never add `@prod` to a `@crud` test |
 | `@negative` | invalid-input / error-path tests |
+| `@edge` | boundary / unusual-input cases: max lengths, special characters, state after reload |
 | `@e2e` | multi-step journeys spanning more than one page object |
 | `@manager`, `@operator` | which role the test logs in as |
 | `@asap`, `@asap-mode`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
@@ -96,6 +97,9 @@ toggle a persisted setting. The 2026-09 tagging pass removed `@prod` from every
 test that failed when actually run against production, and from everything
 carrying `@crud`/`@e2e`/`@negative` by default — follow that precedent for any
 new test.
+A `@negative` test may keep `@prod` only when it can't write by construction,
+e.g. the ASAP-FORM tests: the `createFormPage` fixture aborts the submit
+request in the browser and every test asserts nothing was sent.
 
 ## Test IDs
 
@@ -108,6 +112,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
 | `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
 | `ASAP-DASH-` | ASAP Dispatch page (/dashboard): layout, cards, driver panel, search, Map/List, tabs |
+| `ASAP-FORM-` | ASAP Create New Request form: fields, stops, rider, driver step, validation, Clear (never submitted) |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |
