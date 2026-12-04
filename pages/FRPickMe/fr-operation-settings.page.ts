@@ -1,5 +1,5 @@
 import { Page, Locator, expect } from "@playwright/test";
-import { TIMEOUTS } from "../../constants";
+import { openSettingsTab, readScheduledRouteIds } from "./fr-settings-nav";
 
 /** Accessible-name patterns of the radios on the FR Operation Settings pane. */
 const OPTION = {
@@ -114,18 +114,12 @@ export class FrOperationSettingsPage {
    * gone (landed on /login) instead of logging in as anyone.
    */
   async goto(baseUrl: string): Promise<void> {
-    // /setting is slow to reach DOMContentLoaded on staging; the tab list is the readiness signal.
-    await this.page.goto(`${baseUrl}/setting`, { waitUntil: "commit", timeout: TIMEOUTS.NAVIGATION });
-    await expect(this.operationSettingsTab.or(this.page.locator("#login_email")).first()).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
-    if (/\/login\b/.test(this.page.url())) {
-      throw new Error("Not signed in: /setting redirected to /login");
-    }
-    await expect(this.operationPane).toBeAttached({ timeout: TIMEOUTS.NAVIGATION });
-    // Same reason as SettingsBasePage.clickTab: a scrollbar overlay intercepts
-    // pointer clicks on the sidebar, so fire the tab's own click handler.
-    await this.page.waitForLoadState("domcontentloaded", { timeout: TIMEOUTS.NAVIGATION });
-    await this.operationSettingsTab.evaluate((el) => (el as HTMLElement).click());
-    await expect(this.operationPane).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+    await openSettingsTab(this.page, baseUrl, this.operationSettingsTab, this.operationPane);
+  }
+
+  /** Route ids with a live Route Schedule (the page's metaData.schedules). */
+  async readScheduledRouteIds(): Promise<number[]> {
+    return readScheduledRouteIds(this.page);
   }
 
   /** True when the Fixed Route pane is shown at all (false for the On-Demand pane). */

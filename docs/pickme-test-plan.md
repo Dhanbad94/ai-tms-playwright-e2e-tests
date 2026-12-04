@@ -57,7 +57,7 @@ Consequence: all e2e coverage below is new. Pure classifier and timezone logic i
 
 ## 2. Test case matrix
 
-Prefixes: `PM-SET`, `PM-RID`, `PM-BELL`, `PM-MAP`, `PM-ASG`, `PM-CRT`, `PM-DRV`, `PM-TRIP`, `PM-LIFE`, `PM-GRD`, `PM-API`, `PM-RBAC`, `PM-E2E`.
+Prefixes: `PM-SET`, `PM-RID`, `PM-BELL`, `PM-MAP`, `PM-ASG`, `PM-CRT`, `PM-DRV`, `PM-TRIP`, `PM-LIFE`, `PM-GRD`, `PM-API`, `PM-RBAC`, `PM-SCH`, `PM-E2E`.
 
 Layer key:
 - **OP** = operator Playwright (this repo, `tests/FRPickMe/` + `pages/FRPickMe/`)
@@ -251,6 +251,58 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | E2E-005 | Settings effect: `enabled = 0` → rider refused; restore | ⛔ enforcement |
 | E2E-006 | Reject → driver list drops it; driver accept refused | 🟡 |
 
+### 2.14 Route Schedule — PM-SCH (OP + API)
+
+Added 2026-12-04 at the user's request ("include the testing of route schedule"). Sources: `views/profile/settings_routeschedule.php`, `js-v1/route-schedule.js`, the route-schedule handlers in `js-v1/settingmap.js` (`validateScheduleRule`, `isNewSlotValid`), `Ajax::updateRouteSchedule` / `routeScheduleStatus` / `sortSchedules`, `controllers/Fr_Schedule.php`, `models/Fr_Daywise_Model.php`, `Dashboard::pickmeAvailability`, RIDER-PICKME-SETTINGS.md.
+
+How it works:
+- Settings > Route Schedule lists one card per live schedule (`route_schedules`, status 1 / 2, not deleted, route not a draft); `metaData.schedules` on the page holds the same list. With none, it shows "No Route Schedule Added" and **+ Create Schedule**.
+- The card is two-step: route first (`.has-route`), then rows of Days (Everyday / weekdays, or a Specific Date / Date Range) × From / To / "Shuttles Depart Every" (1–180 min, or No Frequency / No Service / Run 24/7). Save stays disabled until every field is answered and valid.
+- Save = `fr-schedule/validate` pre-flight, then `web/Ajax/updateRouteSchedule`. A new schedule is created as `model = 1` and its trips are generated into `fr_trips` (`Fr_Daywise_Model::generateForSchedule`). Delete = `routeScheduleStatus` action 3 after the `#delete__routeModal` confirmation. Drag = `sortSchedules`. Trip Times edits = `fr-schedule/*`.
+- The rider API decides availability from `fr_trips` in the org timezone:
+  - a route with no trips is never refused;
+  - after the day's last trip: "No more trips on this route today" (L16), with both settings;
+  - with "As per Route Schedule" only, before the first trip: "Pick Me opens at h:mm A".
+- The operator reads the answer through `web/dashboard/pickmeAvailability` (open / message / reason) and shows it under the stop field of Create Pick Me Request.
+
+Mode key: **R** = read-only (`@prod`) · **V** = client validation only, never saved (save / delete endpoints aborted in the browser; staging, not `@prod`) · **M** = mutating (staging only, needs approval).
+
+| ID | Type | Case | Mode | Feas |
+|---|---|---|---|---|
+| SCH-001 | P | List: one card per live schedule (count = `metaData.schedules`), or the empty state with **+ Create Schedule** | R | ✅ |
+| SCH-002 | P | A card shows its route, day groups, windows and frequency the way they were saved | R | 🟡 needs a schedule |
+| SCH-003 | P | Operation Settings: the "N routes have no schedule" tag and warning name exactly the Pick Me routes without a schedule; the warning shows only with "As per Route Schedule" (covered in PM-SET-001) | R | ✅ |
+| SCH-004 | P | Routes page "Set Route Schedule" opens Add Schedule preselected on that route (`data-context-action`) | R | 🟡 |
+| SCH-005 | N | Operator: no Settings, so no Route Schedule (`/setting` → dashboard; covered by PM-RBAC-002) | R | ✅ |
+| SCH-010 | P | Card step 1 shows only the route picker; picking a route shows Days / From / To; Save disabled; Discard resets and closes | V | ✅ |
+| SCH-011 | N / E | From not a clock time ("13:75 PM", "abc", "noon") → "Use a time like 09:00 AM"; Save disabled. Loose input the timepicker can read is rewritten first: "9 o'clock" and "<b>9</b>" → 09:00 AM, "9:5" → 09:05 AM, **"25:00" → 01:00 AM** (silent wrap: confirm intent) | V | ✅ |
+| SCH-012 | N | To = From → "End time can't match start time"; To not a clock time → "Use a time like 09:00 AM" | V | ✅ |
+| SCH-013 | N / E | Frequency 0 or 181 → Save disabled; 1, 15, 180 → enabled; input `maxlength = 3` | V | ✅ |
+| SCH-014 | N | No day picked → Save disabled; "Pick at least one day" on a row with times but no day | V | ✅ |
+| SCH-015 | N | Specific Date / Date Range: past date → "Date cannot be in the past"; impossible date → "Not a real date"; range without end → "Select an end date" | V | ✅ |
+| SCH-016 | N | Two windows on the same days that share a departure (e.g. 09:00–11:00 / 15 and 10:00–12:00 / 30) → "10:00 AM clashes with another departure."; moving one by a minute clears it | V | ✅ |
+| SCH-017 | N | "No Service" next to a real time on the same row → "Remove the other time first"; No Service twice for the same days → "No Service already set for these days" | V | ✅ |
+| SCH-018 | E | Overnight window (e.g. 10:00 PM → 02:00 AM) is accepted as running past midnight, not refused as "end before start" | V | 🟡 confirm intent |
+| SCH-019 | N | **+ Add Schedule** when every route already has one → "Please create a new route first" | V | 🟡 needs schedules on all routes |
+| SCH-020 | P | Pick Me route without a schedule → `pickmeAvailability` open, no message, with either setting | R | ✅ |
+| SCH-021 | P / N | Scheduled route → open, or closed with "No more trips on this route today" (after the last trip) / "Pick Me opens at h:mm A" (before the first, "As per Route Schedule" only, time still ahead in org tz); checked against the org-timezone time at run time | R | 🟡 needs a schedule |
+| SCH-022 | P | Create Pick Me Request: the stop list is the route's on-demand stops; a closed route shows the same message under the stop field before any submit; open shows nothing (never submitted) | R | ✅ |
+| SCH-030 | P | Save a new QA-PM schedule → card appears, Trip Times grid opens, `fr_trips` generated; delete it → empty state again | M | 🟡 approval |
+| SCH-031 | P | Edit a saved schedule (add a window) → card updates; Clear All on an edit restores the saved values | M | 🟡 approval |
+| SCH-032 | N | Delete confirmation: Cancel keeps the schedule; Yes removes it | M (Cancel path R) | 🟡 approval |
+| SCH-033 | N | Server backstop: a clash the client misses is refused by `fr-schedule/validate` / `frValidateNewOverlaps` with the box highlighted | M (validate is a POST that saves nothing; still treat as M until confirmed) | 🟡 |
+| SCH-040 | P | "As per Route Schedule", now before the first trip of a schedule placed at now + 15 min → closed, "Pick Me opens at <time>"; after it starts → open | M | 🟡 approval |
+| SCH-041 | P | Either setting, last trip at now − 20 min → closed, "No more trips on this route today" (L16) | M | 🟡 approval |
+| SCH-042 | E | Between two trips of the same day → open (no gap rule) | M | 🟡 approval |
+| SCH-043 | E | Schedule exists but no trip today (days exclude today) → closed (next trip is another day); trips exist but none today or ahead → open | M | 🟡 approval |
+| SCH-044 | E | Specific-date schedule for tomorrow only → closed today, opens tomorrow | M | 🟡 approval |
+| SCH-045 | E | Overnight trip (departure 24:30) and a request at 00:10 → counted on the previous service day (B1 / B2 in section 5) | M | 🟡 time window |
+| SCH-046 | E | Org timezone (Asia/Kolkata, UTC+5:30, no DST) vs browser timezone (tests run as America/New_York): the server decides in org time; the browser shows "opens at" in org time, not local | R once SCH-040 data exists | 🟡 |
+| SCH-047 | N | Guard: skipping / cancelling a trip that holds a booked Pick Me rider is refused; re-saving keeps that trip (`tripsWithBookedPickup`, PM-GRD-004/007) | M | 🟡 needs a held request |
+| SCH-048 | E | Pick Me disabled (`pickme_enabled = 0`) → closed "not available right now" regardless of schedule | M (setting) | ⛔ until enforcement is confirmed |
+
+Browser-only labels (the create form's "Checking Pick Me hours…", waiting times) use Playwright `page.clock`; server availability uses the real org-timezone clock, so mutating cases place a temporary schedule relative to "now" and delete it afterwards.
+
 **Case counts** (P / N / E):
 
 | Area | P | N | E | Total |
@@ -267,8 +319,9 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | GRD | 1 | 4 | 2 | 7 |
 | API | 3 | 2 | 2 | 7 (API-004 counted as P) |
 | RBAC | 2 | 1 | 0 | 3 |
+| SCH | 12 | 13 | 6 | 31 |
 | E2E | — | — | — | 6 flows |
-| **All** | | | | **117** (111 cases + 6 E2E flows) |
+| **All** | | | | **148** (142 cases + 6 E2E flows) |
 
 ---
 
@@ -277,7 +330,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | Phase | Scope | Depends on | Layer | Can run in parallel with |
 |---|---|---|---|---|
 | **P0** | Discovery and foundation, read-only:<br>- confirm the staging FR org, routes (with / without schedule), on-demand stops, drivers / shuttles<br>- confirm `pickme-drivers` / `pickme-action` respond, the sweep exists, `created_by` column + secret are present<br>- folders `tests/FRPickMe/` and `pages/FRPickMe/`, page objects, an **FR-mode guard** fixture (like the ASAP guard) and the `appWrites` guard; tags `@fr-pickme`, prefixes `PM-*` | user inputs (section 4) | OP | — |
-| **P1** | PM-SET (read + staging save / restore), PM-RBAC basics | P0 | OP | P2a, P3 |
+| **P1** | PM-SET (read + staging save / restore), PM-RBAC basics; PM-SCH read-only and validation cases (R / V, done early in P0) | P0 | OP | P2a, P3 |
 | **P2a** | PM-API read endpoints (API-001/002/003/005/007), PM-BELL / PM-MAP read-only with route mocks (BELL-006, MAP-009/010, ASG-006) | P0 | OP / API | P1, P3 |
 | **P3** | **Seeding layer:** API helper that creates requests via the rider API `guest-user` + `pick-me-request` (safe phone, note tag `qa-pickme-<run>`), plus cleanup by operator reject. API validation (RID-004/008/011, API-004/006) | P0, phone number | API | P1, P2a |
 | **P4** | PM-CRT form (client validation @prod; submit @crud) | P3 (for the cleanup pattern) | OP | P5 |

@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures/pickme-fixtures";
 import { getBaseUrl, hasPickmeCredentials, PICKME_SETTING_VALUES } from "./fixtures/pickme-test-data";
 import { ensurePickmeAuth } from "./fixtures/pickme-auth";
 import { PickmeApi } from "../../pages/FRPickMe";
+import { TIMEOUTS } from "../../constants";
 
 /**
  * Pick Me P0: foundation smoke tests, read-only (@prod-safe).
@@ -25,6 +26,7 @@ test.describe("Pick Me: FR Operation Settings @fr-pickme @manager", () => {
 
   test("PM-SET-001: Manager sees Pick Me Requests, Request availability and Driver Assignment with valid values @smoke @prod", async ({
     frSettingsPage,
+    pickmeApi,
     appWrites,
   }) => {
     appWrites.reset();
@@ -55,8 +57,27 @@ test.describe("Pick Me: FR Operation Settings @fr-pickme @manager", () => {
       }
     });
 
-    await test.step("the no-schedule warning only shows with 'As per Route Schedule'", async () => {
-      if (state.availability === "any") {
+    await test.step("the no-schedule warning names exactly the Pick Me routes without a Route Schedule", async () => {
+      // Pick Me routes = FR routes with an on-demand stop (the same set the create form offers);
+      // scheduled = the Settings page's own live schedules. Both read now, nothing hardcoded.
+      const options = await pickmeApi.createOptions();
+      const scheduled = await frSettingsPage.readScheduledRouteIds();
+      const unscheduled = (options.data?.routes ?? []).filter((route) => !scheduled.includes(route.route_id));
+      if (unscheduled.length === 0) {
+        await expect(frSettingsPage.noScheduleTag).toHaveCount(0);
+        await expect(frSettingsPage.noScheduleWarning).toHaveCount(0);
+        return;
+      }
+      const phrase = unscheduled.length === 1 ? "1 route has no schedule" : `${unscheduled.length} routes have no schedule`;
+      await expect(frSettingsPage.noScheduleTag).toHaveText(phrase);
+      await expect(frSettingsPage.noScheduleWarning).toContainText(`${phrase}.`);
+      for (const route of unscheduled) {
+        await expect(frSettingsPage.noScheduleWarning).toContainText(route.route_name);
+      }
+      // Shown only with "As per Route Schedule"; with "Any time" it is in the page but hidden.
+      if (state.availability === "schedule") {
+        await expect(frSettingsPage.noScheduleWarning).toBeVisible();
+      } else {
         await expect(frSettingsPage.noScheduleWarning).toBeHidden();
       }
     });
@@ -168,6 +189,9 @@ test.describe("Pick Me: dashboard surfaces @fr-pickme @manager", () => {
     if (pickmeOn) {
       await expect(frDashboardPage.bellButton).toBeVisible();
       await expect(frDashboardPage.pickmeScripts).toHaveCount(3);
+      // pickme-create.js adds it next to the bell once it has loaded the routes
+      // (pickmeCreateOptions: 10-15 s on staging), hence the navigation timeout.
+      await expect(frDashboardPage.createPickmeButton).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
     } else {
       // Negative case (plan BELL-005): no bell, no Pick Me modules, nothing to create from.
       await expect(frDashboardPage.bellButton).toHaveCount(0);

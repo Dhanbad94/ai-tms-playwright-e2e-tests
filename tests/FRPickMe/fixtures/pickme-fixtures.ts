@@ -1,5 +1,5 @@
 import { test as base, expect, Request } from "@playwright/test";
-import { FrDashboardPage, FrOperationSettingsPage, PickmeApi } from "../../../pages/FRPickMe";
+import { FrDashboardPage, FrOperationSettingsPage, FrRouteSchedulePage, PickmeApi } from "../../../pages/FRPickMe";
 import { ensurePickmeAuth } from "./pickme-auth";
 import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-test-data";
 
@@ -82,6 +82,22 @@ export type AppWrites = {
   expectNone(): void;
 };
 
+/**
+ * Endpoints that save something from the pages these specs open: Route
+ * Schedule save / pre-flight / delete / reorder / trip edits, and the operator's
+ * Create Pick Me Request. `blockedWrites` aborts them so a form test can never
+ * save, even by mistake, and counts every attempt.
+ */
+const BLOCKED_WRITE_ENDPOINTS =
+  /\/web\/Ajax\/(updateRouteSchedule|routeScheduleStatus|sortSchedules)\b|\/fr-schedule\/|\/web\/dashboard\/pickmeCreateRequest\b/;
+
+export type BlockedWrites = {
+  /** Paths of the blocked attempts so far. */
+  attempts(): string[];
+  /** Fails the test if anything tried to save. */
+  expectNone(): void;
+};
+
 export type FrPickmeOrg = {
   credentials: boolean;
   isFixedRoute: boolean;
@@ -94,6 +110,8 @@ type PickmeTestFixtures = {
   pickmeRole: PickmeRole | "none";
   pickmeRequired: boolean;
   appWrites: AppWrites;
+  blockedWrites: BlockedWrites;
+  frRouteSchedulePage: FrRouteSchedulePage;
   frSettingsPage: FrOperationSettingsPage;
   frDashboardPage: FrDashboardPage;
   pickmeApi: PickmeApi;
@@ -122,6 +140,23 @@ export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
 
   frDashboardPage: async ({ page }, use) => {
     await use(new FrDashboardPage(page));
+  },
+
+  blockedWrites: async ({ page }, use) => {
+    const attempts: string[] = [];
+    await page.route(BLOCKED_WRITE_ENDPOINTS, (route) => {
+      attempts.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+      return route.abort("blockedbyclient");
+    });
+    await use({
+      attempts: () => [...attempts],
+      expectNone: () => expect(attempts, "save / create attempts (blocked)").toEqual([]),
+    });
+  },
+
+  frRouteSchedulePage: async ({ page, blockedWrites }, use) => {
+    void blockedWrites; // dependency only: the save endpoints are blocked before the page object exists
+    await use(new FrRouteSchedulePage(page));
   },
 
   pickmeApi: async ({ page }, use) => {

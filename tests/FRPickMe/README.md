@@ -6,9 +6,10 @@ The full plan (feature inventory, positive / negative / edge case matrix,
 phases, test data, known bugs) is in
 [docs/pickme-test-plan.md](../../docs/pickme-test-plan.md).
 
-**Status:** P0 (discovery + foundation, read-only) done on 2026-12-04. The
-test org has no routes, stops, drivers or shuttles yet, and its dashboard has
-the Pick Me UI off, so P1+ waits for the test data below.
+**Status:** P0 (discovery + foundation, read-only) and the read-only /
+validation part of Route Schedule done on 2026-12-04. The org now has routes,
+on-demand stops, shuttles and Pick Me on; it still has no Route Schedule and
+no drivers (see "Test data still needed").
 
 ## Rules for this folder
 
@@ -20,7 +21,7 @@ the Pick Me UI off, so P1+ waits for the test data below.
   edge cases.
 - Tag `@fr-pickme`; test IDs `PM-<AREA>-NNN` (plan section 2). IDs past the
   plan's last number in an area are additions (P0 added PM-SET-010/011,
-  PM-BELL-012, PM-API-008/009).
+  PM-BELL-012, PM-API-008/009; PM-SCH is a new area, plan 2.14).
 - `@prod` only for read-only tests, proven with `appWrites`. Anything that
   creates, assigns or rejects a request is staging-only (`@crud`) and cleans
   up after itself.
@@ -36,21 +37,25 @@ the Pick Me UI off, so P1+ waits for the test data below.
 
 | | |
 |---|---|
-| Org | Automated FR Org, tracking ID `AUTOFR`, timezone Asia/Kolkata |
+| Org | Automated FR Org, tracking ID `AUTOFR`, timezone Asia/Kolkata (UTC+5:30, no DST) |
 | Mode | Fixed Route ("Current"); On-Demand locked for the Manager ("Admin controlled") |
 | Legacy Pick Me org | No (`metaData.pickme_legacy = false`) |
-| Users | 1 Manager, 1 Operator. No drivers |
-| Routes / stops / schedules | None ("No Routes Available", Route Schedule "No Route Added") |
-| Shuttles | None ("No Shuttle Found") |
-| Pick Me settings page | Enabled / Any time / Driver Self-Assignment (the defaults: the keys look unsaved) · "0 stops · 0 routes" |
-| Dashboard Pick Me UI | **Off**: no bell, no Pick Me scripts (`pickme_on` needs `pickup_request = 1` or `pickme_enabled` saved as `'1'`) |
-| Pick Me endpoints | `pickmeRequests` / `pickmeCreateOptions` / `pickmeShuttle` answer (empty data); signed out they redirect (307) to `/login` |
+| Users | 1 Manager, 1 Operator. **No drivers** |
+| Routes | 2: **E Block Sector 55 Market** (2499) and **Lt. Vijyant Thapar Marg** (2500) |
+| On-demand (Pick Me) stops | E Block Sector 55 Market: Sector 57/58 Chowk, Block C · Lt. Vijyant Thapar Marg: Block B, Noida Sector 3, Udyog Marg Bridge |
+| Standard stops | Lt. Vijyant Thapar Marg: H51, Block A · Sector 15A · Noida Sector-15. E Block Sector 55 Market: not read yet |
+| Route Schedules | **None** ("No Route Schedule Added"), so both routes are "unscheduled" |
+| Shuttles | Digital Shuttle- 1 (15 seats) and Digital Shuttle- 2 (12 seats), both on E Block Sector 55 Market, no driver. None on Lt. Vijyant Thapar Marg |
+| Pick Me settings | Pick Me Requests on · Request availability "Any time" · Driver Assignment "Driver Self-Assignment" · "2 routes have no schedule" |
+| Dashboard Pick Me UI | On (`metaData.pickme_create = true`): bell, Active / History, Create Pick Me Request |
+| Availability | `pickmeAvailability`: open, no message, for both routes (no schedule = never refused) |
+| Requests | 0 today, 0 in history |
+| Signed out | the `pickme*` endpoints redirect (307) to `/login` |
 | Operator | Live tracking, Replay, Reports in the menu; `/setting` redirects to `/dashboard` |
 
 `pickme-drivers` and `pickme-action` (driver server) were **not** reached: the
 UI only calls them from a pending request's Assign panel, and there are no
-requests (nor routes to create one on). They are POSTs, so P0 did not call
-them directly.
+requests. They are POSTs, so they are not called directly.
 
 ## Fixtures
 
@@ -62,7 +67,7 @@ them directly.
   `fixtures/pickme-auth.ts` (one login at a time across workers, reused for
   20 min). It never touches `playwright/.auth/<env>.json` (ASAP org).
 - `pickmeRequired` option (default `true`): the test needs the dashboard's Pick
-  Me UI. Settings / roles / endpoint tests set it to `false`.
+  Me UI. Settings / roles / endpoint / schedule tests set it to `false`.
 - `requireFrPickme` (auto): skips when the Pick Me credentials aren't set for
   the environment, or the org isn't Fixed Route; skips `pickmeRequired` tests
   when Pick Me is off or the org is legacy. **Fails** when the mode can't be
@@ -72,8 +77,12 @@ them directly.
   error fails the test. Background calls (`BACKGROUND_REQUESTS`), requests sent
   from iframes (Rider App preview on Settings), headless Chromium's WebGL error
   ("Could not find a 3d context") and `KNOWN_APP_ERRORS` are ignored.
-- `frSettingsPage`, `frDashboardPage`, `pickmeApi` (page objects in
-  `pages/FRPickMe/`).
+- `blockedWrites`: aborts, in the browser, every Route Schedule save / delete /
+  reorder / trip-edit call and the operator create-request call
+  (`BLOCKED_WRITE_ENDPOINTS`), and counts the attempts. Form tests call
+  `blockedWrites.expectNone()`: nothing was even tried.
+- `frSettingsPage`, `frDashboardPage`, `frRouteSchedulePage` (comes with
+  `blockedWrites`), `pickmeApi` (page objects in `pages/FRPickMe/`).
 
 Credentials: `<PREFIX>_PICKME_MANAGER_EMAIL/PASSWORD` and
 `<PREFIX>_PICKME_OPERATOR_EMAIL/PASSWORD` (only `STAGING_` exists). Never the
@@ -84,31 +93,34 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Phase | Spec | Tests |
 |---|---|---|
 | P0 | `pickme-foundation.spec.ts` | PM-SET-001/004/010/011, PM-RBAC-001/002/003, PM-BELL-005/012, PM-API-001/003/005/008/009 (all `@prod`, read-only) |
+| P0 (Route Schedule) | `pickme-route-schedule.spec.ts` | PM-SCH-001/020/021/022 (`@prod`, read-only); PM-SCH-010/011/012/013 (form validation, never saved, staging only) |
 
-Last run (staging, 2026-12-04, 2 workers, no retries): 13 passed, 1 skipped
-(PM-BELL-012: Pick Me UI off for the org), 5.8 min.
+Last run (staging, 2026-12-05, `tests/FRPickMe`, 2 workers, no retries): 21
+passed, 1 skipped (PM-SCH-021: the org has no Route Schedule), 9.3 min. PM-BELL-005
+and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
+`pickmeCreateOptions` 10-15 s), so page loads and controls that wait on them use
+`TIMEOUTS.NAVIGATION`.
 
 | Area | Positive | Negative | Edge |
 |---|---|---|---|
-| Settings | sections + values (SET-001) | mode locked, click changes nothing (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
+| Settings | sections + values, "N routes have no schedule" tag / warning from the data (SET-001) | mode locked, click changes nothing (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
 | Roles | Manager menu + flags (RBAC-001), Operator sees the same data (API-008) | Operator: no Settings (RBAC-002), signed out (RBAC-003) | — |
-| Dashboard | bell opens Active / History (BELL-012, needs Pick Me on) | no bell / scripts / create while off (BELL-005) | — |
+| Dashboard | bell opens Active / History (BELL-012) | the Pick Me UI matches `pickme_create` (BELL-005) | — |
 | Endpoints | requests shape (API-001), create options (API-005) | unknown / missing vin (API-003), non-AJAX, route 0 (API-009) | `org_key` query ignored (API-001) |
+| Route Schedule | list / empty state (SCH-001), two-step card + Discard (SCH-010) | bad From (SCH-011), To = From / bad To (SCH-012), frequency 0 / 181 (SCH-013) | timepicker rewrites loose input (SCH-011), 1 / 180 accepted (SCH-013) |
+| Availability | unscheduled route open (SCH-020), create form matches the API, on-demand stops only (SCH-022) | scheduled route closed with the right message (SCH-021) | "opens at" only before the first trip in org time (SCH-021) |
 
-## Test data needed before P1 (proposal, nothing created yet)
+## Test data still needed
 
-Each item is created by the Pick Me **Manager** in the UI unless noted, named
-with the `QA-PM-` prefix.
+Done since P0: Pick Me UI on, 2 routes with on-demand and standard stops,
+2 shuttles. Still missing, named with the `QA-PM-` prefix and created by the
+Pick Me **Manager** unless noted:
 
-| # | What | Proposed names | Where | Side effects / limits (TMSLive source) |
-|---|---|---|---|---|
-| 1 | Pick Me UI on for the dashboard | — | Admin: Admin features "Pickup Request" (`pickup_request = 1`), **or** Manager: Operation Settings switch off → on, which saves `pickme_enabled = 1` | Settings save only; no SMS / email. The Manager path is two saves |
-| 2 | 6 stops | `QA-PM Stop A1`, `A2` (on-demand), `A3` (standard); `QA-PM Stop B1`, `B2` (on-demand), `B3` (standard) | Stops > ADD STOP | None found |
-| 3 | 2 FR routes | `QA-PM Route Scheduled` (A1, A2, A3), `QA-PM Route Unscheduled` (B1, B2, B3) | Routes > CREATE ROUTE; stop type "On-Demand" in the route editor = `rs_type 2` | None found. Routes are limited by the free route colours ("Maximum route limit reached") |
-| 4 | Route Schedule for the first route only | trips across the day | Settings > Route Schedule | None found (no SMS / mail in `Fr_Schedule`) |
-| 5 | 3 drivers | `QA-PM Driver One` (shuttle), `QA-PM Driver Two` (small shuttle), `QA-PM Driver Three` (no shuttle) | Settings > User Management > ADD USER, role Driver | **Sends an SMS (or WhatsApp) welcome to the driver's phone** (`Ajax::AddUser` → `sendMobileSms`); no email. Needs safe phone numbers |
-| 6 | 2 shuttles | `QA-PM Shuttle 12` (12 seats), `QA-PM Shuttle 2` (2 seats) | Dashboard shuttle list "+ Add" | Licence: Add is only offered while shuttles < `max_digital_shuttle` (admin setting), else "Shuttle Limit Reached". Today "+ Add" is offered (room for at least one; the limit itself isn't shown to a Manager). Uses licence seats |
-| 7 | Driver → shuttle assignment | One → Shuttle 12, Two → Shuttle 2 | Dashboard / driver settings | None found |
+| # | What | Why | Side effects / limits (TMSLive source) |
+|---|---|---|---|
+| 1 | A Route Schedule on **one** route only (e.g. E Block Sector 55 Market), trips across the day | SCH-002 / 021, the scheduled vs unscheduled pair for the rider (P7) and availability phases | None found (no SMS / mail in `Fr_Schedule`). Generates `fr_trips` |
+| 2 | 2–3 drivers, one assigned to a shuttle | Assign / reject / driver phases (P3, P5, P9) | **Sends an SMS (or WhatsApp) welcome to the driver's phone** (`Ajax::AddUser`); needs safe phone numbers |
+| 3 | A shuttle on Lt. Vijyant Thapar Marg (optional) | per-route assignment cases | Uses a licence seat (`max_digital_shuttle`) |
 
 Also needed from the team: driver API credentials (P9), a safe phone number
 for rider / operator create SMS (P3/P4), the rider web URL and route link
@@ -116,14 +128,26 @@ for rider / operator create SMS (P3/P4), the rider web URL and route link
 `pickme-action`, expiry sweep, rider cancel, `pick-me-availability`, settings
 enforcement, `created_by`, `PICKME_OPERATOR_SECRET`).
 
+## Route Schedule cases that change data (proposal, not implemented)
+
+Plan section 2.14, mode **M**. Staging only, serial project, each case cleans
+up in the same test (`finally`), and only after approval:
+
+| Cases | What the test does | Cleanup | Risk to the user's data |
+|---|---|---|---|
+| SCH-030 / 031 / 032 | Create a schedule on a route that has none, edit it, delete it (Cancel path first) | Delete via the confirmation; check the empty state again | If cleanup fails, a schedule stays and the route turns "scheduled": riders may be told "No more trips" / "opens at". Never runs on a route that already had a schedule |
+| SCH-033 | Send a clash the client misses to `fr-schedule/validate` | Nothing saved, if validate is a pure check (to confirm) | Low; treated as M until a dev confirms validate writes nothing |
+| SCH-040 – 045 | Temporary schedule placed relative to "now" in org time (first trip now + 15 min, last trip now − 20 min, two trips, other days only, tomorrow only, overnight) and read availability | Delete the schedule; generated `fr_trips` go with it (to confirm) | As above, plus live trips may show to riders and drivers for a few minutes |
+| SCH-040 (setting) | Switch Request availability Any time → As per Route Schedule, and back | Restore the saved value in `finally` | The radios save on change: while the test runs, real riders are held to the schedule |
+| SCH-047 | Skip a trip that holds a booked Pick Me rider | Cancel the request, restore the trip | Needs a request (SMS to a safe phone) and a driver |
+| SCH-048 | Turn Pick Me off and read availability | Turn it back on | Riders can't ask for a pickup while it runs; blocked until enforcement is confirmed |
+
 ## Findings to confirm with the developers (2026-12-04, staging)
 
-- **Settings say Enabled, the dashboard says off.** With no saved
-  `pickme_enabled`, Operation Settings shows "Pick Me Requests: Enabled"
-  (OPERATION-SETTINGS.md: a missing key means the default, `1`), but the
-  dashboard turns the Pick Me UI on only for `pickup_request = 1` or
-  `pickme_enabled === '1'`, so a Manager sees "Enabled" and no bell. Not
-  asserted until the intended behaviour is confirmed.
+- **"25:00" becomes 01:00 AM.** The Route Schedule time fields use a
+  timepicker that rewrites loose input before the page checks it: "9 o'clock"
+  → 09:00 AM, "9:5" → 09:05 AM, and "25:00" silently wraps to 01:00 AM instead
+  of being refused. PM-SCH-011 asserts what happens today.
 - **Settings throws "hideLoading is not defined"** on some loads: the Rider App
   preview iframe (`fr-rider-setting.php`, `<iframe id="contentFrame"
   onload="hideLoading()">`) calls a function the Settings page doesn't define.
@@ -134,6 +158,11 @@ enforcement, `created_by`, `PICKME_OPERATOR_SECRET`).
 - Signed out, the `pickme*` endpoints redirect to `/login` (307) before the
   endpoint runs, so the `SESSION_REQUIRED` code (plan API-002) is only seen
   when a session exists without an org. PM-RBAC-003 asserts the redirect.
+- Note (no longer reproducible): at P0, with no saved `pickme_enabled`,
+  Operation Settings showed "Pick Me Requests: Enabled" while the dashboard
+  had the Pick Me UI off (it needs `pickup_request = 1` or `pickme_enabled ===
+  '1'`). Pick Me has since been turned on for the org, so both agree now; the
+  default-value mismatch is still worth a look for new orgs.
 
 ## Run
 

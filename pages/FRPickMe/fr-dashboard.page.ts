@@ -33,6 +33,12 @@ export class FrDashboardPage {
   readonly stopsLink: Locator;
   readonly routesLink: Locator;
   readonly pickmeScripts: Locator;
+  readonly createPanel: Locator;
+  readonly createRouteSelect: Locator;
+  readonly createStopSelect: Locator;
+  readonly createStopError: Locator;
+  readonly createAvailabilityNote: Locator;
+  readonly createCloseButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -46,6 +52,14 @@ export class FrDashboardPage {
     this.manageLink = page.getByRole("link", { name: "Manage", exact: true });
     this.stopsLink = page.getByRole("link", { name: "Stops", exact: true });
     this.routesLink = page.getByRole("link", { name: "Routes", exact: true });
+    // Create Pick Me Request panel (pickme-create.js). Submitting POSTs
+    // web/dashboard/pickmeCreateRequest, which creates a request and texts the rider.
+    this.createPanel = page.getByRole("dialog", { name: "Create Pick Me Request" });
+    this.createRouteSelect = this.createPanel.getByLabel("Route", { exact: true });
+    this.createStopSelect = this.createPanel.getByLabel("On-demand stop");
+    this.createStopError = this.createPanel.locator(".pmc-err-stop");
+    this.createAvailabilityNote = this.createPanel.locator(".pmc-avail");
+    this.createCloseButton = this.createPanel.getByRole("button", { name: "Close" });
     this.pickmeScripts = page.locator('script[src*="pickup-notification.js"], script[src*="pickme-map.js"], script[src*="pickme-create.js"]');
   }
 
@@ -80,6 +94,14 @@ export class FrDashboardPage {
       throw new Error(`Dashboard has no Pick Me flags (metaData.pickme_create / pickme_legacy): ${JSON.stringify(raw)}`);
     }
     return { pickmeOn: raw.pickmeOn, legacy: raw.legacy };
+  }
+
+  /** Open the Create Pick Me Request panel from its header button (never submits). */
+  async openCreatePanel(): Promise<void> {
+    // pickme-create.js adds the button only after pickmeCreateOptions answers
+    // (10-15 s on staging).
+    await this.createPickmeButton.click({ timeout: TIMEOUTS.NAVIGATION });
+    await expect(this.createPanel).toBeVisible();
   }
 
   /** Open the bell's request list (it reloads the requests from the server). */
