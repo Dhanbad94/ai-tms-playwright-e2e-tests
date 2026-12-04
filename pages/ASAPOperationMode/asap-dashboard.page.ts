@@ -53,6 +53,8 @@ export class AsapDashboardPage {
   readonly visibleRequestCards: Locator;
   readonly selectedRequestCard: Locator;
   readonly noNewRequestMessage: Locator;
+  /** The open card menu (Bootstrap popover from a card's "⋯" button). */
+  readonly cardMenu: Locator;
 
   // In-Progress / Completed (one dispatch log, filtered on the page)
   readonly visibleLogCards: Locator;
@@ -64,6 +66,7 @@ export class AsapDashboardPage {
   readonly driverPanelRequest: Locator;
   readonly driverPanelSearch: Locator;
   readonly driverPanelRows: Locator;
+  readonly driverPanelEmpty: Locator;
   readonly driverPanelCancel: Locator;
   readonly driverPanelDispatch: Locator;
 
@@ -73,6 +76,9 @@ export class AsapDashboardPage {
   readonly listMapButton: Locator;
   readonly listTable: Locator;
   readonly listColumnHeaders: Locator;
+  readonly listSearch: Locator;
+  readonly listRows: Locator;
+  readonly listEmptyMessage: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -97,6 +103,7 @@ export class AsapDashboardPage {
     this.visibleRequestCards = this.requestCards.filter({ visible: true });
     this.selectedRequestCard = page.locator("#selfCardSection .asap-request-card.active");
     this.noNewRequestMessage = page.locator("#selfCardSection .no-request-found");
+    this.cardMenu = page.locator(".popover").filter({ visible: true });
 
     this.visibleLogCards = page.locator("#dispatch-logs-cards .dispatch_card").filter({ visible: true });
     this.noFilteredRequestMessage = page.locator(".asap-no-filter-found");
@@ -106,6 +113,7 @@ export class AsapDashboardPage {
     this.driverPanelRequest = this.driverPanel.locator("#asapPanelContext");
     this.driverPanelSearch = this.driverPanel.getByPlaceholder("Search driver or shuttle");
     this.driverPanelRows = this.driverPanel.getByRole("radio");
+    this.driverPanelEmpty = this.driverPanel.getByText("No driver found", { exact: true });
     this.driverPanelCancel = this.driverPanel.getByRole("button", { name: "Cancel" });
     this.driverPanelDispatch = this.driverPanel.getByRole("button", { name: /^Dispatch/ });
 
@@ -115,6 +123,9 @@ export class AsapDashboardPage {
     this.listTable = this.listView.getByRole("table");
     // The <th>s are exposed as plain cells, not columnheaders, so target them directly.
     this.listColumnHeaders = this.listTable.locator("thead th");
+    this.listSearch = this.listView.getByRole("textbox", { name: "Search" });
+    this.listRows = this.listView.locator("tbody tr").filter({ visible: true });
+    this.listEmptyMessage = this.listView.locator(".ol-empty").filter({ visible: true });
   }
 
   // ------------------------------------------------------------------ load
@@ -189,6 +200,8 @@ export class AsapDashboardPage {
       // "2 Guests" followed by a rider-type tag (Guest / Associate / Crew)
       guestCount: card.locator(".total-guest"),
       requestedAgo: card.locator(".selfServeAgo"),
+      menuButton: card.locator(".toggle-dot"),
+      expandToggle: card.locator(".toggle-btn"),
       asapTag: card.getByText("ASAP", { exact: true }),
       stops: card.getByRole("heading", { level: 5 }),
       addNotes: card.getByText("+ Add Notes"),
@@ -196,6 +209,11 @@ export class AsapDashboardPage {
       assignDriverButton: card.getByRole("button", { name: "Assign Driver" }),
       dispatchButton: card.getByRole("button", { name: "Dispatch", exact: true }),
     };
+  }
+
+  /** Badge element of a map-side tab (hidden by the app when the count is 0). */
+  tabBadge(tab: AsapTab): Locator {
+    return this.tabLink(tab).locator(".badge");
   }
 
   async riderNameOf(card: Locator): Promise<string> {
@@ -224,6 +242,17 @@ export class AsapDashboardPage {
     else await expect(this.driverPanel).toHaveClass(/\bslide\b/);
   }
 
+  /** Type into the panel's driver search (filters on keyup). */
+  async searchDrivers(text: string): Promise<void> {
+    await this.driverPanelSearch.fill("");
+    await this.driverPanelSearch.pressSequentially(text);
+  }
+
+  async clearDriverSearch(): Promise<void> {
+    await this.driverPanelSearch.press("ControlOrMeta+a");
+    await this.driverPanelSearch.press("Backspace");
+  }
+
   driverPanelRow(driverName: string): Locator {
     return this.driverPanelRows.filter({ has: this.page.getByRole("heading", { name: driverName, exact: true }) });
   }
@@ -233,6 +262,12 @@ export class AsapDashboardPage {
   listTab(tab: AsapTab): Locator {
     const name = { new: /New Requests$/, progress: /In-progress$/, completed: /Completed$/ }[tab];
     return this.listView.getByRole("tab", { name });
+  }
+
+  /** Type into the List view search (filters on input). */
+  async searchList(text: string): Promise<void> {
+    await this.listSearch.fill("");
+    await this.listSearch.pressSequentially(text);
   }
 
   async switchToListView(): Promise<void> {

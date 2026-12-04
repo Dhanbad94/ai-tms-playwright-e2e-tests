@@ -127,7 +127,7 @@ features:
     page_objects: ["pages/ASAPOperationMode/operation-mode.page.ts"]
     spec_files: ["tests/ASAPOperationMode/operation-mode.spec.ts"]
     test_id_prefix: "ASAP-MODE-"
-    tags: ["@asap-mode", "@smoke", "@regression", "@manager", "@prod"]
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@manager", "@prod"]
     notes: >
       An org is in ASAP mode when operation_mode = ONDEMAND and
       future_booking = 0: Operation Settings shows "ASAP Pickup" checked, and
@@ -153,9 +153,10 @@ features:
     page_objects: ["pages/ASAPOperationMode/asap-dashboard.page.ts"]
     spec_files: ["tests/ASAPOperationMode/asap-dashboard.spec.ts"]
     test_id_prefix: "ASAP-DASH-"
-    tags: ["@asap-mode", "@smoke", "@regression", "@manager", "@prod"]
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@manager", "@prod"]
     known_issues:
       - "Preprod (preprod-ecs, 2026-12-04) does not have the new ASAP UI yet (no ondemand-dashboard-asap.php / OD_ASAP_NEW_UI): the ASAP-DASH tests skip there. On staging a missing UI fails instead. Remove nothing when it ships; the tests start running on their own."
+      - "Suspected (2026-12-04, staging): in the Assign Driver panel, picking a driver WITH a shuttle never enables Dispatch (60s, route calls return 200 in ~19s); a driver WITHOUT a shuttle enables it at once with no 'no shuttle' note. Not asserted until devs confirm the intent."
       - "Staging is slow on /dashboard (2026-12-04): ~15s to first byte, ~28s to DOMContentLoaded. goto() waits for commit, then DOMContentLoaded, then the tab bar, each with its own NAVIGATION budget."
     notes: >
       Read-only and @prod: layout, request cards, selecting a card, the Assign

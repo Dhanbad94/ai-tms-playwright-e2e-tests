@@ -33,6 +33,9 @@ export class OperationModePage extends SettingsBasePage {
   readonly bothPickupRadio: Locator;
   readonly futurePickupNote: Locator;
   readonly bothPickupNote: Locator;
+  readonly asapPickupCard: Locator;
+  readonly futurePickupCard: Locator;
+  readonly bothPickupCard: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -43,6 +46,9 @@ export class OperationModePage extends SettingsBasePage {
     this.bothPickupRadio = this.operationPane.getByRole("radio", { name: PICKUP_OPTIONS.both });
     this.futurePickupNote = this.pickupCard(PICKUP_OPTIONS.future).getByText(CONTACT_SUPPORT_NOTE);
     this.bothPickupNote = this.pickupCard(PICKUP_OPTIONS.both).getByText(CONTACT_SUPPORT_NOTE);
+    this.asapPickupCard = this.pickupCard(PICKUP_OPTIONS.asap);
+    this.futurePickupCard = this.pickupCard(PICKUP_OPTIONS.future);
+    this.bothPickupCard = this.pickupCard(PICKUP_OPTIONS.both);
   }
 
   /**
