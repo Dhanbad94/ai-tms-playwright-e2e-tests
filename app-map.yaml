@@ -168,6 +168,29 @@ features:
       The queue is shared with the rider-app suite (PWRider... requests) and
       updates live, so counts are compared inside expect.poll.
 
+  - id: fr_pickme
+    name: Pick Me in Fixed Route mode (FR org, operator side)
+    urls: ["/setting#platformSetting", "/dashboard", "/web/dashboard/pickmeRequests", "/web/dashboard/pickmeShuttle", "/web/dashboard/pickmeCreateOptions", "/web/dashboard/pickmeAvailability"]
+    app_code_path:
+      - application/modules/web/views/profile/fr-operation-setting.php   # Pick Me settings (save on change)
+      - public/web/assets/js-v1/fr-operation-setting.js
+      - application/modules/web/views/dashboard/continuous-dashboard.php  # bell, metaData.pickme_create / pickme_legacy
+      - application/modules/web/controllers/Dashboard.php                # index (pickme_on), pickme* endpoints
+      - public/web/assets/js-v1/pickup-notification.js
+      - public/web/assets/js-v1/pickme-map.js
+      - public/web/assets/js-v1/pickme-create.js
+    page_objects: ["pages/FRPickMe/fr-operation-settings.page.ts", "pages/FRPickMe/fr-dashboard.page.ts", "pages/FRPickMe/pickme-api.ts"]
+    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts"]
+    test_id_prefix: "PM-"
+    tags: ["@fr-pickme", "@smoke", "@regression", "@negative", "@manager", "@operator", "@prod"]
+    notes: >
+      Separate org (Automated FR Org) with its own Manager / Operator
+      (<PREFIX>_PICKME_<ROLE>_EMAIL/PASSWORD) and storage state
+      (playwright/.auth/<env>-pickme-<role>.json). The auto fixture
+      requireFrPickme skips when the org isn't Fixed Route, and skips tests
+      that need the Pick Me UI while the dashboard has it off. Phases and
+      test data gaps: tests/FRPickMe/README.md.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]

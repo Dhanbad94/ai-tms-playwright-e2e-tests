@@ -1,0 +1,199 @@
+import { test as base, expect, Request } from "@playwright/test";
+import { FrDashboardPage, FrOperationSettingsPage, PickmeApi } from "../../../pages/FRPickMe";
+import { ensurePickmeAuth } from "./pickme-auth";
+import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-test-data";
+
+/**
+ * Fixtures for Pick Me (Fixed Route mode) specs.
+ *
+ *   import { test, expect } from "./fixtures/pickme-fixtures";
+ *
+ * - `pickmeRole` (option, default "manager"): who the page is signed in as.
+ *   "manager" / "operator" use the Pick Me org's own storage state
+ *   (playwright/.auth/<env>-pickme-<role>.json, see pickme-auth.ts); "none"
+ *   starts signed out. `test.use({ pickmeRole: "operator" })`.
+ * - `pickmeRequired` (option, default true): the test needs the dashboard's
+ *   Pick Me UI. Settings, roles and endpoint tests that make sense with Pick Me
+ *   off set it to false.
+ * - `frSettingsPage`, `frDashboardPage`, `pickmeApi`: page objects / API client.
+ * - `appWrites`: records the page's non-GET/HEAD requests and uncaught page
+ *   errors, so a read-only (@prod) test can PROVE it changed nothing:
+ *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
+ * - `frPickmeOrg` (worker): reads ONCE per worker, as the Pick Me Manager,
+ *   whether the org runs Fixed Route (Settings > Operation Settings) and whether
+ *   the dashboard has Pick Me on (metaData.pickme_create).
+ * - `requireFrPickme` (auto): skips every test when the Pick Me credentials
+ *   aren't set for this environment or the org isn't Fixed Route, and skips a
+ *   `pickmeRequired` test when Pick Me is off or the org is a legacy org. If the
+ *   mode could not be read at all (page error, timeout, missing flags) the test
+ *   FAILS instead: a broken page must not turn the folder into silent skips.
+ *   Same design as the ASAP guard (tests/ASAPOperationMode/fixtures).
+ */
+
+/**
+ * Requests the app sends by itself, whatever the user does. They are not
+ * writes caused by a test:
+ * - socket.io, Google Maps, New Relic (NRJS / nr-data / /browser/): transport and telemetry
+ * - mapUseLogs: map usage logging; getUserMata, checkUpdates: reads over POST
+ * - routeReset: dashboard housekeeping any visitor's page sends
+ * - jsErrorLog: the app's own JS error reporting (errors still surface as page errors)
+ *
+ * Requests sent from inside an iframe are not counted either: Settings embeds
+ * the Rider App preview (fr-rider-setting.php #contentFrame), which signs in as
+ * a guest and reads the org over POST (/api/auth/guest,
+ * /rider/api/v3/organization-details, stop-schedules, other-route-details...)
+ * whenever it loads. Tests here never act inside an iframe, so that is the
+ * embedded app's own load traffic; writes from the page itself are still caught.
+ */
+const BACKGROUND_REQUESTS =
+  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog/;
+
+/** True for a request sent by an iframe (not the page's main frame). */
+function fromChildFrame(request: Request): boolean {
+  try {
+    return request.frame().parentFrame() !== null;
+  } catch {
+    return false; // service-worker requests have no frame
+  }
+}
+
+/**
+ * Page errors of the test browser, not of the app: headless Chromium has no
+ * GPU, so the map's WebGL layer throws "Could not find a 3d context" on
+ * /dashboard (seen on every load, 2026-12-04).
+ */
+const BROWSER_ENV_ERRORS = /Could not find a 3d context/;
+
+/**
+ * Known app errors that fire on page load by themselves (not caused by a test),
+ * ignored so they don't fail every read-only test. Report, don't hide, them:
+ * - "hideLoading is not defined": Settings > Rider App preview iframe
+ *   (fr-rider-setting.php, `<iframe id="contentFrame" onload="hideLoading()">`)
+ *   calls a function the Settings page never defines (staging, 2026-12-04).
+ */
+const KNOWN_APP_ERRORS = /hideLoading is not defined/;
+
+export type AppWrites = {
+  /** Forget everything recorded so far (call right before the actions under test). */
+  reset(): void;
+  /** Non-GET requests and page errors recorded since the last reset. */
+  list(): string[];
+  /** Fails the test if the page sent a write or threw since the last reset. */
+  expectNone(): void;
+};
+
+export type FrPickmeOrg = {
+  credentials: boolean;
+  isFixedRoute: boolean;
+  pickmeOn: boolean;
+  legacy: boolean;
+  error?: string;
+};
+
+type PickmeTestFixtures = {
+  pickmeRole: PickmeRole | "none";
+  pickmeRequired: boolean;
+  appWrites: AppWrites;
+  frSettingsPage: FrOperationSettingsPage;
+  frDashboardPage: FrDashboardPage;
+  pickmeApi: PickmeApi;
+  requireFrPickme: void;
+};
+
+type PickmeWorkerFixtures = {
+  frPickmeOrg: FrPickmeOrg;
+};
+
+export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
+  pickmeRole: ["manager", { option: true }],
+  pickmeRequired: [true, { option: true }],
+
+  storageState: async ({ pickmeRole, browser }, use) => {
+    if (pickmeRole === "none" || !hasPickmeCredentials(pickmeRole)) {
+      await use({ cookies: [], origins: [] });
+      return;
+    }
+    await use(await ensurePickmeAuth(browser, pickmeRole));
+  },
+
+  frSettingsPage: async ({ page }, use) => {
+    await use(new FrOperationSettingsPage(page));
+  },
+
+  frDashboardPage: async ({ page }, use) => {
+    await use(new FrDashboardPage(page));
+  },
+
+  pickmeApi: async ({ page }, use) => {
+    await use(new PickmeApi(page.request, getBaseUrl()));
+  },
+
+  appWrites: async ({ page }, use) => {
+    let events: string[] = [];
+    page.on("request", (request) => {
+      const method = request.method();
+      if (method === "GET" || method === "HEAD" || BACKGROUND_REQUESTS.test(request.url()) || fromChildFrame(request)) return;
+      events.push(`${method} ${new URL(request.url()).pathname}`);
+    });
+    page.on("pageerror", (error) => {
+      const message = error.message.split("\n")[0];
+      if (!BROWSER_ENV_ERRORS.test(message) && !KNOWN_APP_ERRORS.test(message)) events.push(`page error: ${message}`);
+    });
+    await use({
+      reset: () => {
+        events = [];
+      },
+      list: () => [...events],
+      expectNone: () => expect(events, "writes or page errors during a read-only test").toEqual([]),
+    });
+  },
+
+  frPickmeOrg: [
+    async ({ browser }, use) => {
+      const result: FrPickmeOrg = { credentials: hasPickmeCredentials("manager"), isFixedRoute: false, pickmeOn: false, legacy: false };
+      if (!result.credentials) {
+        await use(result);
+        return;
+      }
+      let context;
+      try {
+        context = await browser.newContext({ storageState: await ensurePickmeAuth(browser, "manager"), ignoreHTTPSErrors: true });
+        const page = await context.newPage();
+        const settings = new FrOperationSettingsPage(page);
+        await settings.goto(getBaseUrl());
+        result.isFixedRoute = (await settings.readState()).isFixedRoute;
+        if (result.isFixedRoute) {
+          const dashboard = new FrDashboardPage(page);
+          await dashboard.goto(getBaseUrl());
+          const config = await dashboard.readPickmeConfig();
+          result.pickmeOn = config.pickmeOn;
+          result.legacy = config.legacy;
+        }
+      } catch (error) {
+        result.error = (error as Error).message.split("\n")[0];
+      } finally {
+        await context?.close();
+      }
+      await use(result);
+    },
+    { scope: "worker", timeout: 240_000 },
+  ],
+
+  requireFrPickme: [
+    async ({ frPickmeOrg, pickmeRequired }, use, testInfo) => {
+      testInfo.skip(!frPickmeOrg.credentials, `Pick Me Manager credentials are not set for ${envName()} (<PREFIX>_PICKME_MANAGER_EMAIL/PASSWORD)`);
+      if (frPickmeOrg.error) {
+        throw new Error(`FR / Pick Me guard could not read the org's mode: ${frPickmeOrg.error}`);
+      }
+      testInfo.skip(!frPickmeOrg.isFixedRoute, "The Pick Me org is not in Fixed Route mode (Settings > Operation Settings)");
+      if (pickmeRequired) {
+        testInfo.skip(!frPickmeOrg.pickmeOn, "Pick Me is off for this org: the dashboard has no Pick Me UI (metaData.pickme_create = false)");
+        testInfo.skip(frPickmeOrg.legacy, "The org is a legacy Pick Me org (PICKME_LEGACY_ORG_KEYS): Dismiss-only cards");
+      }
+      await use();
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
