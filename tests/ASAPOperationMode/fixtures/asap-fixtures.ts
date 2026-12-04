@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { OperationModePage } from "../../../pages/ASAPOperationMode";
+import { AsapDashboardPage, OperationModePage } from "../../../pages/ASAPOperationMode";
 import { getBaseUrl } from "./asap-test-data";
 
 /**
@@ -8,6 +8,7 @@ import { getBaseUrl } from "./asap-test-data";
  *   import { test, expect } from "./fixtures/asap-fixtures";
  *
  * - `operationModePage`: page object for Settings > Operation Settings.
+ * - `asapDashboardPage`: page object for the ASAP Dispatch page (/dashboard).
  * - `asapMode` (worker): checks ONCE per worker, with the shared manager
  *   session, that the test org runs in ASAP operation mode.
  * - `requireAsapMode` (auto): skips every test when the org is NOT in ASAP mode,
@@ -17,6 +18,7 @@ import { getBaseUrl } from "./asap-test-data";
  */
 type AsapTestFixtures = {
   operationModePage: OperationModePage;
+  asapDashboardPage: AsapDashboardPage;
   requireAsapMode: void;
 };
 
@@ -27,6 +29,10 @@ type AsapWorkerFixtures = {
 export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
   operationModePage: async ({ page }, use) => {
     await use(new OperationModePage(page));
+  },
+
+  asapDashboardPage: async ({ page }, use) => {
+    await use(new AsapDashboardPage(page));
   },
 
   asapMode: [

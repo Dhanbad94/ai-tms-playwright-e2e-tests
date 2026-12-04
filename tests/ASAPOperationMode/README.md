@@ -47,6 +47,27 @@ Each phase is its own PR and is reviewed before the next one starts.
 
 Phase 3 needs a safe test phone number for the guest phone field before it starts.
 
+## Status
+
+| Phase | Spec | Tests |
+|---|---|---|
+| 0 | `operation-mode.spec.ts` | ASAP-MODE-001..002 |
+| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..008 (`@prod`), ASAP-DASH-009..012 (tab switching, staging) |
+
+## Dashboard gotchas (Phase 1)
+
+- Preprod doesn't have the new ASAP UI yet (2026-12-04). The ASAP-DASH tests
+  skip off staging when the UI is missing, and fail on staging.
+- Clicking a tab saves it for the user (POST `/update-mapfilter`). Every test
+  sharing the manager account then opens on that tab, so call `selectTab()`
+  instead of assuming New Requests, and keep tab tests out of `@prod`.
+- The tab bar renders before the page's jQuery handlers bind. `goto()` waits
+  for DOMContentLoaded too; a click before that does nothing.
+- `filter({ has })` resolves its locator inside each match. Root the inner
+  locator at `page`, never at a container (`.card-btn`, the pane).
+- The sort dropdown and the search box live in a collapsed bar: check the
+  `hide` class for the sort option, and open search with the Search button.
+
 ## Run
 
 ```bash
