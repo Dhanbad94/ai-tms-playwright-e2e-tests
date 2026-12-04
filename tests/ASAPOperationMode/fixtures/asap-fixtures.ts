@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { AsapDashboardPage, OperationModePage } from "../../../pages/ASAPOperationMode";
+import { AsapCreateFormPage, AsapDashboardPage, OperationModePage } from "../../../pages/ASAPOperationMode";
 import { getBaseUrl } from "./asap-test-data";
 
 /**
@@ -9,6 +9,11 @@ import { getBaseUrl } from "./asap-test-data";
  *
  * - `operationModePage`: page object for Settings > Operation Settings.
  * - `asapDashboardPage`: page object for the ASAP Dispatch page (/dashboard).
+ * - `createFormPage`: page object for the Create New Request form. Using it
+ *   always installs `blockedDispatch` first, so a form test can never create a
+ *   real request, even if a submit gets through the client checks.
+ * - `blockedDispatch`: aborts every web/Ajax/doDispatch request (the form's
+ *   submit) and counts the attempts; `expectNone()` proves nothing was sent.
  * - `appWrites`: records the page's non-GET requests and uncaught page errors,
  *   so a read-only (@prod) test can PROVE it changed nothing:
  *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
@@ -40,8 +45,20 @@ export type AppWrites = {
   expectNone(): void;
 };
 
+export type BlockedDispatch = {
+  /** Submit requests attempted (and aborted) so far. */
+  attempts(): number;
+  /** Fails the test if the form tried to submit. */
+  expectNone(): void;
+};
+
+/** The form's submit endpoint: creates a real request. */
+const DISPATCH_ENDPOINT = "**/web/Ajax/doDispatch**";
+
 type AsapTestFixtures = {
   appWrites: AppWrites;
+  blockedDispatch: BlockedDispatch;
+  createFormPage: AsapCreateFormPage;
   operationModePage: OperationModePage;
   asapDashboardPage: AsapDashboardPage;
   requireAsapMode: void;
@@ -58,6 +75,23 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
 
   asapDashboardPage: async ({ page }, use) => {
     await use(new AsapDashboardPage(page));
+  },
+
+  blockedDispatch: async ({ page }, use) => {
+    let attempts = 0;
+    await page.route(DISPATCH_ENDPOINT, (route) => {
+      attempts++;
+      return route.abort("blockedbyclient");
+    });
+    await use({
+      attempts: () => attempts,
+      expectNone: () => expect(attempts, "form submits to web/Ajax/doDispatch (blocked)").toBe(0),
+    });
+  },
+
+  createFormPage: async ({ page, blockedDispatch }, use) => {
+    void blockedDispatch; // dependency only: the submit route is blocked before the page object exists
+    await use(new AsapCreateFormPage(page));
   },
 
   appWrites: async ({ page }, use) => {
