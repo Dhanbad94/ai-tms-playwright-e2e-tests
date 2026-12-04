@@ -138,6 +138,35 @@ features:
       create form, dispatch lifecycle, list view, dispatch logs, ASAP
       settings, roles) are planned in tests/ASAPOperationMode/README.md.
 
+  - id: asap_dashboard
+    name: ASAP Dispatch page (On-Demand ASAP mode, new ASAP UI)
+    urls: ["/dashboard"]
+    app_code_path:
+      - application/modules/web/views/dashboard/ondemand-dashboard-asap.php
+      - application/modules/web/views/dashboard/new-requests-asap.php
+      - application/modules/web/views/dashboard/driver-list-asap.php
+      - application/modules/web/views/dashboard/ondemand-listview.php
+      - application/modules/web/views/dispatchLogs/dispatch-logs-asap.php
+      - public/web/assets/js-v1/od-asap-ui.js
+      - public/web/assets/js-v1/ondemand-listview.js
+      - public/web/assets/js-v1/mapFilter.js          # update_mapFilter: saves the chosen tab
+    page_objects: ["pages/ASAPOperationMode/asap-dashboard.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-dashboard.spec.ts"]
+    test_id_prefix: "ASAP-DASH-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@manager", "@prod"]
+    known_issues:
+      - "Preprod (preprod-ecs, 2026-12-04) does not have the new ASAP UI yet (no ondemand-dashboard-asap.php / OD_ASAP_NEW_UI): the ASAP-DASH tests skip there. On staging a missing UI fails instead. Remove nothing when it ships; the tests start running on their own."
+      - "Staging is slow on /dashboard (2026-12-04): ~15s to first byte, ~28s to DOMContentLoaded. goto() waits for commit, then DOMContentLoaded, then the tab bar, each with its own NAVIGATION budget."
+    notes: >
+      Read-only and @prod: layout, request cards, selecting a card, the Assign
+      Driver panel (opened and cancelled), search and the Map/List switch;
+      none of them send a POST. Clicking a tab (map or list side) POSTs
+      /update-mapfilter and saves the tab for the user, so the page opens on
+      that tab next time: tests select the tab they need (selectTab) and the
+      tab tests (ASAP-DASH-009..012) are not @prod and restore New Requests.
+      The queue is shared with the rider-app suite (PWRider... requests) and
+      updates live, so counts are compared inside expect.poll.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]

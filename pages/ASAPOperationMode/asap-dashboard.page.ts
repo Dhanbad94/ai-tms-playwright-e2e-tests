@@ -1,0 +1,248 @@
+import { Page, Locator, expect } from "@playwright/test";
+import { TIMEOUTS } from "../../constants";
+
+export type AsapTab = "new" | "progress" | "completed";
+
+/** Accessible names of the map-side tab links (the badge number comes first when shown). */
+const TAB_NAMES: Record<AsapTab, RegExp> = {
+  new: /New Requests$/,
+  progress: /In-Progress$/,
+  completed: /Completed$/,
+};
+
+/**
+ * Dispatch page (/dashboard) in On-Demand ASAP mode: the new ASAP UI.
+ *
+ * TMSLive source:
+ *   application/modules/web/views/dashboard/ondemand-dashboard-asap.php  (layout, tabs, search, Create)
+ *   application/modules/web/views/dashboard/new-requests-asap.php        (New Requests cards)
+ *   application/modules/web/views/dashboard/driver-list-asap.php         (Assign Driver panel)
+ *   application/modules/web/views/dashboard/ondemand-listview.php        (List view)
+ *   public/web/assets/js-v1/od-asap-ui.js, ondemand-listview.js          (client behaviour)
+ *
+ * What is read-only and what isn't (checked against network traffic, 2026-12-04):
+ * - Selecting a card, opening/cancelling the Assign Driver panel, search and
+ *   the Map/List switch are client-side only (the view is kept in sessionStorage).
+ * - Clicking a tab (map or list side) POSTs /update-mapfilter, which SAVES the
+ *   chosen tab for the user. The page then opens on that tab next time, for
+ *   every test sharing the manager account. So no test may assume the starting
+ *   tab (use selectTab), and tab-switching tests must not be @prod.
+ *
+ * Never use networkidle here: Google Maps and socket.io keep the network busy.
+ */
+export class AsapDashboardPage {
+  readonly page: Page;
+
+  // Top bar
+  readonly dispatchViewGroup: Locator;
+  readonly mapViewButton: Locator;
+  readonly listViewButton: Locator;
+  readonly searchToggle: Locator;
+  readonly searchInput: Locator;
+  readonly closeSearchButton: Locator;
+  readonly createButton: Locator;
+
+  // Map-side tabs
+  readonly newRequestsTab: Locator;
+  readonly inProgressTab: Locator;
+  readonly completedTab: Locator;
+  readonly sortByDropdown: Locator;
+
+  // New Requests
+  readonly requestCards: Locator;
+  readonly visibleRequestCards: Locator;
+  readonly selectedRequestCard: Locator;
+  readonly noNewRequestMessage: Locator;
+
+  // In-Progress / Completed (one dispatch log, filtered on the page)
+  readonly visibleLogCards: Locator;
+  readonly noFilteredRequestMessage: Locator;
+
+  // Assign Driver panel
+  readonly driverPanel: Locator;
+  readonly driverPanelHeading: Locator;
+  readonly driverPanelRequest: Locator;
+  readonly driverPanelSearch: Locator;
+  readonly driverPanelRows: Locator;
+  readonly driverPanelCancel: Locator;
+  readonly driverPanelDispatch: Locator;
+
+  // List view
+  readonly listView: Locator;
+  readonly listViewGroup: Locator;
+  readonly listMapButton: Locator;
+  readonly listTable: Locator;
+  readonly listColumnHeaders: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+
+    this.dispatchViewGroup = page.getByRole("group", { name: "Dispatch view" });
+    this.mapViewButton = this.dispatchViewGroup.getByRole("button", { name: "Map" });
+    this.listViewButton = this.dispatchViewGroup.getByRole("button", { name: "List" });
+    this.searchToggle = page.getByRole("button", { name: "Search", exact: true });
+    this.searchInput = page.getByPlaceholder("Search by Rider or Driver");
+    this.closeSearchButton = page.getByRole("button", { name: "Close search" });
+    this.createButton = page.getByRole("button", { name: "Create", exact: true });
+
+    const tabBar = page.locator(".card-btn");
+    this.newRequestsTab = tabBar.getByRole("link", { name: TAB_NAMES.new });
+    this.inProgressTab = tabBar.getByRole("link", { name: TAB_NAMES.progress });
+    this.completedTab = tabBar.getByRole("link", { name: TAB_NAMES.completed });
+    // Sits inside the collapsed search bar, so it is never visible in Map view;
+    // the app shows it for the dispatch-log tabs by removing its "hide" class.
+    this.sortByDropdown = page.locator(".asap-sortby");
+
+    this.requestCards = page.locator("#selfCardSection .asap-request-card");
+    this.visibleRequestCards = this.requestCards.filter({ visible: true });
+    this.selectedRequestCard = page.locator("#selfCardSection .asap-request-card.active");
+    this.noNewRequestMessage = page.locator("#selfCardSection .no-request-found");
+
+    this.visibleLogCards = page.locator("#dispatch-logs-cards .dispatch_card").filter({ visible: true });
+    this.noFilteredRequestMessage = page.locator(".asap-no-filter-found");
+
+    this.driverPanel = page.locator("#rightPanel");
+    this.driverPanelHeading = this.driverPanel.getByRole("heading", { name: "Assign Driver", level: 2 });
+    this.driverPanelRequest = this.driverPanel.locator("#asapPanelContext");
+    this.driverPanelSearch = this.driverPanel.getByPlaceholder("Search driver or shuttle");
+    this.driverPanelRows = this.driverPanel.getByRole("radio");
+    this.driverPanelCancel = this.driverPanel.getByRole("button", { name: "Cancel" });
+    this.driverPanelDispatch = this.driverPanel.getByRole("button", { name: /^Dispatch/ });
+
+    this.listView = page.locator("#odListView");
+    this.listViewGroup = page.getByRole("group", { name: "View", exact: true });
+    this.listMapButton = this.listViewGroup.getByRole("button", { name: "Map" });
+    this.listTable = this.listView.getByRole("table");
+    // The <th>s are exposed as plain cells, not columnheaders, so target them directly.
+    this.listColumnHeaders = this.listTable.locator("thead th");
+  }
+
+  // ------------------------------------------------------------------ load
+
+  /**
+   * Open the Dispatch page. Staging is slow here (about 15s to first byte and
+   * 28s to DOMContentLoaded, 2026-12-04), so each wait gets its own
+   * NAVIGATION budget. DOMContentLoaded matters: the tab bar renders before
+   * it, but the jQuery handlers (tabs, Map/List, search) bind only at
+   * document ready, and a click before that does nothing.
+   */
+  async goto(baseUrl: string): Promise<void> {
+    await this.page.goto(`${baseUrl}/dashboard`, { waitUntil: "commit", timeout: TIMEOUTS.NAVIGATION });
+    await this.page.waitForLoadState("domcontentloaded", { timeout: TIMEOUTS.NAVIGATION });
+  }
+
+  /**
+   * True when the server rendered the new ASAP UI (ondemand-dashboard-asap.php,
+   * behind OD_ASAP_NEW_UI). Call after goto(): the markup is server-rendered,
+   * so it is in the DOM by DOMContentLoaded. Preprod didn't have this UI yet
+   * on 2026-12-04.
+   */
+  async hasAsapUi(): Promise<boolean> {
+    return (await this.dispatchViewGroup.count()) > 0;
+  }
+
+  async expectLoaded(): Promise<void> {
+    await expect(this.newRequestsTab).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+  }
+
+  // ------------------------------------------------------------------ tabs
+
+  tabLink(tab: AsapTab): Locator {
+    return { new: this.newRequestsTab, progress: this.inProgressTab, completed: this.completedTab }[tab];
+  }
+
+  /**
+   * The <li> that carries the tab's "active" class. The `has` locator is
+   * resolved inside each <li>, so it must not be rooted at the tab bar.
+   */
+  tabItem(tab: AsapTab): Locator {
+    return this.page
+      .locator(".card-btn li")
+      .filter({ has: this.page.getByRole("link", { name: TAB_NAMES[tab] }) });
+  }
+
+  /**
+   * Make `tab` the active map-side tab. Clicks only when it isn't active yet,
+   * because a click saves the tab for the user (see the class comment).
+   */
+  async selectTab(tab: AsapTab): Promise<void> {
+    const item = this.tabItem(tab);
+    if (!(await item.evaluate((el) => el.classList.contains("active")))) {
+      await this.tabLink(tab).click();
+    }
+    await expect(item).toHaveClass(/\bactive\b/);
+  }
+
+  /** Number on a tab's badge; 0 when the badge is hidden (the app hides it at zero). */
+  async tabCount(tab: AsapTab): Promise<number> {
+    const badge = this.tabLink(tab).locator(".badge");
+    if (!(await badge.isVisible())) return 0;
+    return Number((await badge.innerText()).trim()) || 0;
+  }
+
+  // ------------------------------------------------------------------ cards
+
+  /** Parts of a New Requests card. */
+  card(card: Locator) {
+    return {
+      riderName: card.getByRole("heading", { level: 4 }),
+      // "2 Guests" followed by a rider-type tag (Guest / Associate / Crew)
+      guestCount: card.locator(".total-guest"),
+      requestedAgo: card.locator(".selfServeAgo"),
+      asapTag: card.getByText("ASAP", { exact: true }),
+      stops: card.getByRole("heading", { level: 5 }),
+      addNotes: card.getByText("+ Add Notes"),
+      driverSelect: card.getByRole("combobox", { name: "Select Driver" }),
+      assignDriverButton: card.getByRole("button", { name: "Assign Driver" }),
+      dispatchButton: card.getByRole("button", { name: "Dispatch", exact: true }),
+    };
+  }
+
+  async riderNameOf(card: Locator): Promise<string> {
+    return (await this.card(card).riderName.innerText()).trim();
+  }
+
+  // ------------------------------------------------------------------ search
+
+  async search(text: string): Promise<void> {
+    if (!(await this.searchInput.isVisible())) await this.searchToggle.click();
+    await this.searchInput.fill("");
+    // The app filters on keyup, so type rather than fill.
+    await this.searchInput.pressSequentially(text);
+  }
+
+  async clearSearch(): Promise<void> {
+    await this.searchInput.press("ControlOrMeta+a");
+    await this.searchInput.press("Backspace");
+  }
+
+  // ------------------------------------------------------------------ driver panel
+
+  /** The panel slides in when open; when closed it carries the "slide" class (off-screen). */
+  async expectDriverPanelOpen(open: boolean): Promise<void> {
+    if (open) await expect(this.driverPanel).not.toHaveClass(/\bslide\b/);
+    else await expect(this.driverPanel).toHaveClass(/\bslide\b/);
+  }
+
+  driverPanelRow(driverName: string): Locator {
+    return this.driverPanelRows.filter({ has: this.page.getByRole("heading", { name: driverName, exact: true }) });
+  }
+
+  // ------------------------------------------------------------------ list view
+
+  listTab(tab: AsapTab): Locator {
+    const name = { new: /New Requests$/, progress: /In-progress$/, completed: /Completed$/ }[tab];
+    return this.listView.getByRole("tab", { name });
+  }
+
+  async switchToListView(): Promise<void> {
+    await this.listViewButton.click();
+    await expect(this.listView).toBeVisible();
+  }
+
+  async switchToMapView(): Promise<void> {
+    await this.listMapButton.click();
+    await expect(this.listView).toBeHidden();
+    await expect(this.dispatchViewGroup).toBeVisible();
+  }
+}

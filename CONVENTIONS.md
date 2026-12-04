@@ -105,6 +105,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `ORG-EDIT-`, `ORG-E2E-` | Organization edit flow |
 | `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
 | `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
+| `ASAP-DASH-` | ASAP Dispatch page (/dashboard): layout, cards, driver panel, search, Map/List, tabs |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |
