@@ -50,8 +50,10 @@ export type FormValues = {
  * - The phone is optional. An invalid phone never disables the button: the
  *   "not in correct format" hint shows at >= 10 digits and submit stops with
  *   "Enter phone number.". The default country is India (+91).
- * - Submitting POSTs web/Ajax/doDispatch, which creates a real request. Phase 2
- *   tests block that route and assert it was never called.
+ * - Submitting POSTs web/Ajax/pendingDispatchDriver (Add to queue),
+ *   pendingDispatch (driver without a shuttle) or ondemandDispatch (driver with
+ *   a shuttle); each creates a real request. Phase 2 tests block all of them
+ *   (fixtures SUBMIT_ENDPOINTS) and assert none was called.
  * - The form scrolls with mCustomScrollbar (CSS transforms), which Playwright
  *   can't scroll into view: `reveal()` scrolls it to the element first.
  * - Stop pins and the form state live in the browser only (cookies), never on
@@ -293,7 +295,7 @@ export class AsapCreateFormPage {
     await this.clearButton.click();
   }
 
-  /** Click the submit button (only call with web/Ajax/doDispatch blocked). */
+  /** Click the submit button (only call with the submit endpoints blocked: blockedDispatch fixture). */
   async clickSubmit(): Promise<void> {
     await this.reveal(this.submitButton);
     await this.submitButton.click();

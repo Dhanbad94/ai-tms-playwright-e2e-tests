@@ -12,8 +12,9 @@ import { getBaseUrl } from "./asap-test-data";
  * - `createFormPage`: page object for the Create New Request form. Using it
  *   always installs `blockedDispatch` first, so a form test can never create a
  *   real request, even if a submit gets through the client checks.
- * - `blockedDispatch`: aborts every web/Ajax/doDispatch request (the form's
- *   submit) and counts the attempts; `expectNone()` proves nothing was sent.
+ * - `blockedDispatch`: aborts every request the form's submit can send
+ *   (see SUBMIT_ENDPOINTS) and counts the attempts; `expectNone()` proves
+ *   nothing was sent.
  * - `appWrites`: records the page's non-GET requests and uncaught page errors,
  *   so a read-only (@prod) test can PROVE it changed nothing:
  *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
@@ -52,8 +53,15 @@ export type BlockedDispatch = {
   expectNone(): void;
 };
 
-/** The form's submit endpoint: creates a real request. */
-const DISPATCH_ENDPOINT = "**/web/Ajax/doDispatch**";
+/**
+ * Endpoints the Create New Request submit can POST to; each creates a real
+ * request. pbx-old.js ('submit', '#dispatch-form') picks one by mode:
+ * ondemandDispatch (driver with a shuttle, route calculated),
+ * pendingDispatch (driver without a shuttle), pendingDispatchDriver (Add to
+ * queue). doDispatch is the form's HTML action (legacy continuous mode),
+ * blocked too in case the JS handler is bypassed.
+ */
+export const SUBMIT_ENDPOINTS = /\/web\/Ajax\/(doDispatch|ondemandDispatch|pendingDispatch|pendingDispatchDriver)(\?|$)/;
 
 type AsapTestFixtures = {
   appWrites: AppWrites;
@@ -79,13 +87,13 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
 
   blockedDispatch: async ({ page }, use) => {
     let attempts = 0;
-    await page.route(DISPATCH_ENDPOINT, (route) => {
+    await page.route(SUBMIT_ENDPOINTS, (route) => {
       attempts++;
       return route.abort("blockedbyclient");
     });
     await use({
       attempts: () => attempts,
-      expectNone: () => expect(attempts, "form submits to web/Ajax/doDispatch (blocked)").toBe(0),
+      expectNone: () => expect(attempts, "form submit requests (blocked)").toBe(0),
     });
   },
 

@@ -186,7 +186,8 @@ features:
       - "Cosmetic (2026-12-04, staging): stop search with no match shows 'Loading...'; Clear changes the stop placeholders to 'Pick Up' / 'Drop Off'. Not asserted."
     notes: >
       Validation only, never submitted: the createFormPage fixture aborts
-      web/Ajax/doDispatch, and every test asserts no submit was attempted and
+      every submit endpoint (ondemandDispatch, pendingDispatch,
+      pendingDispatchDriver, doDispatch), and every test asserts no submit was attempted and
       no other write was sent. The name check runs on keyup (type, don't fill).
       Picking a driver with a shuttle sends route-calculation POSTs, so tests
       use the driver without a shuttle. Real submits belong to Phase 3 (@crud).
