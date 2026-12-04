@@ -101,7 +101,10 @@ or any uncaught page error, fails the test. Known background calls are ignored
 ## Create form gotchas (Phase 2)
 
 - Never submit for real: `createFormPage` depends on `blockedDispatch`, which
-  aborts `web/Ajax/doDispatch` before the page opens. afterEach asserts zero
+  aborts every submit endpoint before the page opens (`SUBMIT_ENDPOINTS`:
+  `pendingDispatchDriver` for Add to queue, `pendingDispatch` for a driver
+  without a shuttle, `ondemandDispatch` for one with a shuttle, plus the
+  form's legacy `doDispatch` action). ASAP-FORM-050 proves the block works. afterEach asserts zero
   submit attempts and no other writes.
 - The button check (`checkCanDispatch`) runs on KEYUP of the name field. Type
   names with `typeName()` (pressSequentially). `fill()` acts like a paste and

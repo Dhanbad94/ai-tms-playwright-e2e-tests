@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/asap-fixtures";
-import { ASAP_MODE_DATA, FORM_PHONES, getBaseUrl } from "./fixtures/asap-test-data";
+import { ASAP_MODE_DATA, FORM_PHONES, getBaseUrl, uniqueRiderName } from "./fixtures/asap-test-data";
 import { FORM_ERRORS, QUEUE_NOTE, SUBMIT_LABELS } from "../../pages/ASAPOperationMode";
 import type { AsapCreateFormPage, AsapDashboardPage } from "../../pages/ASAPOperationMode";
 
@@ -7,8 +7,9 @@ import type { AsapCreateFormPage, AsapDashboardPage } from "../../pages/ASAPOper
  * Phase 2: the Create New Request form on the ASAP Dispatch page.
  *
  * VALIDATION ONLY: nothing is ever submitted. Every test gets the form through
- * the `createFormPage` fixture, which aborts web/Ajax/doDispatch (the submit)
- * before the page opens, and afterEach proves that no submit was attempted and
+ * the `createFormPage` fixture, which aborts every submit endpoint
+ * (SUBMIT_ENDPOINTS: pendingDispatchDriver, pendingDispatch, ondemandDispatch,
+ * doDispatch) before the page opens, and afterEach proves that no submit was attempted and
  * no other write was sent (`appWrites`). So these tests are read-only (@prod);
  * they skip where the new ASAP UI isn't deployed (preprod, 2026-12-04).
  *
@@ -457,5 +458,38 @@ test.describe("ASAP Create New Request form (never submitted) @asap-mode @manage
     const queue = (await form.addToQueueButton.getAttribute("aria-checked")) === "true";
     await form.expectMode(queue ? "queue" : "now");
     await form.expectSubmitDisabled();
+  });
+});
+
+/**
+ * Safety-net check: the submit block must catch a submit that passes every
+ * client check. Staging only (not @prod): if the block ever stops matching,
+ * this would create one queued request with no phone (no SMS), named
+ * QA-ASAP-..., and the test fails on the spot.
+ */
+test.describe("ASAP Create form: submit block self-check @asap-mode @manager", () => {
+  test.beforeEach(async ({ asapDashboardPage, createFormPage }) => {
+    test.skip(env !== "staging", "Staging-only safety-net check");
+    await openForm(asapDashboardPage, createFormPage);
+  });
+
+  test.afterEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
+  test("ASAP-FORM-050: A valid Add to queue submit is aborted in the browser @regression @manager", async ({
+    createFormPage: form,
+    blockedDispatch,
+    appWrites,
+  }, testInfo) => {
+    await form.chooseMode("queue");
+    await fillRequired(form, uniqueRiderName(testInfo.workerIndex));
+    await form.expectSubmitEnabled();
+    appWrites.reset();
+
+    await form.clickSubmit();
+    await expect.poll(() => blockedDispatch.attempts(), { message: "submit requests caught by the block" }).toBe(1);
+    // The only write the page tried is the aborted submit itself
+    expect(appWrites.list().filter((e) => !e.startsWith("page error"))).toEqual(["POST /web/Ajax/pendingDispatchDriver"]);
   });
 });
