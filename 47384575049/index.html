@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#0d9e0d}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#0d9e0d;border-radius:3px}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 4, 2026, 5:43 PM | Environment: staging | Duration: 45m 6s</div>
+  </div>
+  <div class="summary">
+    <div class="card total"><div class="number">226</div><div class="label">Total Tests</div></div>
+    <div class="card passed"><div class="number">177</div><div class="label">Passed</div></div>
+    <div class="card failed"><div class="number">0</div><div class="label">Failed</div></div>
+    <div class="card skipped"><div class="number">47</div><div class="label">Skipped</div></div>
+    <div class="card flaky"><div class="number">2</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried"><div class="number">2</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">100%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">45m 6s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:100%"></div></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header"><td colspan="5"><strong>📄 auth.teardown.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 2ms</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>cleanup auth state</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 auth.setup.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 11.5s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>authenticate</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 asap-create-form.spec.ts</strong>
+        <span class="file-stats">31P / 0F / 0S / 0⚠ — 18m 24s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-001: Create opens an empty form in Assign now mode @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>40.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-002: Pick-up and drop-off offer the same stops, shown by name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>47.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-003: The chosen pick-up is left out of the drop-off list @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-004: Add to queue hides the driver list and relabels the button; Assign now restores it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-005: Add to queue needs only name and stops to enable Create Request @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>41.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-006: Assign now enables Create Dispatch once a driver is picked; the list folds to that driver @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>45.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-007: Rider count runs 1..max with singular and plural labels @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>30.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-008: A valid phone shows no error and sets the country code @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>43.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-009: Special Assistance, note and room accept input @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>43.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-010: Clear resets every field and disables the button @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>42.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-011: Closing the form keeps what was entered @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>45.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-012: Driver search matches name or shuttle, ignoring case @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>41.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-013: Stop search ignores case and also matches the address @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>37.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-020: An empty form can't be submitted in either mode @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-021: Each missing required field keeps Create Request disabled @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>36.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-022: Assign now stays disabled without a driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>39.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-023: A name of only spaces doesn't count @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-024: An invalid 10+ digit phone shows the format hint; a short one doesn't yet @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-025: Submitting with an invalid phone is stopped with 'Enter phone number.' @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-026: A pasted blank name is caught on submit @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>45.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-027: Switching to Add to queue drops the picked driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>36.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-028: The phone field ignores letters and symbols @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-029: Driver search with no match says so; Escape brings the list back @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-030: Stop search with no match lists nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>30.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-040: Text fields stop at their maximum length @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-041: Names with quotes, markup and accents are kept as typed @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-042: The chosen drop-off is left out of the pick-up list, so a stop can't be both @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-043: Changing the pick-up puts the old one back in the drop-off list @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-044: A pinned pick-up survives Clear; a new pick-up unpins it @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-045: Enter in driver search picks the first match and never submits @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-FORM-046: After a reload the form is closed and empty; the label matches the mode @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>54.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 asap-dashboard.spec.ts</strong>
+        <span class="file-stats">28P / 0F / 1S / 0⚠ — 13m 39s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-001: Dispatch page opens in the ASAP UI @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-002: New Requests badge matches the request cards @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-003: A request card shows rider, guests, wait time and ASAP tag @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-004: The selected card shows stops, notes and driver actions @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-005: Clicking another card selects it instead @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-006: Assign Driver opens the driver panel; Cancel closes it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-007: Search filters New Requests by rider name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>23.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-008: List view shows the requests table; Map switches back @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>23.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-009: In-Progress tab lists only in-progress dispatches @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-010: Completed tab lists only finished dispatches @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-011: Back on New Requests, the sort option goes away and the queue returns @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-012: A tab chosen in List view is selected in Map view too @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-025: Choosing a log tab saves it on the server for this user @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-013: Search ignores letter case @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>38.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-014: Search matches part of a name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015a: Search with regex/special characters finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>30.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015b: Search with HTML markup finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>29.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015c: Search with a 300-character string finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-016: Map search covers riders, not stop names @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-017: Every request card has complete details, with Guest/Guests grammar @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-018: The card menu offers Reject Request and the rider's phone; clicking away closes it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-019: The chevron on a collapsed card expands it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>27.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-020: Driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>38.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-021: Picking a driver in the panel, picking again un-picks; Cancel clears the card @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-022: A tab badge shows its count, and is hidden at zero @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>23.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>43.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-026: List view is kept after a reload (same tab session) @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 29s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-DASH-027: Signed-out users are sent to login from the Dispatch page @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>29.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 operation-mode.spec.ts</strong>
+        <span class="file-stats">6P / 0F / 0S / 0⚠ — 2m 50s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-001: Operation Settings has ASAP Pickup selected @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-002: Manager can't switch to Future or Both pickup modes @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>44.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-003: Clicking a disabled pickup option changes nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-004: Each pickup option describes itself; ASAP is the highlighted one @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>29.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-005: ASAP mode is still selected after a reload @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>30.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ASAP-MODE-006: Signed-out users are sent to login from Settings @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 escalations-settings.spec.ts</strong>
+        <span class="file-stats">5P / 0F / 0S / 0⚠ — 2m 35s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ESC-NAV-001: Escalations tab loads with both notification sections @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ESC-READ-001: Hovering 'See Example' reveals the example text @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ESC-READ-002: Escalation config columns (After / Select Action / To) are visible @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>30.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ESC-READ-003: '+ Add More' is present but disabled by default @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>34.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ESC-CRUD-001: Both escalation toggles can be enabled and disabled @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>46.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 organization-settings.spec.ts</strong>
+        <span class="file-stats">13P / 0F / 1S / 0⚠ — 9m 17s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-001: Verify Organization Settings page loads @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>29.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-002: Verify organization name display @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-004: Verify tracking ID display @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-005: Verify timezone display @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-007: Verify map is visible @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-008: Verify map zoom controls @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-009: Verify map type switch (Map/Satellite) @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>OS-010: Verify edit organization button exists @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ORG-EDIT-001: Edit opens the Edit Organization modal pre-filled @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>NAV-MANAGE-001: Manage CTA opens Settings with Organization active @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 14s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ORG-EDIT-002: Edit & update Organization Name succeeds and persists @crud @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2m 19s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ORG-EDIT-003: Clearing the required Organization Name does not save @negative @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>54.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>ORG-EDIT-004: Cancel closes the edit modal without saving @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>35.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>ORG-E2E-001: Login -> Dispatch -> Manage -> edit Organization name -> Update -> success @e2e @crud @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 settings-navigation.spec.ts</strong>
+        <span class="file-stats">14P / 0F / 0S / 1⚠ — 9m 26s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SN-001: Verify all 11 settings left-panel tabs are visible @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV-002: Organization is the active tab by default @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Organization" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>23.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "User Management" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Operation Settings" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Operation Hours" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>23.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Service Area Schedule" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Rider App" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Driver App" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>42.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Live display" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Alerts" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "Escalations" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>35.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SET-NAV: Navigate to "WhatsApp Notification" tab @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky">
+        <td>⚠️</td>
+        <td>SN-005: Verify settings page loads within threshold @performance</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>2m 32s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>SN-006: Verify URL hash persistence on page refresh @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 settings-rbac.spec.ts</strong>
+        <span class="file-stats">9P / 0F / 0S / 0⚠ — 8m 45s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-002: Manager can access User Management tab @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>49.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-003: Manager can see Add User button @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>59.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-004: Manager can open Edit User dialog @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 19s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-005: Manager can see Delete option @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 19s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-006: Manager sees Manage link in sidebar @smoke</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>48.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-008: Operator cannot see Stops menu @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>46.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-009: Operator cannot see Analytics menu @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>41.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-010: Operator cannot see Manage/Settings link @smoke</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>56.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>RBAC-011: Operator direct navigation to settings redirects @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 user-management.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 34S / 0⚠ — 0ms</span></td></tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R001: Verify User Management page loads @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R002: Verify users table headers @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R003: Verify existing users displayed @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R004: Verify user search functionality @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R005: Verify user role display @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R006: Verify user status display @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R007: Verify table sorting by Name @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R008: Verify table sorting by Role @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R009: Verify table sorting by Last Login @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R010: Verify table sorting by Status @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-R011: Verify user data retrieval @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C001: Verify Add User button is visible @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C002: Verify Add User dialog opens @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C003: Verify role dropdown options @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C004: Verify Continue button disabled without email @regression @manager @negative</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C005: Verify Step 2 form fields @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C006: Verify Cancel button closes dialog @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-C007: Add new Operator user (Data Modification) @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U001: Verify action menu opens on click @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U002: Verify Edit dialog opens @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U003: Verify Edit form displays current values @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U004: Verify Update button is visible @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U005: Verify close button closes Edit dialog @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-U006: Verify Also add as Driver checkbox @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-D001: Verify Delete option in action menu @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-D002: Verify Delete button in Edit dialog @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-D003: Delete user via action menu (Data Modification) @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-P001: Verify Reset Password option in menu @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-001: Manager role - Create, Read, Update, Delete lifecycle @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-002: Operator role - Create, Read, Update, Reset Password, Delete lifecycle @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-003: Driver role - Create, Read, Update, Delete lifecycle @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-004: Operator with Also-Add-As-Driver - Create, Read, Update, Delete lifecycle @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-005: Role change - Create Operator, Update to Manager, Delete @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>UM-CRUD-006: Reset Password - Create Manager, Reset Password, Delete @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 whatsapp-settings.spec.ts</strong>
+        <span class="file-stats">4P / 0F / 2S / 0⚠ — 2m 2s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>WA-NAV-001: WhatsApp tab loads with all three toggles @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>WA-READ-001: Rider & Driver toggles are gated by the master toggle @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>WA-CRUD-001: Enabling WhatsApp enables the rider & driver toggles @crud @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>43.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>WA-CRUD-002: Toggle rider & driver notifications on, then verify @crud @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>41.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>WA-CRUD-003: WhatsApp setting persists after a page reload @crud @regression @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>WA-CRUD-004: Toggling WhatsApp ON and OFF each shows the success message @crud @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 dashboard.spec.ts</strong>
+        <span class="file-stats">9P / 0F / 0S / 0⚠ — 7m 15s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Operator: Login, verify menus, and logout @smoke @operator</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>55.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Manager: Login, verify menus, and logout @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>37.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Compare operator vs manager role-based access @smoke @rbac</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 17s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Performance: Dashboard load time measurement @performance</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>60.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Menu Navigation: Test all accessible menus with 5 second intervals @navigation</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Manager Menu Navigation: Simplified test @navigation @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>52.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Operator: Profile access and functionality @smoke @operator @profile</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>29.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Manager: Profile access and functionality @smoke @manager @profile</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Profile: Role comparison test @smoke @profile @rbac</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>33.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 login.spec.ts</strong>
+        <span class="file-stats">32P / 0F / 0S / 0⚠ — 6m 27s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should display all login page elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle empty credentials @smoke @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle invalid email format @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should toggle password visibility @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should remember me checkbox functionality @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should navigate to activate account page and verify elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should navigate to forgot password page @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should display and submit forgot password page</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should display phone number correctly @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should have correct form action and method @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should load login page within acceptable time @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate cross-page navigation flow @system @integration</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should maintain consistent UI elements across pages @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should login with valid credentials @smoke @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>45.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should login as operator and manager @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>58.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle session timeout and redirect @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should display all activate account page elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should have correct form attributes @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should require terms acceptance to enable activate button @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle empty form submission @smoke @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate email format @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate phone number format @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate activation code format @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>32.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should toggle password visibility @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate password requirements @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate first name field @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should validate last name field @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle country code selection @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should clear form fields @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should navigate back to login page @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should verify privacy policy link @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>should handle maximum character limits @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 profile.spec.ts</strong>
+        <span class="file-stats">18P / 0F / 0S / 0⚠ — 1m 39s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-NAV-001: Profile page loads at /profile @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-NAV-002: Profile page displays the Profile heading @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-NAV-003: Profile page has Profile Details and Change Password tabs @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VIEW-001: Profile Details tab is active by default @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VIEW-002: Profile Details shows a non-empty Name @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VIEW-003: Profile Details shows a valid email address @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VIEW-004: Profile Details email matches the logged-in manager email @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VIEW-005: Profile Details name contains 'manager' for the manager role @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-TABS-001: Clicking Change Password tab shows the password form @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-TABS-002: Clicking Profile Details tab shows the profile info @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-TABS-003: Only one tab content is active at a time @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-PWD-001: Change Password tab shows all three password fields @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-PWD-002: Change Password tab shows the Update button @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-PWD-003: Password fields accept text input @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-PWD-004: Password fields can be cleared @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-PWD-005: Password visibility toggle buttons are present @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VAL-001: Submitting empty password form shows error indicators @negative @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PROF-VAL-002: Mismatched new and confirm passwords shows an error @negative @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 reports.spec.ts</strong>
+        <span class="file-stats">5P / 0F / 9S / 1⚠ — 5m 30s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>REP-001: Reports menu is shown and Analytics menu is gone @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky">
+        <td>⚠️</td>
+        <td>REP-002: Reports menu opens /insights and is marked active @smoke @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>1m 7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>REP-003: /insights embeds the analytics app for this environment @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>REP-004: Embed token is scoped to the signed-in org and short-lived @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>REP-005: Reports shows analytics for the org, not 'Organization not available' @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-006: Operations is the default tab, with a period picker @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>6.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-000: tab bar lists all six tabs @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-001: Operations tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-002: Dispatches tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-003: Feedback tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-004: Alerts tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>5.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-005: Engagement tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-006: Raw data tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>REP-007: Operator sees Reports and it opens analytics for their org @smoke @operator @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>58.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>REP-008: Operator sees the same six analytics tabs @regression @operator @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>47.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 settings.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 1m 1s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>Performance: Settings load time @performance @settings</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 1s</td>
+        <td>—</td>
+      </tr></tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+</body></html>
