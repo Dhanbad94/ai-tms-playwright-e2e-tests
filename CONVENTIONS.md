@@ -17,12 +17,17 @@ tests/
   ASAPSettings/
     fixtures/test-data.ts           # ASAP-specific fixtures (org config, tab hashes, test users...)
     *.spec.ts                       # one spec file per settings tab / feature
+  ASAPOperationMode/                # On-Demand ASAP operation mode only (see its README.md)
+    fixtures/asap-fixtures.ts       # test.extend: page-object fixtures + auto ASAP-mode guard
+    fixtures/asap-test-data.ts      # ASAP-mode data (stops, drivers, unique rider names)
+    *.spec.ts
 pages/
   *.ts                              # TMSOnboarding-era page objects (flat, snake_case files)
   ASAP/
     index.ts                        # barrel export — add new ASAP page objects here
     settings-base.page.ts           # shared tab nav + ensureAuthenticated, extend for new tabs
     *.page.ts                       # one page object per settings tab (kebab-case files)
+  ASAPOperationMode/                # page objects for tests/ASAPOperationMode (barrel: index.ts)
 constants/index.ts                  # global TIMEOUTS/VIEWPORTS/PATHS/TAGS (see "Two TIMEOUTS objects" below)
 utils/test-data.ts                  # TMSOnboarding environment/credential resolution (TEST_DATA)
 helpers/                            # cross-cutting utilities (report generation, Slack notify, cookie banner...)
@@ -70,7 +75,7 @@ Tags actually in use (grep `tests/**/*.spec.ts` for the current source of truth)
 | `@negative` | invalid-input / error-path tests |
 | `@e2e` | multi-step journeys spanning more than one page object |
 | `@manager`, `@operator` | which role the test logs in as |
-| `@asap`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
+| `@asap`, `@asap-mode`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
 | `@performance` | has a timing assertion |
 | `@navigation` | pure nav-flow check |
 | `@system`, `@integration` | TMSOnboarding legacy classification |
@@ -99,6 +104,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `OS-` | Organization Settings (display) |
 | `ORG-EDIT-`, `ORG-E2E-` | Organization edit flow |
 | `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
+| `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |
