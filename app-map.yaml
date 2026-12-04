@@ -117,6 +117,27 @@ features:
       redirected) — no test asserts them while Operator permissions are being
       redesigned.
 
+  - id: asap_operation_mode
+    name: On-Demand ASAP operation mode (precondition for tests/ASAPOperationMode)
+    urls: ["/setting#platformSetting"]
+    app_code_path:
+      - application/config/constants.php            # ONDEMAND='2', OD_ASAP_NEW_UI
+      - application/modules/web/views/profile/platform-setting.php  # pickupSetting radios
+      - application/modules/web/controllers/Dashboard.php           # loads ondemand-dashboard-asap.php
+    page_objects: ["pages/ASAPOperationMode/operation-mode.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/operation-mode.spec.ts"]
+    test_id_prefix: "ASAP-MODE-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@manager", "@prod"]
+    notes: >
+      An org is in ASAP mode when operation_mode = ONDEMAND and
+      future_booking = 0: Operation Settings shows "ASAP Pickup" checked, and
+      Future / Both are disabled for non-admins ("Please contact support to
+      enable this setting"). Every spec in tests/ASAPOperationMode uses the
+      auto fixture requireAsapMode, which skips the test when the org isn't
+      in ASAP mode. Tests never change the mode. Later phases (dashboard,
+      create form, dispatch lifecycle, list view, dispatch logs, ASAP
+      settings, roles) are planned in tests/ASAPOperationMode/README.md.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]
