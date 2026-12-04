@@ -515,6 +515,8 @@ test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => 
   });
 
   test("ASAP-DASH-026: List view is kept after a reload (same tab session) @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
+    // Two Dispatch-page loads (beforeEach + reload); staging can take ~45s each.
+    test.slow();
     await dash.switchToListView();
     await openDashboard(dash);
     await expect(dash.listView).toBeVisible();
