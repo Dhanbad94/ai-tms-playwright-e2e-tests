@@ -190,6 +190,29 @@ features:
       requireFrPickme skips when the org isn't Fixed Route, and skips tests
       that need the Pick Me UI while the dashboard has it off. Phases and
       test data gaps: tests/FRPickMe/README.md.
+  - id: asap_create_form
+    name: ASAP Create New Request form (On-Demand ASAP mode, Dispatch page)
+    urls: ["/dashboard"]
+    app_code_path:
+      - application/modules/web/views/dashboard/ondemand-dashboard-asap.php   # #create-od-request, form#dispatch-form
+      - public/web/assets/js-v1/pbx-old.js            # checkCanDispatch, validateFormData, checkLength, clearRequestForm
+      - public/web/assets/js-v1/od-asap-ui.js         # Assign now / Add to queue, driver picker, button label
+      - public/web/assets/js-v1/ondemand-dashboard.js # stop pins (cookies)
+      - public/web/assets/js-v1/global-msg.js         # validation texts
+    page_objects: ["pages/ASAPOperationMode/asap-create-form.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-create-form.spec.ts"]
+    test_id_prefix: "ASAP-FORM-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@edge", "@manager", "@prod"]
+    known_issues:
+      - "Same as asap_dashboard: not on preprod yet (2026-12-04), tests skip there."
+      - "Cosmetic (2026-12-04, staging): stop search with no match shows 'Loading...'; Clear changes the stop placeholders to 'Pick Up' / 'Drop Off'. Not asserted."
+    notes: >
+      Validation only, never submitted: the createFormPage fixture aborts
+      every submit endpoint (ondemandDispatch, pendingDispatch,
+      pendingDispatchDriver, doDispatch), and every test asserts no submit was attempted and
+      no other write was sent. The name check runs on keyup (type, don't fill).
+      Picking a driver with a shuttle sends route-calculation POSTs, so tests
+      use the driver without a shuttle. Real submits belong to Phase 3 (@crud).
 
   - id: profile
     name: User Profile

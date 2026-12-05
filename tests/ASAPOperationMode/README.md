@@ -53,6 +53,7 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 |---|---|---|
 | 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
 | 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
+| 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted |
 
 Every phase covers positive, negative and edge cases:
 
@@ -65,6 +66,11 @@ Every phase covers positive, negative and edge cases:
 | Driver panel | opens and cancels (006), pick / un-pick, Cancel clears (021) | no match, special chars (020) | case, spaces, shuttle name (020) |
 | List view | table columns (008), same count as Map (024) | no-match message and Clear search (023) | kept after reload (026) |
 | Access | — | signed out → login (027) | — |
+| Form: open, fields | empty form, Assign now default (FORM-001), close keeps input (011) | empty form disabled in both modes (020) | reload: closed and empty, label follows mode (046) |
+| Form: stops | same stops in both lists (002), pick-up left out of drop-off (003) | stop search no match (030) | search case / address (013), chosen drop-off left out of pick-up, so a stop can't be both (042), old pick-up back in the list (043), pin survives Clear (044) |
+| Form: rider | count 1..max, Rider/Riders (007), valid phone (008), ADA / note / room (009) | each required field missing (021), name of spaces (023), invalid phone hint (024) and submit block (025), pasted blank name (026), letters in phone (028) | max lengths (040), quotes / markup / accents (041) |
+| Form: driver step | queue mode (004, 005), driver picked enables Dispatch + fold / Change driver (006) | no driver (022), queue drops the driver (027), driver search no match + Escape (029) | driver search by case / shuttle (012), Enter picks without submitting (045) |
+| Form: Clear | resets every field (010) | — | pinned stop kept (044) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -92,6 +98,32 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - The saved tab is shared by every worker (one manager account), so assert the
   save request (025), never what a reload shows.
 
+## Create form gotchas (Phase 2)
+
+- Never submit for real: `createFormPage` depends on `blockedDispatch`, which
+  aborts every submit endpoint before the page opens (`SUBMIT_ENDPOINTS`:
+  `pendingDispatchDriver` for Add to queue, `pendingDispatch` for a driver
+  without a shuttle, `ondemandDispatch` for one with a shuttle, plus the
+  form's legacy `doDispatch` action). ASAP-FORM-050 proves the block works. afterEach asserts zero
+  submit attempts and no other writes.
+- The button check (`checkCanDispatch`) runs on KEYUP of the name field. Type
+  names with `typeName()` (pressSequentially). `fill()` acts like a paste and
+  leaves a stale button state (that's what FORM-026 tests).
+- The phone is optional and never disables the button. The format hint shows at
+  10+ digits; submit stops with "Enter phone number.". Default country: India
+  (+91), so `1234567890` is VALID there; use `0000000000` / `5555555555`.
+- The form scrolls with mCustomScrollbar (transforms), which Playwright can't
+  scroll: actions call `reveal()` first ("element is outside of the viewport").
+- Stop dropdowns are bootstrap-select with a search box; options are
+  "icon + h5 name + address", so pick by the level-5 heading.
+- Picking a driver WITH a shuttle starts route-calculation POSTs; read-only
+  tests use "Automation Driver 2" (no shuttle). Once picked, the list folds to
+  that driver: clicking the row again reopens the list (it doesn't un-pick).
+- Stop pins are cookies (`<org>_dispatch_pickup/dropoff`), client-side only;
+  afterEach clears cookies.
+- Staging under load: run with `PW_WORKERS=2`. More workers push page loads
+  past the 45s navigation budget.
+
 ## Findings to confirm with the developers (2026-12-04, staging)
 
 - **Assign Driver panel, driver WITH a shuttle:** picking "Automation Driver"
@@ -102,6 +134,14 @@ or any uncaught page error, fails the test. Known background calls are ignored
   confirmed (Phase 3 dispatches for real).
 - **Search keeps a trailing space:** "PWRiderhdflqvx " finds nothing (the input
   isn't trimmed; a leading space happens to match). Minor; not asserted.
+- **Create form, stop search with no match says "Loading..."** instead of a
+  "no results" message (bootstrap-select `noneResultsText`). Not asserted (030
+  only checks no options are listed).
+- **Create form, placeholders change after Clear:** "Select Pick-up" / "Select
+  Drop-off" become "Pick Up" / "Drop Off". Cosmetic; not asserted.
+- **Create form, a pasted blank name** keeps the button enabled until submit
+  (no keyup). Submit then blocks it with no message shown (026 asserts the block
+  only).
 - **Map vs List search scope differ:** List search covers stops, room and flight
   numbers; Map search covers rider/driver only (asserted as current behaviour, 016).
 
