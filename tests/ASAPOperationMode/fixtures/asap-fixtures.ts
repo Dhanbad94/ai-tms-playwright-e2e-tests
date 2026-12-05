@@ -131,7 +131,8 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
     if (!(await dash.hasAsapUi())) return;
     await dash.expectLoaded();
     await dash.selectTab("new");
-    const prefix = new RegExp(`^${ASAP_RIDER_PREFIX}-(\\d{13})-\\d+$`);
+    // No end anchor: ASAP-DISP-040 pads the name past the worker number.
+    const prefix = new RegExp(`^${ASAP_RIDER_PREFIX}-(\\d{13})-\\d+`);
     const leftovers = new Set(names);
     for (const name of await dash.requestCardsNamed(prefix).getByRole("heading", { level: 4 }).allInnerTexts()) {
       const created = Number(prefix.exec(name.trim())?.[1]);
