@@ -10,7 +10,8 @@ export { getBaseUrl, getCredentials, ASAP_ORG_CONFIG } from "../../ASAPSettings/
 export const ASAP_MODE_DATA = {
   /**
    * Two of the on-demand stops offered in Create New Request (pick-up and drop-off).
-   * The org has more (10 on 2026-12-04); tests read the full list at run time.
+   * The org has more (10 on 2026-12-04). Form / dispatch specs pick the first two
+   * at run time: other suites rename stops in this shared org.
    */
   stops: ["Automated OD ASAP", "Terminal 5E"],
   /** Drivers that always exist in the test org */

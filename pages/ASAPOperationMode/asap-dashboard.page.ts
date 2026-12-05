@@ -70,6 +70,14 @@ export class AsapDashboardPage {
   readonly driverPanelCancel: Locator;
   readonly driverPanelDispatch: Locator;
 
+  // Toast and Reject Request dialog (Phase 3)
+  readonly toast: Locator;
+  readonly rejectDialog: Locator;
+  readonly rejectReason: Locator;
+  readonly rejectError: Locator;
+  readonly rejectYes: Locator;
+  readonly rejectNo: Locator;
+
   // List view
   readonly listView: Locator;
   readonly listViewGroup: Locator;
@@ -116,6 +124,13 @@ export class AsapDashboardPage {
     this.driverPanelEmpty = this.driverPanel.getByText("No driver found", { exact: true });
     this.driverPanelCancel = this.driverPanel.getByRole("button", { name: "Cancel" });
     this.driverPanelDispatch = this.driverPanel.getByRole("button", { name: /^Dispatch/ });
+
+    this.toast = page.locator(".toaster .tmsg");
+    this.rejectDialog = page.locator("#reject-dispatch-modal");
+    this.rejectReason = this.rejectDialog.locator("#reject_action_note");
+    this.rejectError = this.rejectDialog.locator(".errormessage");
+    this.rejectYes = this.rejectDialog.locator(".confirmActionReject");
+    this.rejectNo = this.rejectDialog.getByRole("button", { name: "No" });
 
     this.listView = page.locator("#odListView");
     this.listViewGroup = page.getByRole("group", { name: "View", exact: true });
@@ -205,10 +220,76 @@ export class AsapDashboardPage {
       asapTag: card.getByText("ASAP", { exact: true }),
       stops: card.getByRole("heading", { level: 5 }),
       addNotes: card.getByText("+ Add Notes"),
+      appendNotes: card.locator(".append-notes"),
+      notes: card.locator(".notes-details .notes"),
+      notesInput: card.locator("textarea.notesdata_textarea"),
+      notesSave: card.locator(".notes_submit_btn"),
+      notesCancel: card.locator(".notes_cancel_btn"),
+      notesError: card.locator(".noteErrMsg"),
+      adaIcon: card.locator(".spec-assistance"),
+      extras: card.locator(".additional-items li"),
+      // Stop names are <h5>s inside the card body; heading-role queries skip them while the card is closed.
+      pickupName: card.locator(".pickup-card h5"),
+      pickupAddress: card.locator(".pickup-card p"),
+      dropoffName: card.locator(".dropoff-card h5"),
+      dropoff: card.locator(".dropoff-card"),
       driverSelect: card.getByRole("combobox", { name: "Select Driver" }),
       assignDriverButton: card.getByRole("button", { name: "Assign Driver" }),
       dispatchButton: card.getByRole("button", { name: "Dispatch", exact: true }),
     };
+  }
+
+  /** The New Requests card of a rider, by exact name (tests create unique names). */
+  requestCardNamed(name: string): Locator {
+    // Inner locator rooted at page: filter({ has }) with a container-rooted locator matches nothing.
+    return this.requestCards.filter({ has: this.page.getByRole("heading", { level: 4, name, exact: true }) });
+  }
+
+  /** New Requests cards whose rider name matches (e.g. /^QA-ASAP-/ for cleanup). */
+  requestCardsNamed(pattern: RegExp): Locator {
+    return this.requestCards.filter({ has: this.page.getByRole("heading", { level: 4, name: pattern }) });
+  }
+
+  /** Open a card (shows addresses, notes, driver controls). */
+  async expandCard(card: Locator): Promise<void> {
+    if (!(await card.evaluate((el) => el.classList.contains("active")))) {
+      await this.card(card).expandToggle.click();
+    }
+    await expect(card).toHaveClass(/\bactive\b/);
+  }
+
+  /** Open the card menu and choose Reject Request (the dialog opens, nothing is sent yet). */
+  async openRejectDialog(card: Locator): Promise<void> {
+    // A dialog left open (e.g. by a test that just checked its validation) blocks the card menu
+    if (await this.rejectDialog.isVisible()) {
+      await this.rejectNo.click();
+      await expect(this.rejectDialog).toBeHidden();
+    }
+    await this.card(card).menuButton.click();
+    await this.cardMenu.getByText("Reject Request", { exact: true }).click();
+    await expect(this.rejectDialog).toBeVisible();
+  }
+
+  /**
+   * Reject a request with a reason and wait until its card leaves New Requests.
+   * Sends POST web/iframe/cancelRequest. The guest is texted the reason only
+   * when the request has a phone; tests create requests without one.
+   */
+  async rejectRequest(card: Locator, reason: string): Promise<void> {
+    await this.openRejectDialog(card);
+    await this.rejectReason.fill(reason);
+    // Staging has taken over 45s to answer under load (2026-12-05)
+    // and once never answered at all,
+    // so a missing response is tolerated; the card leaving is the real outcome.
+    const body = this.page
+      .waitForResponse((r) => r.url().includes("/web/iframe/cancelRequest"), { timeout: 2 * TIMEOUTS.NAVIGATION })
+      .then((r) => r.json())
+      .catch(() => null);
+    await this.rejectYes.click();
+    const json = await body;
+    if (json !== null) expect(json, "cancelRequest response").toMatchObject({ status: true });
+    // The card goes when the socket update comes back, often several seconds later.
+    await expect(card).toHaveCount(0, { timeout: TIMEOUTS.NAVIGATION });
   }
 
   /** Badge element of a map-side tab (hidden by the app when the count is 0). */

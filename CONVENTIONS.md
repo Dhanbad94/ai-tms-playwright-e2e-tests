@@ -113,6 +113,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
 | `ASAP-DASH-` | ASAP Dispatch page (/dashboard): layout, cards, driver panel, search, Map/List, tabs |
 | `ASAP-FORM-` | ASAP Create New Request form: fields, stops, rider, driver step, validation, Clear (never submitted) |
+| `ASAP-DISP-` | ASAP request / dispatch lifecycle on staging (`@crud`): create, notes, reject; driver steps later |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |

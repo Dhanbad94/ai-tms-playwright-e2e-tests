@@ -295,10 +295,21 @@ export class AsapCreateFormPage {
     await this.clearButton.click();
   }
 
-  /** Click the submit button (only call with the submit endpoints blocked: blockedDispatch fixture). */
+  /**
+   * Click the submit button. Phase 2 calls it only with the submit endpoints
+   * blocked (blockedDispatch); Phase 3 submits for real.
+   *
+   * The button is a form submit: Playwright's click() can take the form POST
+   * for a navigation and wait for it forever. A DOM click fires the same
+   * handlers (and does nothing while the button is disabled, like a user's).
+   */
   async clickSubmit(): Promise<void> {
     await this.reveal(this.submitButton);
-    await this.submitButton.click();
+    await expect(this.submitButton).toBeVisible();
+    // A real click first moves focus off the field being typed in, which fires its
+    // change/blur validation; the DOM click below would skip that, so blur first.
+    await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await this.submitButton.evaluate((el) => (el as HTMLButtonElement).click());
   }
 
   /** The validation message slot of a field. */

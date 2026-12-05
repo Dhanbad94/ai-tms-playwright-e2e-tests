@@ -53,7 +53,8 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 |---|---|---|
 | 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
 | 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
-| 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted |
+| 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted. ASAP-FORM-050: staging-only check that the submit block works |
+| 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
 
 Every phase covers positive, negative and edge cases:
 
@@ -71,6 +72,9 @@ Every phase covers positive, negative and edge cases:
 | Form: rider | count 1..max, Rider/Riders (007), valid phone (008), ADA / note / room (009) | each required field missing (021), name of spaces (023), invalid phone hint (024) and submit block (025), pasted blank name (026), letters in phone (028) | max lengths (040), quotes / markup / accents (041) |
 | Form: driver step | queue mode (004, 005), driver picked enables Dispatch + fold / Change driver (006) | no driver (022), queue drops the driver (027), driver search no match + Escape (029) | driver search by case / shuttle (012), Enter picks without submitting (045) |
 | Form: Clear | resets every field (010) | — | pinned stop kept (044) |
+| Queue: create | request in New Requests with toast, guests, wait time, pick-up, ASAP tag (DISP-001); opened card details (002); no-extras card (003); kept after reload (004) | — | largest rider count + 50-character name (040); quotes / & / accents on the card and after reload (041) |
+| Queue: notes | add a note, kept after reload (005); Append pre-fills and replaces (006) | empty or blank note refused, nothing sent (022) | note max 200 (042) |
+| Queue: reject | reject with a reason → leaves New Requests, shows in Completed (007) | no reason / spaces only (020); No keeps the request and clears the reason (021) | reason max 250 (042) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -124,6 +128,36 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - Staging under load: run with `PW_WORKERS=2`. More workers push page loads
   past the 45s navigation budget.
 
+## Dispatch gotchas (Phase 3)
+
+- Staging only, `@crud`. Requests are created in **Add to queue mode with no
+  phone**: `pendingDispatchDriver` texts the rider only when a phone is given,
+  and Reject (`web/iframe/cancelRequest`) texts the reason only to a request
+  with a phone. So no SMS / WhatsApp is sent to anyone.
+- Driver steps (assign, dispatch, complete, cancel a dispatch) are NOT covered
+  yet: assigning a driver can text the driver's phone (`pendingDispatch`,
+  `sendDispatchMessage`). They wait for the user to confirm the test drivers'
+  phones are safe.
+- Every request is named `QA-ASAP-<timestamp>-<worker>` and registered with
+  `createdRequests` BEFORE submit. Afterwards the fixture rejects the test's
+  requests still in New Requests, plus `QA-ASAP` requests older than 30 min
+  (crashed runs). It never touches the rider-app suite's `PWRider...` requests.
+- Submit with a DOM click (`clickSubmit()`): Playwright's `click()` on the form
+  submit can wait forever for a "navigation" that never comes.
+  It blurs the focused field first, as a real click would: the name check
+  also runs on change/blur, and a bare DOM click skipped it (ASAP-FORM-026).
+- After a successful reject the card leaves the list only when the socket
+  update comes back (several seconds): `rejectRequest()` waits for the card,
+  never re-clicks. A second reject of the same request answers "Something went
+  wrong!.".
+- Staging has left `cancelRequest` unanswered for over 90s (2026-12-05), so
+  `rejectRequest()` checks the response only if one arrives; the card leaving
+  New Requests is the pass condition.
+- A closed card hides its stop `<h5>`s from heading-role queries: use
+  `card().pickupName` / `dropoffName`.
+- Run Phase 3 with `PW_WORKERS=1` on staging: each test loads the dashboard,
+  creates, maybe reloads, and rejects.
+
 ## Findings to confirm with the developers (2026-12-04, staging)
 
 - **Assign Driver panel, driver WITH a shuttle:** picking "Automation Driver"
@@ -142,6 +176,9 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - **Create form, a pasted blank name** keeps the button enabled until submit
   (no keyup). Submit then blocks it with no message shown (026 asserts the block
   only).
+- **Rejecting an already-rejected request** answers "Something went wrong!."
+  instead of saying it's already rejected (seen when a second click raced the
+  slow card removal). Minor; not asserted.
 - **Map vs List search scope differ:** List search covers stops, room and flight
   numbers; Map search covers rider/driver only (asserted as current behaviour, 016).
 

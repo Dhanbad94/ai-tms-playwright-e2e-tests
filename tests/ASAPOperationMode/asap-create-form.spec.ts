@@ -18,7 +18,9 @@ import type { AsapCreateFormPage, AsapDashboardPage } from "../../pages/ASAPOper
  */
 const baseUrl = getBaseUrl();
 const env = (process.env.ENV || "staging").toLowerCase();
-const [STOP_A, STOP_B] = ASAP_MODE_DATA.stops;
+/** First two stops the form offers, read in openForm (the shared org's stops get renamed). */
+let STOP_A = "";
+let STOP_B = "";
 const DRIVER = ASAP_MODE_DATA.driverWithoutShuttle;
 const RIDER = "QA-ASAP-form";
 
@@ -31,6 +33,8 @@ async function openForm(dash: AsapDashboardPage, form: AsapCreateFormPage): Prom
   );
   await dash.expectLoaded();
   await form.open(dash.createButton);
+  [STOP_A, STOP_B] = (await form.stopNames("pickup")).slice(0, 2);
+  expect(STOP_B, "the org offers at least two stops").toBeTruthy();
 }
 
 /** Name + both stops: everything except the driver step. */
@@ -82,7 +86,6 @@ test.describe("ASAP Create New Request form (never submitted) @asap-mode @manage
   test("ASAP-FORM-002: Pick-up and drop-off offer the same stops, shown by name @regression @manager @prod", async ({ createFormPage: form }) => {
     const pickups = await form.stopNames("pickup");
     expect(pickups.length, "stops in the org").toBeGreaterThanOrEqual(2);
-    expect(pickups).toEqual(expect.arrayContaining([STOP_A, STOP_B]));
     expect(await form.stopNames("dropoff")).toEqual(pickups);
 
     // Rendered list = the select's options, names as plain text (names with < ' & stay text)
