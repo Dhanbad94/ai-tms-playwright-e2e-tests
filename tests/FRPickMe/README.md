@@ -323,6 +323,40 @@ Added 2026-12-05 (Route Schedule writes, TMSLive source + staging):
   '1'`). Pick Me has since been turned on for the org, so both agree now; the
   default-value mismatch is still worth a look for new orgs.
 
+## Operator assigns / rejects a live request (`pickme-assign.spec.ts`)
+
+Plan PM-ASG and LIFE-001/002 (phase P6). Staging only, `@crud`, serial.
+
+- A REAL request is created through the rider API (`pages/FRPickMe/pickme-rider-seed.ts`)
+  on route 2499's on-demand stop "Sector 57/58 Chowk", with the team's test
+  phone only (the API texts it; one active request per phone). The fixture
+  cancels it afterwards and fails the test if it stays open.
+- The Pick Me Operator acts in the bell popup (`pages/FRPickMe/fr-pickme-requests.page.ts`).
+- The two automation drivers are logged in through the driver API
+  (`pages/FRPickMe/pickme-driver-api.ts`): to hold a shuttle (a driver without
+  one is "NO SHUTTLE", not assignable), to accept first, and to read what they
+  see afterwards. Their shuttles are given back in teardown.
+- Skips (never passes) when the route takes no requests right now, with the
+  API's reason (e.g. `day_over`).
+
+| Test | What |
+|---|---|
+| PM-ASG-001 / LIFE-002 | Assign to a driver with a shuttle → "Driver Assigned" toast, card "Waiting for trip start" + driver, badge −1, rider reads `accepted`, the driver sees it `accepted_by_me`, the other driver no longer sees it pending |
+| PM-ASG-003 / LIFE-001 | Dismiss Request → "Reject this request?"; Keep request sends nothing; Reject request → toast, History "Declined", rider reads `rejected`, drivers stop seeing it |
+| PM-ASG-007 | Driver without a shuttle: NO SHUTTLE row, "Driver warning" toast, ASSIGN asks `confirm()`; dismissing sends nothing |
+| PM-ASG-004 | A driver accepts while the panel is open → the operator sends no assign, the panel closes, the card shows the driver who took it |
+
+Secrets (`.env.local` locally; repository secrets for CI, none set yet):
+`STAGING_PICKME_OPERATOR_EMAIL/PASSWORD` (already used), `STAGING_PICKME_DRIVER1_PASSCODE`,
+`STAGING_PICKME_DRIVER2_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER`, `STAGING_DRIVER_API_BASIC_PASS`.
+
+Findings from this spec (2026-12-05), filed:
+- 30ea123c (High, security): the live (socket) card puts the rider's name and
+  phone into the page unescaped; the rider API accepts any characters. From
+  code, not tried.
+- d092e258 (Low): a request that arrives live shows the old card design
+  ("1 Rider • name • Just now") until the list reloads. The spec accepts both.
+
 ## Run
 
 ```bash
@@ -331,4 +365,6 @@ Added 2026-12-05 (Route Schedule writes, TMSLive source + staging):
 PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --grep-invert @crud
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
+# then the operator assign / reject on live requests, alone and one at a time
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts --project=chromium --no-deps
 ```
