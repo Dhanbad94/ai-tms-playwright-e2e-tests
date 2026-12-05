@@ -1,6 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { AsapCreateFormPage, AsapDashboardPage, OperationModePage } from "../../../pages/ASAPOperationMode";
-import { getBaseUrl } from "./asap-test-data";
+import { ASAP_RIDER_PREFIX, getBaseUrl } from "./asap-test-data";
 
 /**
  * Fixtures for On-Demand ASAP operation mode specs.
@@ -15,6 +15,12 @@ import { getBaseUrl } from "./asap-test-data";
  * - `blockedDispatch`: aborts every request the form's submit can send
  *   (see SUBMIT_ENDPOINTS) and counts the attempts; `expectNone()` proves
  *   nothing was sent.
+ * - `liveCreateFormPage` (Phase 3, staging @crud only): the same form page
+ *   object WITHOUT the submit block. Submitting creates a real request.
+ * - `createdRequests` (Phase 3): call `add(name)` for every request a test
+ *   creates. Afterwards it rejects whichever of them is still in New Requests,
+ *   plus stale QA-ASAP requests older than STALE_REQUEST_MS left by crashed
+ *   runs (never a running test's fresh ones).
  * - `appWrites`: records the page's non-GET requests and uncaught page errors,
  *   so a read-only (@prod) test can PROVE it changed nothing:
  *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
@@ -63,7 +69,17 @@ export type BlockedDispatch = {
  */
 export const SUBMIT_ENDPOINTS = /\/web\/Ajax\/(doDispatch|ondemandDispatch|pendingDispatch|pendingDispatchDriver)(\?|$)/;
 
+export type CreatedRequests = {
+  /** Track a request this test created (by its unique rider name) for cleanup. */
+  add(riderName: string): void;
+};
+
+/** QA-ASAP requests older than this are leftovers of crashed runs and are swept. */
+const STALE_REQUEST_MS = 30 * 60 * 1000;
+
 type AsapTestFixtures = {
+  liveCreateFormPage: AsapCreateFormPage;
+  createdRequests: CreatedRequests;
   appWrites: AppWrites;
   blockedDispatch: BlockedDispatch;
   createFormPage: AsapCreateFormPage;
@@ -102,6 +118,41 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
     await use(new AsapCreateFormPage(page));
   },
 
+  liveCreateFormPage: async ({ page }, use) => {
+    await use(new AsapCreateFormPage(page));
+  },
+
+  createdRequests: async ({ page }, use, testInfo) => {
+    const names = new Set<string>();
+    await use({ add: (name) => void names.add(name) });
+
+    const dash = new AsapDashboardPage(page);
+    if (!/\/dashboard/.test(page.url())) await dash.goto(getBaseUrl());
+    if (!(await dash.hasAsapUi())) return;
+    await dash.expectLoaded();
+    await dash.selectTab("new");
+    const prefix = new RegExp(`^${ASAP_RIDER_PREFIX}-(\\d{13})-\\d+$`);
+    const leftovers = new Set(names);
+    for (const name of await dash.requestCardsNamed(prefix).getByRole("heading", { level: 4 }).allInnerTexts()) {
+      const created = Number(prefix.exec(name.trim())?.[1]);
+      if (Date.now() - created > STALE_REQUEST_MS) leftovers.add(name.trim());
+    }
+    for (const name of leftovers) {
+      const card = dash.requestCardNamed(name);
+      if ((await card.count()) === 0) continue;
+      try {
+        await dash.rejectRequest(card, "QA automation cleanup");
+      } catch (error) {
+        // Cleanup must not fail the test it serves: a request left behind is
+        // swept by a later run once it is older than STALE_REQUEST_MS.
+        testInfo.annotations.push({
+          type: "warning",
+          description: `Cleanup could not reject ${name}: ${(error as Error).message.split("\n")[0]}`,
+        });
+      }
+    }
+  },
+
   appWrites: async ({ page }, use) => {
     let events: string[] = [];
     page.on("request", (request) => {
@@ -127,18 +178,26 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
       });
       const page = await context.newPage();
       const result: AsapWorkerFixtures["asapMode"] = { isAsap: false };
+      // Two tries: staging's Settings page sometimes misses the 45s load budget
+      // (2026-12-05). A real failure still fails twice and is reported.
       try {
-        const modePage = new OperationModePage(page);
-        await modePage.goto(getBaseUrl());
-        result.isAsap = await modePage.isAsapMode();
-      } catch (error) {
-        result.error = (error as Error).message.split("\n")[0];
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const modePage = new OperationModePage(page);
+            await modePage.goto(getBaseUrl());
+            result.isAsap = await modePage.isAsapMode();
+            result.error = undefined;
+            break;
+          } catch (error) {
+            result.error = (error as Error).message.split("\n")[0];
+          }
+        }
       } finally {
         await context.close();
       }
       await use(result);
     },
-    { scope: "worker" },
+    { scope: "worker", timeout: 240_000 },
   ],
 
   requireAsapMode: [

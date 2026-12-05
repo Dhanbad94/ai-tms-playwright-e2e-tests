@@ -214,6 +214,27 @@ features:
       Picking a driver with a shuttle sends route-calculation POSTs, so tests
       use the driver without a shuttle. Real submits belong to Phase 3 (@crud).
 
+  - id: asap_dispatch_lifecycle
+    name: ASAP request lifecycle (On-Demand ASAP mode, Dispatch page), queue only
+    urls: ["/dashboard"]
+    app_code_path:
+      - application/modules/web/controllers/Ajax.php     # pendingDispatchDriver (Add to queue), dispatchOdLiteAddNotes
+      - application/modules/web/controllers/Iframe.php   # cancelRequest (Reject Request)
+      - application/modules/web/views/dashboard/new-requests-asap.php
+      - application/modules/web/views/dashboard/ondemand-dashboard-asap.php   # reject-dispatch-modal
+      - public/web/assets/js-v1/pbx-old.js               # submit handler, reject, notes
+    page_objects: ["pages/ASAPOperationMode/asap-dashboard.page.ts", "pages/ASAPOperationMode/asap-create-form.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-dispatch-queue.spec.ts"]
+    test_id_prefix: "ASAP-DISP-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@edge", "@manager", "@crud"]
+    known_issues:
+      - "Staging only: creates real requests. No phone is ever entered, so no SMS is sent (rider SMS only with a phone)."
+      - "Driver assign / dispatch / complete not covered yet: assigning a driver can text the driver's phone; waiting for the user's go-ahead."
+    notes: >
+      Requests are named QA-ASAP-<timestamp>-<worker> and registered with the
+      createdRequests fixture before submit; afterwards it rejects them, and
+      QA-ASAP leftovers older than 30 minutes. Run with PW_WORKERS=1.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]
