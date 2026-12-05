@@ -270,7 +270,7 @@ Mode key: **R** = read-only (`@prod`) · **V** = client validation only, never s
 | ID | Type | Case | Mode | Feas |
 |---|---|---|---|---|
 | SCH-001 | P | List: one card per live schedule (count = `metaData.schedules`), or the empty state with **+ Create Schedule** | R | ✅ |
-| SCH-002 | P | A card shows its route, day groups, windows and frequency the way they were saved | R | 🟡 needs a schedule |
+| SCH-002 | P | A card shows its route, day groups, windows and frequency the way they were saved | R | ✅ done (persistent schedule) |
 | SCH-003 | P | Operation Settings: the "N routes have no schedule" tag and warning name exactly the Pick Me routes without a schedule; the warning shows only with "As per Route Schedule" (covered in PM-SET-001) | R | ✅ |
 | SCH-004 | P | Routes page "Set Route Schedule" opens Add Schedule preselected on that route (`data-context-action`) | R | 🟡 |
 | SCH-005 | N | Operator: no Settings, so no Route Schedule (`/setting` → dashboard; covered by PM-RBAC-002) | R | ✅ |
@@ -283,25 +283,27 @@ Mode key: **R** = read-only (`@prod`) · **V** = client validation only, never s
 | SCH-016 | N | Two windows on the same days that share a departure (e.g. 09:00–11:00 / 15 and 10:00–12:00 / 30) → "10:00 AM clashes with another departure."; moving one by a minute clears it | V | ✅ |
 | SCH-017 | N | "No Service" next to a real time on the same row → "Remove the other time first"; No Service twice for the same days → "No Service already set for these days" | V | ✅ |
 | SCH-018 | E | Overnight window (e.g. 10:00 PM → 02:00 AM) is accepted as running past midnight, not refused as "end before start" | V | 🟡 confirm intent |
-| SCH-019 | N | **+ Add Schedule** when every route already has one → "Please create a new route first" | V | 🟡 needs schedules on all routes |
+| SCH-019 | N | **+ Add Schedule** when every route already has one → "Please create a new route first" | V | ✅ done (in the @crud spec, while a temporary schedule makes every route scheduled) |
 | SCH-020 | P | Pick Me route without a schedule → `pickmeAvailability` open, no message, with either setting | R | ✅ |
-| SCH-021 | P / N | Scheduled route → open, or closed with "No more trips on this route today" (after the last trip) / "Pick Me opens at h:mm A" (before the first, "As per Route Schedule" only, time still ahead in org tz); checked against the org-timezone time at run time | R | 🟡 needs a schedule |
+| SCH-021 | P / N | Scheduled route → open, or closed with "No more trips on this route today" (after the last trip) / "Pick Me opens at h:mm A" (before the first, "As per Route Schedule" only, time still ahead in org tz); checked against the org-timezone time at run time | R | ✅ done (expected answer worked out from the live schedule) |
 | SCH-022 | P | Create Pick Me Request: the stop list is the route's on-demand stops; a closed route shows the same message under the stop field before any submit; open shows nothing (never submitted) | R | ✅ |
-| SCH-030 | P | Save a new QA-PM schedule → card appears, Trip Times grid opens, `fr_trips` generated; delete it → empty state again | M | 🟡 approval |
-| SCH-031 | P | Edit a saved schedule (add a window) → card updates; Clear All on an edit restores the saved values | M | 🟡 approval |
-| SCH-032 | N | Delete confirmation: Cancel keeps the schedule; Yes removes it | M (Cancel path R) | 🟡 approval |
-| SCH-033 | N | Server backstop: a clash the client misses is refused by `fr-schedule/validate` / `frValidateNewOverlaps` with the box highlighted | M (validate is a POST that saves nothing; still treat as M until confirmed) | 🟡 |
-| SCH-040 | P | "As per Route Schedule", now before the first trip of a schedule placed at now + 15 min → closed, "Pick Me opens at <time>"; after it starts → open | M | 🟡 approval |
-| SCH-041 | P | Either setting, last trip at now − 20 min → closed, "No more trips on this route today" (L16) | M | 🟡 approval |
-| SCH-042 | E | Between two trips of the same day → open (no gap rule) | M | 🟡 approval |
-| SCH-043 | E | Schedule exists but no trip today (days exclude today) → closed (next trip is another day); trips exist but none today or ahead → open | M | 🟡 approval |
-| SCH-044 | E | Specific-date schedule for tomorrow only → closed today, opens tomorrow | M | 🟡 approval |
-| SCH-045 | E | Overnight trip (departure 24:30) and a request at 00:10 → counted on the previous service day (B1 / B2 in section 5) | M | 🟡 time window |
-| SCH-046 | E | Org timezone (Asia/Kolkata, UTC+5:30, no DST) vs browser timezone (tests run as America/New_York): the server decides in org time; the browser shows "opens at" in org time, not local | R once SCH-040 data exists | 🟡 |
-| SCH-047 | N | Guard: skipping / cancelling a trip that holds a booked Pick Me rider is refused; re-saving keeps that trip (`tripsWithBookedPickup`, PM-GRD-004/007) | M | 🟡 needs a held request |
+| SCH-030 | P | Save a new QA-PM schedule → card appears, Trip Times grid opens, `fr_trips` generated; delete it → empty state again | M | ✅ done |
+| SCH-031 | P | Edit a saved schedule (add a window) → card updates; Clear All on an edit restores the saved values | M | ✅ done |
+| SCH-032 | N | Delete confirmation: Cancel keeps the schedule; Yes removes it | M (Cancel path R) | ✅ done |
+| SCH-033 | N | Server backstop: a clash the client misses is refused by `fr-schedule/validate` / `frValidateNewOverlaps` with the box highlighted | V+ (validate confirmed a pure check in the source; only it is let through, the save stays blocked) | ✅ done |
+| SCH-040 | P | "As per Route Schedule", now before the first trip of a schedule placed at now + 15 min → closed, "Pick Me opens at <time>"; after it starts → open | M | ✅ done |
+| SCH-041 | P | Either setting, last trip at now − 20 min → closed, "No more trips on this route today" (L16) | M | ✅ done |
+| SCH-042 | E | Between two trips of the same day → open (no gap rule) | M | ✅ done |
+| SCH-043 | E | Schedule exists but no trip today (days exclude today) → closed (next trip is another day); trips exist but none today or ahead → open | M | ✅ done |
+| SCH-044 | E | Specific-date schedule for tomorrow only → closed today, opens tomorrow | M | ✅ done |
+| SCH-045 | E | Overnight trip (departure 24:30) and a request at 00:10 → counted on the previous service day (B1 / B2 in section 5) | M | 🟡 time window (00:00–00:30 org time); not implemented |
+| SCH-046 | E | Org timezone (Asia/Kolkata, UTC+5:30, no DST) vs browser timezone (tests run as America/New_York): the server decides in org time; the browser shows "opens at" in org time, not local | M (with SCH-040) | ✅ done |
+| SCH-047 | N | Guard: skipping / cancelling a trip that holds a booked Pick Me rider is refused; re-saving keeps that trip (`tripsWithBookedPickup`, PM-GRD-004/007) | M | ⛔ blocked: needs a Pick Me request (SMS) and a driver |
 | SCH-048 | E | Pick Me disabled (`pickme_enabled = 0`) → closed "not available right now" regardless of schedule | M (setting) | ⛔ until enforcement is confirmed |
 
 Browser-only labels (the create form's "Checking Pick Me hours…", waiting times) use Playwright `page.clock`; server availability uses the real org-timezone clock, so mutating cases place a temporary schedule relative to "now" and delete it afterwards.
+
+**Status (2026-12-05):** the persistent Route Schedule is on E Block Sector 55 Market (test data that stays; `tests/FRPickMe/README.md`, `PICKME_PERSISTENT_SCHEDULE`). Lt. Vijyant Thapar Marg stays unscheduled and is the only route that gets temporary schedules. Mode M cases are in `tests/FRPickMe/pickme-route-schedule-crud.spec.ts` (staging, `@crud`, serial, restore proven in afterEach). Every delete empties the schedule's trips first, because `routeScheduleStatus` leaves `fr_trips` behind. Still open: SCH-045 (time window), SCH-047 and SCH-048 (blocked), SCH-004, SCH-014 – 018.
 
 **Case counts** (P / N / E):
 

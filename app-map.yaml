@@ -179,17 +179,25 @@ features:
       - public/web/assets/js-v1/pickup-notification.js
       - public/web/assets/js-v1/pickme-map.js
       - public/web/assets/js-v1/pickme-create.js
-    page_objects: ["pages/FRPickMe/fr-operation-settings.page.ts", "pages/FRPickMe/fr-dashboard.page.ts", "pages/FRPickMe/pickme-api.ts"]
-    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts"]
+      - application/modules/web/views/profile/settings_routeschedule.php  # Route Schedule list / card
+      - public/web/assets/js-v1/route-schedule.js
+      - application/modules/web/controllers/Ajax.php                     # updateRouteSchedule, routeScheduleStatus
+      - application/modules/web/controllers/Fr_Schedule.php              # fr-schedule/validate, grouped
+      - application/modules/web/models/Fr_Daywise_Model.php              # fr_trips generation
+    page_objects: ["pages/FRPickMe/fr-operation-settings.page.ts", "pages/FRPickMe/fr-dashboard.page.ts", "pages/FRPickMe/pickme-api.ts", "pages/FRPickMe/fr-route-schedule.page.ts", "pages/FRPickMe/fr-schedule-time.ts"]
+    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts", "tests/FRPickMe/pickme-route-schedule.spec.ts", "tests/FRPickMe/pickme-route-schedule-crud.spec.ts"]
     test_id_prefix: "PM-"
-    tags: ["@fr-pickme", "@smoke", "@regression", "@negative", "@manager", "@operator", "@prod"]
+    tags: ["@fr-pickme", "@smoke", "@regression", "@negative", "@manager", "@operator", "@prod", "@crud"]
     notes: >
       Separate org (Automated FR Org) with its own Manager / Operator
       (<PREFIX>_PICKME_<ROLE>_EMAIL/PASSWORD) and storage state
       (playwright/.auth/<env>-pickme-<role>.json). The auto fixture
       requireFrPickme skips when the org isn't Fixed Route, and skips tests
       that need the Pick Me UI while the dashboard has it off. Phases and
-      test data gaps: tests/FRPickMe/README.md.
+      test data gaps: tests/FRPickMe/README.md. The persistent Route Schedule
+      on "E Block Sector 55 Market" is test data that stays; the @crud spec
+      puts temporary schedules only on "Lt. Vijyant Thapar Marg" (serial,
+      staging only, PW_WORKERS=1) and restores the state in afterEach.
   - id: asap_create_form
     name: ASAP Create New Request form (On-Demand ASAP mode, Dispatch page)
     urls: ["/dashboard"]
