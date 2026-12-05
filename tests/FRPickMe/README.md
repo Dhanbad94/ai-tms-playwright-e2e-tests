@@ -403,6 +403,30 @@ Seen while writing it (staging, 2026-12-05):
   the live tests skip then ("day_over"). Validated on 2026-12-05 (Saturday)
   with a temporary local switch to route 2500 / stop 18615: 5/5 twice.
 
+## Live alerts while the dashboard is open (`pickme-live-alerts.spec.ts`)
+
+Plan PM-BELL / PM-MAP (phase P5) and the operator side of RID-013. The
+dashboard is open and idle; a rider creates or cancels a request through the
+rider API and the page must react without a reload (driver server socket
+`new_fr_pickme_request`). `@crud`, staging, serial; the map is read through
+`FrPickmeMap` (`pages/FRPickMe/fr-pickme-map.page.ts`).
+
+| Test | What |
+|---|---|
+| PM-BELL-001 / BELL-004 / RID-013 | New request: "New Ride Request" toast, banner with the count, badge +1, stop chip "needs a driver". View Requests opens the card and hides the banner. The rider cancels: the card leaves and the badge goes back. The next request brings the banner back |
+| PM-MAP-002 / MAP-008 | The stop chip opens the map card: stop, route, "request needs a driver", the rider, REJECT and ASSIGN |
+| PM-RID-013 | The rider cancels while the Assign panel is open: "Request cancelled" toast, the panel closes, the card leaves |
+| PM-BELL-003 | A reload shows the request once, with the same badge |
+
+Seen while writing it (staging, 2026-12-05):
+- The banner's "seen" state is a COUNT, not a list of requests: it shows only
+  when the pending count is above the count last seen. A cancel followed by a
+  new request before the map re-reads leaves the count unchanged, so the new
+  request gets no banner (seen once). The test waits for the stop chip to go
+  before the next request; to be filed (Low) when the roadmap is reachable.
+- Validated with the same temporary local switch to route 2500 / stop 18615
+  (Saturday after 14:00 IST): 4/4 twice.
+
 ## Run
 
 ```bash
@@ -412,5 +436,5 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts --project=chromium --no-deps
 ```
