@@ -1,6 +1,7 @@
 import { Request } from "@playwright/test";
 import { test, expect } from "./fixtures/pickme-live-fixtures";
 import { getBaseUrl } from "./fixtures/pickme-test-data";
+import { TIMEOUTS } from "../../constants";
 
 /**
  * Pick Me, the operator answers a LIVE request (plan section 2.5 PM-ASG and
@@ -71,7 +72,7 @@ test.describe("Pick Me — the operator assigns or rejects a live request @fr-pi
     });
 
     await test.step("ASSIGN: the driver server takes it, the toast confirms, the card moves to Assigned", async () => {
-      const action = page.waitForResponse((response) => isPickmeAction(response.request()));
+      const action = page.waitForResponse((response) => isPickmeAction(response.request()), { timeout: TIMEOUTS.NAVIGATION });
       await popup.assignConfirmButton.click();
       const body = (await (await action).json()) as { code?: number; message?: string };
       expect(body.code, body.message).toBe(200);
@@ -130,7 +131,7 @@ test.describe("Pick Me — the operator assigns or rejects a live request @fr-pi
 
     await test.step("Reject request: the driver server declines it and the toast confirms", async () => {
       await popup.openReject(uid);
-      const action = page.waitForResponse((response) => isPickmeAction(response.request()));
+      const action = page.waitForResponse((response) => isPickmeAction(response.request()), { timeout: TIMEOUTS.NAVIGATION });
       await popup.confirmDialog.getByRole("button", { name: "Reject request" }).click();
       const body = (await (await action).json()) as { code?: number; message?: string };
       expect(body.code, body.message).toBe(200);
