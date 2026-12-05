@@ -8,7 +8,7 @@ import { APIRequestContext } from "@playwright/test";
  *
  *   POST /login                     Basic gateway + phone, isd, passcode, device
  *   GET  /pick-me-list/<routeId>    pending requests + the ones this driver accepted
- *   POST /pick-me-action            {request_id, action: 1 accept}
+ *   POST /pick-me-action            {request_id, action: 1 accept | 2 reject | 3 to queue, reason}
  *   GET  /shuttle-list              the org's shuttles (id, name, vin, assigned)
  *   POST /pick-shuttle              {shuttle_update: vin, previous_driver: 0} ("" releases)
  *   GET  /trip-details              the shuttle this driver holds (shuttle_id)
@@ -124,6 +124,16 @@ export class PickmeDriverApi {
 
   accept(uid: string): Promise<PickmeDriverAnswer> {
     return this.call("post", "pick-me-action", { request_id: uid, action: 1 });
+  }
+
+  /** Reject a pending request for every driver (action 2; a reason is required). */
+  reject(uid: string, reason = "Automation cleanup"): Promise<PickmeDriverAnswer> {
+    return this.call("post", "pick-me-action", { request_id: uid, action: 2, reason });
+  }
+
+  /** Give an accepted request back to the queue (action 3; a reason is required). */
+  moveToQueue(uid: string, reason = "Automation cleanup"): Promise<PickmeDriverAnswer> {
+    return this.call("post", "pick-me-action", { request_id: uid, action: 3, reason });
   }
 
   // ---- the trip ---------------------------------------------------------

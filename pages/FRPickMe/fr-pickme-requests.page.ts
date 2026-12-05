@@ -123,6 +123,28 @@ export class FrPickmeRequestsPopup {
     await expect(this.confirmDialog).toBeVisible();
   }
 
+  /**
+   * Start recording every toast the page shows ("title | message"). The page
+   * has ONE toast element and a newer toast replaces the shown one at once
+   * (e.g. the socket's "New Ride Request" right after "Pick Me request
+   * created"), so read the record, not the element, when two can overlap.
+   */
+  async recordToasts(): Promise<() => Promise<string[]>> {
+    await this.page.evaluate(() => {
+      const w = window as unknown as { __pmToasts?: string[] };
+      if (w.__pmToasts) return;
+      w.__pmToasts = [];
+      const el = document.getElementById("toastNotification");
+      if (!el) return;
+      new MutationObserver(() => {
+        if (!el.classList.contains("show")) return;
+        const entry = `${el.querySelector(".toast-title")?.textContent ?? ""} | ${el.querySelector(".toast-message")?.textContent ?? ""}`;
+        if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
+      }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+    });
+    return () => this.page.evaluate(() => [...((window as unknown as { __pmToasts?: string[] }).__pmToasts ?? [])]);
+  }
+
   async expectToast(title: string, message: string | RegExp): Promise<void> {
     await expect(this.toastTitle).toHaveText(title, { timeout: TIMEOUTS.NAVIGATION });
     await expect(this.toastMessage).toHaveText(message);

@@ -1,5 +1,6 @@
 import { test as base, expect } from "./pickme-fixtures";
 import { FrPickmeRequestsPopup } from "../../../pages/FRPickMe/fr-pickme-requests.page";
+import { FrPickmeCreatePanel } from "../../../pages/FRPickMe/fr-pickme-create.page";
 import { PickmeDriverAccount, PickmeDriverApi } from "../../../pages/FRPickMe/pickme-driver-api";
 import { PickmeRiderSeed, PickmeSeedBody } from "../../../pages/FRPickMe/pickme-rider-seed";
 import { envName, envPrefix, PICKME_ORG } from "./pickme-test-data";
@@ -23,6 +24,11 @@ import { envName, envPrefix, PICKME_ORG } from "./pickme-test-data";
  *   set. Teardown ends any trip they left open on the route (unmarked riders
  *   become no-show) and gives back any shuttle they hold.
  * - `requestsPopup`: the bell's Pick Me Requests popup (page object).
+ * - `createPanel`: the operator's Create Pick Me Request panel (page object).
+ * - `operatorRequests`: uids of requests the OPERATOR created (the rider
+ *   cannot cancel those). Teardown closes each one still open through the
+ *   driver API (reject; an accepted one goes back to the queue first) and
+ *   FAILS if one stays open in the operator's own list.
  *
  * Secrets (never committed; `.env.local` locally, repository secrets in CI):
  *   <PREFIX>_PICKME_DRIVER1_PASSCODE, <PREFIX>_PICKME_DRIVER2_PASSCODE,
@@ -67,6 +73,8 @@ type PickmeLiveFixtures = {
   seedRequest: (riderName?: string) => Promise<string>;
   pickmeDrivers: [PickmeDriverApi, PickmeDriverApi];
   requestsPopup: FrPickmeRequestsPopup;
+  createPanel: FrPickmeCreatePanel;
+  operatorRequests: string[];
 };
 
 export const test = base.extend<PickmeLiveFixtures>({
@@ -145,6 +153,42 @@ export const test = base.extend<PickmeLiveFixtures>({
 
   requestsPopup: async ({ page }, use) => {
     await use(new FrPickmeRequestsPopup(page));
+  },
+
+  createPanel: async ({ page }, use) => {
+    await use(new FrPickmeCreatePanel(page));
+  },
+
+  // Depends on the drivers: torn down before them, while their sessions can still reject.
+  operatorRequests: async ({ pickmeDrivers, pickmeLive, pickmeApi }, use) => {
+    const uids: string[] = [];
+    await use(uids);
+    // An assign the page sent just before the test ended can still land after
+    // a first close (staging answers in up to ~20 s): close, wait, check
+    // again, up to three rounds.
+    const close = async (uid: string) => {
+      for (const driver of pickmeDrivers) {
+        if ((await driver.findRequest(pickmeLive.route.id, uid))?.accepted_by_me) await driver.moveToQueue(uid);
+      }
+      if ((await pickmeDrivers[0].findRequest(pickmeLive.route.id, uid))?.status === "pending") await pickmeDrivers[0].reject(uid);
+    };
+    const openStatus = async (uid: string) => {
+      const rows = (await pickmeApi.requests()).data.today as { uid?: string; status?: string }[];
+      const status = rows.find((r) => r.uid === uid)?.status;
+      return status === "pending" || status === "accepted" ? status : null;
+    };
+    const leftOpen: string[] = [];
+    for (const uid of uids) {
+      let status: string | null = null;
+      for (let round = 0; round < 3; round++) {
+        await close(uid);
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        status = await openStatus(uid);
+        if (!status) break;
+      }
+      if (status) leftOpen.push(`${uid} (${status})`);
+    }
+    if (leftOpen.length) throw new Error(`Operator-created Pick Me requests left open after cleanup: ${leftOpen.join(", ")}`);
   },
 });
 

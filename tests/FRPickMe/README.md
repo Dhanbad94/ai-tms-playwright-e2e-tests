@@ -372,6 +372,37 @@ marks the rider, and ends the trip. The card follows each step by socket.
 The driver fixture ends any trip left open (unmarked riders become no-show)
 before the rider fixture checks the request is over, then gives the shuttle back.
 
+## The operator creates a request (`pickme-create.spec.ts`)
+
+Plan PM-CRT (phase P4). The form tests never save (`blockedWrites`). The create
+tests (`@crud`, staging, serial) submit for real with the team test phone. The
+phone country is set to +91 and checked before anything is sent, so the text
+can never go to a stranger with the same digits. A rider cannot cancel an
+operator's request, so `operatorRequests` closes each one through the driver
+API and fails the test if one stays open.
+
+| Test | What |
+|---|---|
+| PM-CRT-001 | Routes = the server's Fixed Route routes; a route's stops = its on-demand stops only |
+| PM-CRT-005 | The form's messages: route + stop, stop, "valid name", "valid phone number"; riders 1..max; Clear empties everything; nothing sent |
+| PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" toast, bell card "Created by you" with 2 riders at the stop, drivers are offered it |
+| PM-CRT-003 / ASG-002 | After Create Dispatch the map's assign card opens on the new request; ASSIGN from it gives it to that driver |
+| PM-CRT-011 / CRT-009 | A double-click sends one request; the same phone again makes a SECOND request (operators are not limited: rider API decision, so the plan's "reused" note is out of date). Suggestion 03f4fec8: warn the operator first |
+
+Seen while writing it (staging, 2026-12-05):
+- The "Pick Me request" button appears only once pickmeCreateOptions answers,
+  up to a minute after load when staging is slow; the file allows 4 min a test.
+- Card 2795e524 (Low): Create Dispatch gives up opening the assign card after
+  10 s when the list reload is slow. PM-CRT-003 asserts the card opens, so it
+  FAILS when that happens (seen 1 in 5 runs): that is the bug, not the test.
+  Also the socket's "New Ride Request" toast replaces "Pick Me request
+  created" (the test records every toast instead of reading the one slot).
+- The map's assign card opens right where the bell popup opens and hides it,
+  so tests read the bell on a fresh load after a create.
+- Route 2499's schedule has no trips Saturday after 14:00 IST or on Sunday:
+  the live tests skip then ("day_over"). Validated on 2026-12-05 (Saturday)
+  with a temporary local switch to route 2500 / stop 18615: 5/5 twice.
+
 ## Run
 
 ```bash
@@ -381,5 +412,5 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts --project=chromium --no-deps
 ```
