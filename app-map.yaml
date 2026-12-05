@@ -264,6 +264,32 @@ features:
       data-export record. Hidden checkbox inputs: click the label. Date ranges
       read with POST exportDispatchRange (allowed by LIST_READ_POSTS).
 
+  - id: asap_dispatch_log
+    name: ASAP Dispatch log (In-Progress / Completed cards, sort, search, Share Tracking Link card)
+    urls: ["/dashboard"]
+    app_code_path:
+      - application/views/dispatchLogs/dispatch-logs-asap.php            # log cards (in progress)
+      - application/views/dispatchLogs/dispatch-logs-asap-completed.php  # finished cards: status, reason
+      - application/modules/web/views/dashboard/ondemand-dashboard-asap.php # sort menu, share card, phone dialog
+      - public/web/assets/js-v1/pbx-old.js                 # sortRequestsLog, searchDispatch, .toggle-btn
+      - public/web/assets/js-v1/od-asap-ui.js              # tab filter, badges, empty message
+      - public/web/assets/js-v1/footerorg.js               # copyToClipboard, QR
+      - public/web/assets/js-v1/ondemand-dashboard.js      # SMS Guest checks
+      - public/web/assets/js-v1/dashboard.js               # SMS Driver checks
+    page_objects: ["pages/ASAPOperationMode/asap-dispatch-log.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-dispatch-log.spec.ts"]
+    test_id_prefix: "ASAP-LOG-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@edge", "@manager", "@prod", "@crud"]
+    known_issues:
+      - "Search does not filter Completed cards (no .result-name); ASAP-LOG-008/022 are test.fail."
+      - "A reject reason is cut at '&' ('+' becomes a space); ASAP-LOG-051 is test.fail."
+      - "Same as asap_dashboard: not on preprod yet (2026-12-04), tests skip there."
+      - "Resend SMS and sending texts are not covered; SMS endpoints are aborted in every test."
+    notes: >
+      Read-only except ASAP-LOG-050/051 (staging @crud: queued request, no phone,
+      rejected with a reason). Checks compare cards with the template's rules,
+      not fixed counts.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]

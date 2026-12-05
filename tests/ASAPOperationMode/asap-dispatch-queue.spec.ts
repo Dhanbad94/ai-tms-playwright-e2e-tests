@@ -1,8 +1,6 @@
 import { test, expect } from "./fixtures/asap-fixtures";
 import { getBaseUrl, uniqueRiderName } from "./fixtures/asap-test-data";
-import type { AsapCreateFormPage, AsapDashboardPage } from "../../pages/ASAPOperationMode";
-import type { CreatedRequests } from "./fixtures/asap-fixtures";
-import type { Locator } from "@playwright/test";
+import { createQueuedRequest } from "./fixtures/asap-requests";
 import { TIMEOUTS } from "../../constants";
 
 /**
@@ -26,64 +24,6 @@ const env = (process.env.ENV || "staging").toLowerCase();
  * time. The org is shared and its stops get renamed by other suites (seen
  * 2026-12-04: "Automated OD ASAP" briefly became "Automated OD ASAP QA").
  */
-let STOP_A = "";
-let STOP_B = "";
-
-type QueuedRequest = {
-  name?: string;
-  riders?: number;
-  ada?: boolean;
-  note?: string;
-  room?: string;
-};
-
-/** Create a request in Add to queue mode (no phone) and return its New Requests card. */
-async function createQueuedRequest(
-  dash: AsapDashboardPage,
-  form: AsapCreateFormPage,
-  created: CreatedRequests,
-  workerIndex: number,
-  options: QueuedRequest = {}
-): Promise<{ name: string; card: Locator }> {
-  const name = options.name ?? uniqueRiderName(workerIndex);
-  await form.open(dash.createButton);
-  [STOP_A, STOP_B] = (await form.stopNames("pickup")).slice(0, 2);
-  expect(STOP_B, "the org offers at least two stops").toBeTruthy();
-  await form.chooseMode("queue");
-  await form.selectStop("pickup", STOP_A);
-  await form.selectStop("dropoff", STOP_B);
-  await form.typeName(name);
-  if (options.riders && options.riders > 1) await form.selectRiderCount(options.riders);
-  if (options.ada) {
-    await form.reveal(form.adaLabel);
-    await form.adaLabel.click();
-  }
-  if (options.note) {
-    await form.reveal(form.noteInput);
-    await form.noteInput.fill(options.note);
-  }
-  if (options.room) {
-    await form.reveal(form.roomInput);
-    await form.roomInput.fill(options.room);
-  }
-  expect((await form.values()).phone, "never create a request with a phone (SMS)").toBe("");
-  await form.expectSubmitEnabled();
-
-  created.add(name); // before submit: cleaned up even if the checks below fail
-  // Staging has answered this in up to ~60s under load (2026-12-04)
-  const response = dash.page.waitForResponse((r) => r.url().includes("/web/Ajax/pendingDispatchDriver"), {
-    timeout: 2 * TIMEOUTS.NAVIGATION,
-  });
-  await form.clickSubmit();
-  expect(await (await response).json(), "pendingDispatchDriver response").toMatchObject({
-    status: true,
-    message: "Request Submitted",
-  });
-  const card = dash.requestCardNamed(name);
-  await expect(card).toHaveCount(1, { timeout: 30_000 });
-  return { name, card };
-}
-
 test.describe("ASAP dispatch, queue only (staging) @asap-mode @manager @crud", () => {
   test.beforeEach(async ({ asapDashboardPage: dash }) => {
     test.skip(env !== "staging", "Creates real requests: staging only");
@@ -104,7 +44,7 @@ test.describe("ASAP dispatch, queue only (staging) @asap-mode @manager @crud", (
     { asapDashboardPage: dash, liveCreateFormPage: form, createdRequests },
     testInfo
   ) => {
-    const { card } = await createQueuedRequest(dash, form, createdRequests, testInfo.workerIndex, { riders: 3 });
+    const { card, pickup } = await createQueuedRequest(dash, form, createdRequests, testInfo.workerIndex, { riders: 3 });
 
     await test.step("the form closes and resets (the 'Request Submitted' toast lasts 3s: the response message is asserted instead)", async () => {
       await expect(form.root).toBeHidden();
@@ -114,7 +54,7 @@ test.describe("ASAP dispatch, queue only (staging) @asap-mode @manager @crud", (
       const parts = dash.card(card);
       await expect(parts.guestCount).toHaveText(/^\s*3 Guests\s*$/);
       await expect(parts.requestedAgo).toHaveText(/^\s*(\d+s ago|now|just now)\s*$/i);
-      await expect(parts.pickupName).toHaveText(STOP_A);
+      await expect(parts.pickupName).toHaveText(pickup);
       await expect(parts.asapTag).toBeVisible();
     });
     await test.step("the New Requests badge still matches the cards", async () => {
@@ -128,15 +68,15 @@ test.describe("ASAP dispatch, queue only (staging) @asap-mode @manager @crud", (
     { asapDashboardPage: dash, liveCreateFormPage: form, createdRequests },
     testInfo
   ) => {
-    const { name, card } = await createQueuedRequest(dash, form, createdRequests, testInfo.workerIndex, {
+    const { name, card, pickup, dropoff } = await createQueuedRequest(dash, form, createdRequests, testInfo.workerIndex, {
       ada: true,
       note: "Gate 4, blue bag",
       room: "R101",
     });
     const parts = dash.card(card);
     await dash.expandCard(card);
-    await expect(parts.pickupName).toHaveText(STOP_A);
-    await expect(parts.dropoffName).toHaveText(STOP_B);
+    await expect(parts.pickupName).toHaveText(pickup);
+    await expect(parts.dropoffName).toHaveText(dropoff);
     await expect(parts.pickupAddress).not.toBeEmpty();
     await expect(parts.dropoff.locator("p")).not.toBeEmpty();
     await expect(parts.extras).toHaveText(["R101"]);
