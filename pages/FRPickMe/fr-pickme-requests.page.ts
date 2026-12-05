@@ -87,8 +87,26 @@ export class FrPickmeRequestsPopup {
   /** Assign on a pending card: the panel opens and its driver rows load. */
   async openAssign(uid: string): Promise<void> {
     await this.card(uid).locator(".assign-btn").click();
-    await expect(this.assignPanel).toBeVisible();
+    // Assign re-reads pickmeRequests before it opens the panel (1-20 s on staging).
+    await expect(this.assignPanel).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
     await expect(this.driverRows.first()).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+  }
+
+  /**
+   * Assign a pending request to an assignable driver from the bell and wait
+   * for the driver server's answer. Returns its {code, message}.
+   */
+  async assignTo(uid: string, driverName: string): Promise<{ code?: number; message?: string }> {
+    await this.openAssign(uid);
+    const row = this.driverRow(driverName);
+    await expect(row).toHaveAttribute("data-assignable", "1");
+    await row.click();
+    const action = this.page.waitForResponse(
+      (r) => r.request().method() === "POST" && /\/driver\/api\/v1\/pickme-action\b/.test(r.url()),
+      { timeout: TIMEOUTS.NAVIGATION },
+    );
+    await this.assignConfirmButton.click();
+    return (await (await action).json()) as { code?: number; message?: string };
   }
 
   /** ⋯ menu > Dismiss Request: the reject confirmation opens. */

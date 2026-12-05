@@ -12,6 +12,10 @@ import { APIRequestContext } from "@playwright/test";
  *   GET  /shuttle-list              the org's shuttles (id, name, vin, assigned)
  *   POST /pick-shuttle              {shuttle_update: vin, previous_driver: 0} ("" releases)
  *   GET  /trip-details              the shuttle this driver holds (shuttle_id)
+ *   POST /new-start-trip            {route_id, shuttle_id, serial_number, trip_id, service_date}
+ *   POST /run-stop-progress         {operation_id, stop_id, occurrence, event: arrived|departed}
+ *   POST /pickup-status             {request_id, pickup_status: 1 picked up | 0 no show}
+ *   POST /end-trip                  {route_id} (refused while a Pick Me rider is unmarked)
  *
  * The operator's Assign Driver list marks a driver without a shuttle "NO
  * SHUTTLE" (not assignable), so a test that assigns first has the driver pick
@@ -45,7 +49,17 @@ export type PickmeDriverRow = {
   rider_name: string;
   status: string;
   accepted_by_me: boolean;
+  trip_id: number | null;
+  service_date: string;
 };
+
+export const PICKUP_STATUS = { NO_SHOW: 0, PICKED_UP: 1 } as const;
+
+/** A stop of a started run (new-start-trip stop_list). */
+export type RunStop = { stop_id: number; name: string; occurrence?: number };
+
+/** A started run: what a trip test drives stop by stop. */
+export type StartedRun = { operationId: string; tripId: number | null; shuttleName: string; stops: RunStop[] };
 
 export class PickmeDriverApi {
   private constructor(
@@ -110,6 +124,80 @@ export class PickmeDriverApi {
 
   accept(uid: string): Promise<PickmeDriverAnswer> {
     return this.call("post", "pick-me-action", { request_id: uid, action: 1 });
+  }
+
+  // ---- the trip ---------------------------------------------------------
+
+  /**
+   * Start the trip a request was booked on (trip_id / service_date from
+   * pick-me-list; null trip = a run of its own) with the shuttle the driver
+   * holds, picking a free one first if it holds none. Throws with the API's
+   * message when refused.
+   */
+  async startTrip(routeId: number, tripId: number | null, serviceDate: string | null): Promise<StartedRun> {
+    const shuttles = (await this.call("get", "shuttle-list")).response.shuttles as
+      | { id: number; name: string; vin: string; serial: string; assigned: boolean }[]
+      | undefined;
+    const held = await this.heldShuttle();
+    let shuttle = (shuttles ?? []).find((s) => held !== 0 && s.id === held);
+    if (!shuttle) {
+      shuttle = (shuttles ?? []).find((s) => !s.assigned);
+      if (!shuttle) throw new Error(`No free shuttle for ${this.account.label}`);
+      const picked = await this.call("post", "pick-shuttle", { shuttle_update: shuttle.vin, previous_driver: 0 });
+      if (picked.code !== 200) throw new Error(`pick-shuttle refused: ${picked.message}`);
+    }
+    const started = await this.call("post", "new-start-trip", {
+      route_id: routeId,
+      shuttle_id: shuttle.id,
+      serial_number: shuttle.serial,
+      trip_id: tripId ?? "",
+      service_date: serviceDate ?? "",
+    });
+    if (started.code !== 200) throw new Error(`new-start-trip refused: ${started.message}`);
+    const operation = (started.response.operation ?? {}) as { operation_id?: string; fr_trip_id?: number };
+    return {
+      operationId: String(operation.operation_id),
+      tripId: operation.fr_trip_id ?? tripId,
+      shuttleName: shuttle.name,
+      stops: (started.response.stop_list ?? []) as RunStop[],
+    };
+  }
+
+  /** Arrive at and leave every stop before `stopId`, then arrive at it. */
+  async driveTo(run: StartedRun, stopId: number): Promise<void> {
+    for (const stop of run.stops) {
+      const progress = (event: string) =>
+        this.call("post", "run-stop-progress", { operation_id: run.operationId, stop_id: stop.stop_id, occurrence: stop.occurrence ?? 0, event });
+      const arrived = await progress("arrived");
+      if (arrived.code !== 200) throw new Error(`arrived at ${stop.name} refused: ${arrived.message}`);
+      if (stop.stop_id === stopId) return;
+      const departed = await progress("departed");
+      if (departed.code !== 200) throw new Error(`departed ${stop.name} refused: ${departed.message}`);
+    }
+    throw new Error(`Stop ${stopId} is not on the run`);
+  }
+
+  markPickup(uid: string, status: (typeof PICKUP_STATUS)[keyof typeof PICKUP_STATUS]): Promise<PickmeDriverAnswer> {
+    return this.call("post", "pickup-status", { request_id: uid, pickup_status: status });
+  }
+
+  endTrip(routeId: number): Promise<PickmeDriverAnswer> {
+    return this.call("post", "end-trip", { route_id: routeId });
+  }
+
+  /**
+   * Cleanup: end this driver's open trip on `routeId`, if any. Riders still
+   * unmarked are marked no-show first (end-trip refuses otherwise). Safe to
+   * call when no trip is running.
+   */
+  async finishOpenTrip(routeId: number): Promise<void> {
+    let ended = await this.endTrip(routeId);
+    const pending = (ended.response.pending_pick_me ?? []) as { request_id: string }[];
+    if (ended.code !== 200 && pending.length > 0) {
+      for (const p of pending) await this.markPickup(p.request_id, PICKUP_STATUS.NO_SHOW);
+      ended = await this.endTrip(routeId);
+      if (ended.code !== 200) throw new Error(`Could not end the trip on route ${routeId}: ${ended.message}`);
+    }
   }
 
   /** The shuttle this driver holds right now (0 = none). */
