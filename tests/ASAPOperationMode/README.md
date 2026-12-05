@@ -55,6 +55,7 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 | 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
 | 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted. ASAP-FORM-050: staging-only check that the submit block works |
 | 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
+| 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..015 (positive), 020..025 (negative), 040..043 (edge); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
 
 Every phase covers positive, negative and edge cases:
 
@@ -75,6 +76,11 @@ Every phase covers positive, negative and edge cases:
 | Queue: create | request in New Requests with toast, guests, wait time, pick-up, ASAP tag (DISP-001); opened card details (002); no-extras card (003); kept after reload (004) | — | largest rider count + 50-character name (040); quotes / & / accents on the card and after reload (041) |
 | Queue: notes | add a note, kept after reload (005); Append pre-fills and replaces (006) | empty or blank note refused, nothing sent (022) | note max 200 (042) |
 | Queue: reject | reject with a reason → leaves New Requests, shows in Completed (007) | no reason / spaces only (020); No keeps the request and clears the reason (021) | reason max 250 (042) |
+| List: columns, rows | columns, toolbar and default sort per tab (LIST-001); rows show their own rider / stops / status, badge = rows (002) | Export not offered on New / In-progress (001) | — |
+| List: filters | Completed outcome (003); pick-up + drop-off + needs together (004); New rider-count chips (015) | nothing matches → empty state, nothing to export (020); Cancel discards (021); search no match + Clear search (025) | changing tab clears filters, keeps search and date range (040) |
+| List: sort, group, boards | every Completed sort order (005); group by driver / stop, kept after reload (006); Timeline / By stop, kept after reload (009) | — | — |
+| List: dates | Yesterday / Last 7 days from the server, Today back to live (007); Custom single day (008) | Apply waits for a day, future days off, Cancel keeps Today (024) | range picker stops at 31 days (041) |
+| List: export | CSV byte for byte (010); real .xlsx / .pdf (011); chosen columns + Phone (012); Filtered vs Everything (013); Last 7 days range (014) | missing / reversed / > 31-day range refused, no request (022); no column → disabled (023) | exactly 31 days (042); quotes / & / accents kept in CSV (043) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -157,6 +163,36 @@ or any uncaught page error, fails the test. Known background calls are ignored
   `card().pickupName` / `dropoffName`.
 - Run Phase 3 with `PW_WORKERS=1` on staging: each test loads the dashboard,
   creates, maybe reloads, and rejects.
+
+## List view gotchas (Phase 4)
+
+- Every row is a `tr.ol-row` carrying its data as attributes and a
+  `data-export` JSON record (what Export writes). Tests compare what the list
+  shows with those attributes, so they hold for any data in the shared org.
+- Checkboxes and radios (filters, export scope and columns) are hidden inputs
+  moved off-screen; click their `<label>` (`setChecked()`), never the input.
+- Rider-count chips exist only in the New Requests filter panel.
+- Changing tab clears every filter (by design, per the app's code); the search
+  text and the date range stay. The Completed panel has no drop-off picker.
+- A Custom single day of yesterday is shown as the Yesterday chip.
+- The date label stays visible on Today ("Fri, Dec 4"); it hides only when no
+  date chip is chosen.
+- Yesterday / Last 7 days / Custom and the Export dialog's date range read with
+  `POST web/Ajax/exportDispatchRange` (and `odBoardTrips` for the boards).
+  These are reads; the guard allows them (`LIST_READ_POSTS`). Staging can take
+  far longer than an action timeout: use `waitForRangeLoad()`.
+- Export builds the file in the browser (CSV: BOM, CRLF, every cell quoted, a
+  leading `= + - @` gets `'` unless it looks like a phone number). Tests rebuild
+  the expected CSV from the rows' records and compare byte for byte. Files are
+  deleted straight after the check (rider data).
+- Export dates and the file name use the browser clock (New York in
+  `playwright.config`); the list's Today and the date picker use the org's day
+  (`#odListView[data-today]`). Date checks skip the last minutes before midnight.
+- Group and board are kept in localStorage (`odListGroup`, `odListBoard`); the
+  spec clears them after each test. Choosing a tab still POSTs
+  `/update-mapfilter` (saved view preference, as in Phase 1).
+- Not covered: Share (opens the sidebar share card, which sends links) and the
+  disabled "Selected rows only" export option (no row selection in the list yet).
 
 ## Findings to confirm with the developers (2026-12-04, staging)
 

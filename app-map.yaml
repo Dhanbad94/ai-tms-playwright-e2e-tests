@@ -235,6 +235,27 @@ features:
       createdRequests fixture before submit; afterwards it rejects them, and
       QA-ASAP leftovers older than 30 minutes. Run with PW_WORKERS=1.
 
+  - id: asap_list_view
+    name: ASAP Dispatch List view (columns, filters, sort, group, dates, boards, Export)
+    urls: ["/dashboard"]
+    app_code_path:
+      - application/modules/web/views/dashboard/ondemand-listview.php
+      - application/modules/web/controllers/Ajax.php       # exportDispatchRange, odBoardTrips (reads)
+      - public/web/assets/js-v1/ondemand-listview.js        # filters, sort, group, dates, export dialog
+      - public/web/assets/js-v1/ondemand-listview-export.js # CSV / XLSX / PDF writers (in the browser)
+      - public/web/assets/js-v1/ondemand-listview-board.js  # Timeline / By stop
+    page_objects: ["pages/ASAPOperationMode/asap-list-view.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-list-view.spec.ts"]
+    test_id_prefix: "ASAP-LIST-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@edge", "@manager", "@prod"]
+    known_issues:
+      - "Same as asap_dashboard: not on preprod yet (2026-12-04), tests skip there."
+      - "Share and 'Selected rows only' export are not covered (Share sends links; no row selection yet)."
+    notes: >
+      Read-only. Checks compare the list with each row's data attributes and
+      data-export record. Hidden checkbox inputs: click the label. Date ranges
+      read with POST exportDispatchRange (allowed by LIST_READ_POSTS).
+
   - id: profile
     name: User Profile
     urls: ["/profile"]
