@@ -357,6 +357,21 @@ Findings from this spec (2026-12-05), filed:
 - d092e258 (Low): a request that arrives live shows the old card design
   ("1 Rider • name • Just now") until the list reloads. The spec accepts both.
 
+## The operator follows a request through the trip (`pickme-operator-trip.spec.ts`)
+
+Plan E2E-004, LIFE-003, TRIP-001/002, plus a new PM-E2E-007 (the no-show version). Staging only, `@crud`, serial. Each test REALLY starts
+and ends a trip on route 2499: the operator assigns the request from the bell, and
+the driver (driver API) starts the trip it was booked on, reaches the stop,
+marks the rider, and ends the trip. The card follows each step by socket.
+
+| Test | Card / History |
+|---|---|
+| PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002 | "Waiting for trip start" → "Heading to pickup" → "Picked up · h:mm AM" → leaves Active; History "Trip completed" with the driver; the rider reads `picked_up`, `run_ended` |
+| PM-E2E-007 | "No-show" (miss tone) → History "No-show", the driver, "The driver marked the rider as not at the stop" |
+
+The driver fixture ends any trip left open (unmarked riders become no-show)
+before the rider fixture checks the request is over, then gives the shuttle back.
+
 ## Run
 
 ```bash
@@ -366,5 +381,5 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts --project=chromium --no-deps
 ```

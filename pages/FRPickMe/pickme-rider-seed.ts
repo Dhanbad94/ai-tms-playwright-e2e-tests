@@ -36,6 +36,18 @@ export type PickmeSeedBody = {
 /** Statuses after which a request is over for the rider. */
 export const PICKME_RIDER_CLOSED = ["cancelled", "rejected", "expired"];
 
+/** Pickup states of an accepted request a trip has already dealt with. */
+export const PICKME_RIDER_SERVED = ["picked_up", "no_show", "skipped", "trip_ended"];
+
+/** True when the rider read says the request needs nothing more: closed, served, or its run ended. */
+export function isPickmeRequestOver(response: Record<string, unknown>): boolean {
+  return (
+    PICKME_RIDER_CLOSED.includes(String(response.status)) ||
+    PICKME_RIDER_SERVED.includes(String(response.pickup_state)) ||
+    response.run_ended === true
+  );
+}
+
 export class PickmeRiderSeed {
   /** Requests this client created: uid + owner key (cleanup list). */
   readonly created: { uid: string; ownerKey: string }[] = [];
@@ -117,16 +129,16 @@ export class PickmeRiderSeed {
 
   /**
    * Cleanup: cancel every request this client created that is still open,
-   * then check each reads back closed. Throws listing any left open, so a leak
+   * then check each reads back closed (or served by a trip). Throws listing any left open, so a leak
    * fails loudly instead of piling up on the org.
    */
   async cancelEverythingCreated(): Promise<void> {
     const leftOpen: string[] = [];
     for (const { uid } of this.created) {
       const before = await this.read(uid);
-      if (!PICKME_RIDER_CLOSED.includes(String(before.response.status))) await this.cancel(uid);
+      if (!isPickmeRequestOver(before.response)) await this.cancel(uid);
       const after = await this.read(uid);
-      if (!PICKME_RIDER_CLOSED.includes(String(after.response.status))) leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
+      if (!isPickmeRequestOver(after.response)) leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
     }
     if (leftOpen.length) throw new Error(`Pick Me requests left open after cleanup: ${leftOpen.join(", ")}`);
   }

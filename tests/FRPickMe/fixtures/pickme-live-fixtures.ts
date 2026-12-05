@@ -20,7 +20,8 @@ import { envName, envPrefix, PICKME_ORG } from "./pickme-test-data";
  * - `seedRequest(name?)`: creates one request on the on-demand stop; returns its uid.
  * - `pickmeDrivers`: the two automation drivers logged in through the driver
  *   API. Skips when their passcodes or the driver gateway credentials are not
- *   set. Teardown gives back any shuttle they hold.
+ *   set. Teardown ends any trip they left open on the route (unmarked riders
+ *   become no-show) and gives back any shuttle they hold.
  * - `requestsPopup`: the bell's Pick Me Requests popup (page object).
  *
  * Secrets (never committed; `.env.local` locally, repository secrets in CI):
@@ -110,7 +111,10 @@ export const test = base.extend<PickmeLiveFixtures>({
     });
   },
 
-  pickmeDrivers: async ({ pickmeLive, playwright }, use, testInfo) => {
+  // Depends on pickmeRider so it is torn down FIRST: the trip ends before the
+  // rider's cleanup reads the requests (a rider cannot cancel on a running trip).
+  pickmeDrivers: async ({ pickmeLive, pickmeRider, playwright }, use, testInfo) => {
+    void pickmeRider;
     const prefix = envPrefix();
     const basicAuth = { username: process.env[`${prefix}_DRIVER_API_BASIC_USER`] || "", password: process.env[`${prefix}_DRIVER_API_BASIC_PASS`] || "" };
     const missing = [
@@ -129,7 +133,10 @@ export const test = base.extend<PickmeLiveFixtures>({
       await use(drivers);
     } finally {
       try {
-        for (const driver of drivers) await driver.releaseShuttle();
+        for (const driver of drivers) {
+          await driver.finishOpenTrip(pickmeLive.route.id);
+          await driver.releaseShuttle();
+        }
       } finally {
         await request.dispose();
       }
