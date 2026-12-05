@@ -78,7 +78,7 @@ Tags actually in use (grep `tests/**/*.spec.ts` for the current source of truth)
 | `@edge` | boundary / unusual-input cases: max lengths, special characters, state after reload |
 | `@e2e` | multi-step journeys spanning more than one page object |
 | `@manager`, `@operator` | which role the test logs in as |
-| `@asap`, `@asap-mode`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
+| `@asap`, `@asap-mode`, `@fr-pickme`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
 | `@performance` | has a timing assertion |
 | `@navigation` | pure nav-flow check |
 | `@system`, `@integration` | TMSOnboarding legacy classification |
@@ -112,6 +112,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
 | `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
 | `ASAP-DASH-` | ASAP Dispatch page (/dashboard): layout, cards, driver panel, search, Map/List, tabs |
+| `PM-SET/RID/BELL/MAP/ASG/CRT/DRV/TRIP/LIFE/GRD/API/RBAC/E2E-` | Pick Me in Fixed Route mode (`tests/FRPickMe`, plan `docs/pickme-test-plan.md` section 2) |
 | `ASAP-FORM-` | ASAP Create New Request form: fields, stops, rider, driver step, validation, Clear (never submitted) |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
