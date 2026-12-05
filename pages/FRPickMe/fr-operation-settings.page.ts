@@ -129,25 +129,46 @@ export class FrOperationSettingsPage {
   }
 
   /**
-   * WRITES: pick a Request availability radio, which saves at once
-   * (fr-operation-setting.js radioSetting → POST web/Ajax/updateGlobalSettings,
-   * key pickme_availability). Only the staging-only @crud spec calls this, and
-   * it restores the previous value in afterEach. Resolves once the server
-   * accepted it and the header reads "All changes saved".
+   * WRITES: change one control that saves on change
+   * (fr-operation-setting.js → POST web/Ajax/updateGlobalSettings with `key`).
+   * Only the staging-only @crud specs call the setters below, and they restore
+   * the previous value afterwards. Resolves once the server accepted the change
+   * and the header reads "All changes saved".
    */
+  private async saveVia(key: string, change: () => Promise<void>): Promise<void> {
+    const saved = this.page.waitForResponse(
+      (r) => /\/web\/Ajax\/updateGlobalSettings\b/.test(r.url()) && new URLSearchParams(r.request().postData() || "").get("key") === key,
+      { timeout: TIMEOUTS.NAVIGATION },
+    );
+    await change();
+    const body = JSON.parse(await (await saved).text());
+    if (!body?.status) throw new Error(`Setting "${key}" was not saved: ${JSON.stringify(body).slice(0, 200)}`);
+    await expect(this.saveState).toHaveText("All changes saved");
+  }
+
+  /** WRITES: Request availability (pickme_availability). */
   async setAvailability(value: "any" | "schedule"): Promise<void> {
     const radio = value === "any" ? this.anyTimeRadio : this.perScheduleRadio;
     if (await radio.isChecked()) return;
-    const saved = this.page.waitForResponse(
-      (r) => /\/web\/Ajax\/updateGlobalSettings\b/.test(r.url()) && (r.request().postData() || "").includes("pickme_availability"),
-      { timeout: TIMEOUTS.NAVIGATION },
-    );
     // The radio input is styled away behind its card label.
-    await radio.check({ force: true });
-    const body = JSON.parse(await (await saved).text());
-    if (!body?.status) throw new Error(`Request availability "${value}" was not saved: ${JSON.stringify(body).slice(0, 200)}`);
-    await expect(this.saveState).toHaveText("All changes saved");
+    await this.saveVia("pickme_availability", () => radio.check({ force: true }));
     await expect(radio).toBeChecked();
+  }
+
+  /** WRITES: Driver Assignment (pickme_assignment). */
+  async setAssignment(value: "driver" | "operator"): Promise<void> {
+    const radio = value === "driver" ? this.driverSelfRadio : this.operatorOnlyRadio;
+    if (await radio.isChecked()) return;
+    await this.saveVia("pickme_assignment", () => radio.check({ force: true }));
+    await expect(radio).toBeChecked();
+  }
+
+  /** WRITES: the Pick Me Requests switch (pickme_enabled). */
+  async setPickmeEnabled(on: boolean): Promise<void> {
+    if ((await this.pickmeSwitch.isChecked()) === on) return;
+    // The switch's input is styled away behind its label.
+    await this.saveVia("pickme_enabled", () => (on ? this.pickmeSwitch.check({ force: true }) : this.pickmeSwitch.uncheck({ force: true })));
+    await expect(this.pickmeSwitchText).toHaveText(on ? "Enabled" : "Disabled");
   }
 
   /** True when the Fixed Route pane is shown at all (false for the On-Demand pane). */

@@ -4,7 +4,9 @@ import { TIMEOUTS } from "../../constants";
 import {
   envName,
   getBaseUrl,
+  PICKME_ORG,
   PICKME_PERSISTENT_SCHEDULE,
+  PICKME_RIDER_HOSTS,
   PICKME_STALE_AFTER_MS,
   PICKME_TEMP_SCHEDULE_ROUTE,
 } from "./fixtures/pickme-test-data";
@@ -22,11 +24,13 @@ import {
   L16_MESSAGE,
   LiveSchedule,
   nextIsoDate,
+  noPhonePlaceholder,
   OPENS_AT_PREFIX,
   orgNow,
   OrgNow,
   parseLiveSchedules,
   PickmeApi,
+  PickmeRiderApi,
   riderClock,
   ScheduleSaveResult,
   ulidTime,
@@ -60,7 +64,10 @@ import {
  *   confirmed to. So cleanup first edits the schedule to "No Service" (the save
  *   regenerates trips and deletes every one it no longer wants), checks no trip
  *   is left, and only then deletes it.
- * - Never creates a Pick Me request (pickmeCreateRequest stays blocked), never
+ * - Never creates a Pick Me request through the operator form
+ *   (pickmeCreateRequest stays blocked: it always sends a country code, so it
+ *   texts the rider). Only PM-SCH-045 creates one, through the rider API with
+ *   no phone number (PickmeRiderApi), and cancels it in the same test. Never
  *   reorders schedules or edits a trip; no save path sends SMS / email / push
  *   (checked in the TMSLive source before saving).
  */
@@ -512,5 +519,52 @@ test.describe("Route Schedule: temporary schedules, edits and availability (writ
       const answer = await pickmeApi.availability(TEMP);
       expect(answer.data).toMatchObject({ open: true, message: "" });
     });
+  });
+
+  test("PM-SCH-045: overnight window (10:00 PM → 02:00 AM): at 00:00-00:25 org time the route is open and a rider's request is saved on the previous service day (B1 / B2) @regression @edge", async ({
+    frScheduleEditor: rs,
+    pickmeApi,
+    playwright,
+  }, testInfo) => {
+    const now = await readOrgNow(pickmeApi);
+    // Only meaningful just after the org's midnight, while yesterday's overnight trips are still running.
+    test.skip(now.minutes >= 25, `Runs only between 00:00 and 00:25 org time; now ${formClock(now.minutes)} ${now.timeZone}`);
+    test.skip(!baseline?.pickmeEnabled, "Pick Me Requests is off");
+    const stop = ((await pickmeApi.createOptions()).data?.routes ?? []).find((r) => r.route_id === TEMP)?.stops[0];
+    test.skip(!stop, "The temporary route has no on-demand stop");
+    await createTemp(rs, [{ days: "everyday", times: [{ from: "10:00 PM", to: "02:00 AM", interval: 30 }] }]);
+    const later = await readOrgNow(pickmeApi);
+    test.skip(later.isoDate !== now.isoDate || later.minutes >= 30, "Past 00:30 org time once the schedule was saved");
+    const previousDay = new Date(`${now.isoDate}T12:00:00Z`);
+    previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+    const expectedServiceDate = previousDay.toISOString().slice(0, 10);
+
+    await test.step("the route is open (yesterday's overnight trips are still ahead)", async () => {
+      const answer = await pickmeApi.availability(TEMP);
+      expect(answer.data).toMatchObject({ open: true, message: "" });
+    });
+
+    // A real request, created the way Rider-Web does but with no phone number
+    // (no country code, letters-only placeholder): nothing can text anyone. Cancelled in finally.
+    const context = await playwright.request.newContext();
+    const rider = await PickmeRiderApi.guest(context, PICKME_RIDER_HOSTS, PICKME_ORG.trackingId, `pw-pickme-sch045-${Date.now().toString(36)}`);
+    try {
+      await test.step(`the request is saved for service day ${expectedServiceDate}`, async () => {
+        const answer = await rider.create({
+          route_id: TEMP,
+          stop_id: stop!.stop_id,
+          requested_capacity: 1,
+          rider_name: "QA PM overnight",
+          rider_phone: noPhonePlaceholder(),
+          note: "QA-PM automated check (SCH-045), cancelled at once",
+        });
+        expect(answer.code, answer.message).toBe(200);
+        expect(answer.response.service_date).toBe(expectedServiceDate);
+      });
+    } finally {
+      const closed = await rider.cancelEverythingCreated();
+      testInfo.annotations.push({ type: "cancelled", description: closed.join("; ") || "nothing created" });
+      await context.dispose();
+    }
   });
 });

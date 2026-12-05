@@ -244,6 +244,230 @@ test.describe("Route Schedule: form validation, never saved @fr-pickme @manager"
       });
     }
   });
+
+  test("PM-SCH-014: a row with times but no day can't be saved; picking a day enables Save (not clicked) @regression @negative", async ({
+    frRouteSchedulePage: rs,
+    pickmeApi,
+  }, testInfo) => {
+    const { free: routes } = await routesBySchedule(rs, pickmeApi);
+    test.skip(routes.length === 0, "Every Pick Me route has a schedule: the card has no route to offer");
+    await rs.pickRoute(routes[0].route_id);
+    await rs.typeTime(rs.fromInput, "09:00 AM");
+    await rs.typeTime(rs.toInput, "11:00 AM");
+    await rs.setFrequency("30");
+    await test.step("no day: Save stays disabled", async () => {
+      await expect(rs.saveButton).toBeDisabled();
+      // As built (2026-12-05): "Pick at least one day" is only shown for an out-of-range day value
+      // (settingmap.js validateScheduleRule); an empty Days field just holds Save back.
+      const shown = await rs.fieldErrors.allTextContents();
+      testInfo.annotations.push({ type: "no-day errors", description: JSON.stringify(shown) });
+      for (const text of shown) expect(["Pick at least one day"]).toContain(text.trim());
+    });
+    await test.step("one day ticked: the row is complete, Save enabled", async () => {
+      await rs.pickRowDays(1, [1]);
+      await expect(rs.fieldErrors).toHaveCount(0);
+      await expect(rs.saveButton).toBeEnabled();
+    });
+  });
+
+  test("PM-SCH-015: Specific Date in the past or not a real date, and a Date Range without an end, are refused @regression @negative", async ({
+    frRouteSchedulePage: rs,
+    pickmeApi,
+  }) => {
+    const { free: routes } = await routesBySchedule(rs, pickmeApi);
+    test.skip(routes.length === 0, "Every Pick Me route has a schedule: the card has no route to offer");
+    await rs.pickRoute(routes[0].route_id);
+    const dateField = rs.card.locator("#days_row_1 .schedule_date");
+    const dateError = rs.fieldErrors;
+    // The field is readonly and only the calendar writes it; these two checks are the page's safety net
+    // for a hand-edited value (settingmap.js). Set it the way a script or an old saved value would.
+    // The page re-checks the card on every field, but typing in From/To re-checks with errors hidden
+    // (settingmap.js keyup handler); leaving the frequency field re-checks with errors shown
+    // (route-schedule.js rsFreqRevalidate). So: set the date, then re-enter the frequency and leave it.
+    const handEdit = async (value: string) => {
+      await dateField.evaluate((el, v) => {
+        const $ = (window as unknown as { jQuery: (e: Element) => { val(v: string): { trigger(n: string): void } } }).jQuery;
+        $(el).val(v).trigger("change");
+      }, value);
+      await rs.setFrequency("30");
+    };
+    const tomorrow = new Date(Date.now() + 36 * 3600 * 1000);
+    const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+    await rs.pickRowDays(1, { specificDate: iso });
+    await rs.typeTime(rs.fromInput, "09:00 AM");
+    await rs.typeTime(rs.toInput, "11:00 AM");
+    await rs.setFrequency("30");
+    await test.step("a future date from the calendar is accepted", async () => {
+      await expect(rs.fieldErrors).toHaveCount(0);
+      await expect(rs.saveButton).toBeEnabled();
+    });
+    await test.step('past date → "Date cannot be in the past"', async () => {
+      await handEdit("01/02/2020");
+      await expect(dateError).toHaveText("Date cannot be in the past");
+      await expect(rs.saveButton).toBeDisabled();
+    });
+    await test.step('02/30 → "Not a real date"', async () => {
+      await handEdit(`02/30/${tomorrow.getFullYear() + 1}`);
+      await expect(dateError).toHaveText("Not a real date");
+      await expect(rs.saveButton).toBeDisabled();
+    });
+    await test.step('Date Range with only a start → "Select an end date"', async () => {
+      const box = rs.card.locator("#days_row_1");
+      await box.locator(".custom-select__trigger").first().click({ timeout: TIMEOUTS.NAVIGATION });
+      await box.locator('label[for="date_range1"]').dispatchEvent("click");
+      await rs.page.keyboard.press("Escape");
+      await dateField.click();
+      const calendar = rs.page.locator("#ui-datepicker-div");
+      await expect(calendar).toBeVisible();
+      await calendar.locator('td[data-handler="selectDay"] a').last().click();
+      await rs.page.keyboard.press("Escape");
+      await rs.setFrequency("30");
+      await expect(dateError).toHaveText("Select an end date");
+      await expect(rs.saveButton).toBeDisabled();
+    });
+  });
+
+  test("PM-SCH-016: two windows on the same days that share a departure clash; moving one by a minute clears it @regression @negative", async ({
+    frRouteSchedulePage: rs,
+    pickmeApi,
+  }) => {
+    const { free: routes } = await routesBySchedule(rs, pickmeApi);
+    test.skip(routes.length === 0, "Every Pick Me route has a schedule: the card has no route to offer");
+    await rs.pickRoute(routes[0].route_id);
+    await rs.pickEveryday();
+    await rs.fillSlot(1, 1, { from: "09:00 AM", to: "11:00 AM", interval: 15 });
+    await expect(rs.fieldErrors).toHaveCount(0);
+    const second = rs.card.locator("#time_row_1_2");
+    await test.step('09:00-11:00 every 15 and 10:00-12:00 every 30 → "10:00 AM clashes with another departure."', async () => {
+      await rs.addSlot(1, { from: "10:00 AM", to: "12:00 PM", interval: 30 });
+      await expect(rs.fieldErrors.first()).toHaveText("10:00 AM clashes with another departure.");
+      await expect(rs.saveButton).toBeDisabled();
+    });
+    await test.step("10:01 AM instead: no shared departure, the error clears", async () => {
+      await rs.typeTime(second.locator(".routeSchedule_from"), "10:01 AM");
+      // The page clears a slot's frequency when its From changes (observed 2026-12-05).
+      await second.locator(".rs-freq__input").fill("30");
+      await second.locator(".rs-freq__input").press("Tab");
+      await expect(rs.fieldErrors).toHaveCount(0);
+      await expect(rs.saveButton).toBeEnabled();
+    });
+  });
+
+  test("PM-SCH-017: No Service next to a real time in a row, or a real-time row on a day another row marks No Service, is refused @regression @negative", async ({
+    frRouteSchedulePage: rs,
+    pickmeApi,
+  }) => {
+    const { free: routes } = await routesBySchedule(rs, pickmeApi);
+    test.skip(routes.length === 0, "Every Pick Me route has a schedule: the card has no route to offer");
+    await rs.pickRoute(routes[0].route_id);
+    await rs.pickEveryday();
+    await rs.fillSlot(1, 1, { from: "09:00 AM", to: "11:00 AM", interval: 30 });
+    await test.step('a real time, then No Service in the same row → "Remove the other time first"', async () => {
+      const add = rs.card.locator("#time_row_1_1 .add__timeBtn");
+      await add.click();
+      await expect(rs.card.locator("#time_row_1_2")).toBeVisible();
+      await rs.fillSlot(1, 2, { noService: true });
+      await expect(rs.fieldErrors).toContainText(["Remove the other time first"]);
+      await expect(rs.saveButton).toBeDisabled();
+    });
+    await test.step("removing the extra No Service slot clears it; a row with only No Service is valid", async () => {
+      // Only added slots have a trash icon; the first slot is changed instead.
+      await rs.card.locator("#time_row_1_2 .delete__btn").click();
+      await expect(rs.card.locator("#days_row_1 .time-rows-box")).toHaveCount(1);
+      await expect(rs.fieldErrors).toHaveCount(0);
+      await rs.fillSlot(1, 1, { noService: true });
+      await expect(rs.fieldErrors).toHaveCount(0);
+    });
+    await test.step('a second weekly row with real times on a No Service day (Monday) → "No Service already set for these days"', async () => {
+      // As built (settingmap.js): the check is a real-time row against an all-No-Service row of the same
+      // kind (weekly / date-bound) sharing a day. Two No Service rows for the same days are not refused.
+      await rs.addRowButton.click();
+      await expect(rs.card.locator("#days_row_2")).toBeVisible();
+      await rs.pickRowDays(2, [1]);
+      await rs.fillSlot(2, 1, { from: "09:00 AM", to: "11:00 AM", interval: 30 });
+      await expect(rs.fieldErrors).toContainText(["No Service already set for these days"]);
+      await expect(rs.saveButton).toBeDisabled();
+    });
+  });
+
+  test("PM-SCH-018: an overnight window (10:00 PM → 02:00 AM) is accepted as running past midnight, not refused (as built; confirm intent) @regression @edge", async ({
+    frRouteSchedulePage: rs,
+    pickmeApi,
+  }) => {
+    const { free: routes } = await routesBySchedule(rs, pickmeApi);
+    test.skip(routes.length === 0, "Every Pick Me route has a schedule: the card has no route to offer");
+    await rs.pickRoute(routes[0].route_id);
+    await rs.pickEveryday();
+    await rs.typeTime(rs.fromInput, "10:00 PM");
+    await rs.typeTime(rs.toInput, "02:00 AM");
+    await rs.setFrequency("60");
+    await expect(rs.fieldErrors).toHaveCount(0);
+    await expect(rs.saveButton).toBeEnabled();
+  });
+});
+
+// Plan SCH-004. The Routes page's per-route menu links to Route Schedule. The
+// Route Schedule view can land on a route the user came from (it reads
+// $contextRouteId: "add-schedule" preselects the route, "trip-times" opens its
+// grid), but no controller sets $contextRouteId and the link carries no route
+// (TMSLive staging-ecs, 2026-12-05: views/routes/route.php links to
+// setting?#routeSchedule; contextRouteId appears only in
+// settings_routeschedule.php). So the link opens the plain list. Asserted as
+// built; the preselect the plan expected is a finding to confirm.
+test.describe("Route Schedule: entry from the Routes page @fr-pickme @manager", () => {
+  test.use({ pickmeRequired: false });
+  test.describe.configure({ timeout: 180_000 });
+
+  test("PM-SCH-004: each route's menu links to Route Schedule (\"View\" with a schedule, \"Set\" without); the link opens the plain list, no route preselected (as built) @regression @prod", async ({
+    page,
+    frRouteSchedulePage: rs,
+    pickmeApi,
+    appWrites,
+  }, testInfo) => {
+    await page.goto(`${baseUrl}/route`, { waitUntil: "domcontentloaded", timeout: TIMEOUTS.NAVIGATION });
+    test.skip(/\/login\b/.test(page.url()), "Not signed in");
+    await expect(page.locator(".routeitems").first()).toBeAttached({ timeout: TIMEOUTS.NAVIGATION });
+    const menuLinks = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("[id^=route__popover]")).map((el) => ({
+        routeId: Number(el.id.replace("route__popover", "")),
+        links: Array.from(el.querySelectorAll("a"))
+          .map((a) => ({ text: (a.querySelector(".txt")?.textContent || "").trim(), href: a.getAttribute("href") || "", target: a.getAttribute("target") }))
+          .filter((l) => /Route Schedule$/.test(l.text)),
+      })),
+    );
+    const routes = (await pickmeApi.createOptions()).data?.routes ?? [];
+    test.skip(routes.length === 0, "No Pick Me route");
+
+    await rs.goto(baseUrl);
+    const scheduled = (await rs.readSchedules()).map((s) => s.routeId);
+    let href = "";
+    await test.step("the menu item says View with a schedule and Set without, and opens Route Schedule in a new tab", async () => {
+      for (const route of routes) {
+        const menu = menuLinks.find((m) => m.routeId === route.route_id);
+        expect(menu, `${route.route_name} has a menu on the Routes page`).toBeDefined();
+        expect(menu!.links, route.route_name).toHaveLength(1);
+        const [link] = menu!.links;
+        expect(link.text, route.route_name).toBe(scheduled.includes(route.route_id) ? "View Route Schedule" : "Set Route Schedule");
+        expect(link.href).toMatch(/\/setting\?#routeSchedule$/);
+        expect(link.target).toBe("_blank");
+        href = link.href;
+      }
+    });
+
+    await test.step("following the link: the Route Schedule list, no card open, no route context", async () => {
+      appWrites.reset();
+      await page.goto(href, { waitUntil: "domcontentloaded", timeout: TIMEOUTS.NAVIGATION });
+      await expect(rs.pane).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+      await expect(rs.pane).not.toHaveAttribute("data-context-action", /.+/);
+      await expect(rs.pane).not.toHaveAttribute("data-context-route", /.+/);
+      await expect(rs.card).toBeHidden();
+      appWrites.expectNone();
+      testInfo.annotations.push({
+        type: "finding",
+        description: "The Routes page link carries no route and nothing sets contextRouteId, so Route Schedule never preselects the route (confirm intent).",
+      });
+    });
+  });
 });
 
 // Plan SCH-033 (server backstop). fr-schedule/validate is a pure check in
@@ -266,8 +490,9 @@ test.describe("Route Schedule: server-side check, never saved @fr-pickme @manage
     const routeIds = await page.evaluate(() => Object.keys((window as unknown as { metaData: { routes: object } }).metaData.routes).map(Number));
     const free = [PICKME_TEMP_SCHEDULE_ROUTE.routeId, ...routeIds].find((id) => routeIds.includes(id) && !scheduled.includes(id));
     test.skip(free === undefined, "Every route has a schedule: the card has no route to pick");
-    // Registered after blockedWrites' route, so it wins for this one URL; it only forwards.
-    await page.route(/\/fr-schedule\/validate\b/, (route) => route.continue());
+    // Let only the pre-flight through, inside blockedWrites' own handler: a second page.route
+    // relied on handler order and was aborted in one run (2026-12-05).
+    blockedWrites.allow(/\/fr-schedule\/validate\b/);
     appWrites.reset();
 
     await frRouteSchedulePage.openNewSchedule();
@@ -281,7 +506,14 @@ test.describe("Route Schedule: server-side check, never saved @fr-pickme @manage
       await expect(frRouteSchedulePage.saveButton).toBeEnabled();
     });
 
-    const validated = page.waitForResponse(/\/fr-schedule\/validate\b/, { timeout: TIMEOUTS.NAVIGATION });
+    // Fails at once, naming the reason, if the pre-flight is aborted instead of answered.
+    const isValidate = (r: { url(): string }) => /\/fr-schedule\/validate\b/.test(r.url());
+    const validated = Promise.race([
+      page.waitForResponse(isValidate, { timeout: TIMEOUTS.NAVIGATION }),
+      page.waitForEvent("requestfailed", { predicate: isValidate, timeout: TIMEOUTS.NAVIGATION }).then((request) => {
+        throw new Error(`fr-schedule/validate failed instead of being answered: ${request.failure()?.errorText}`);
+      }),
+    ]);
     await frRouteSchedulePage.saveButton.click();
     const answer = await (await validated).json();
     const refusal = /^Row 1, time 1: every 30 minutes is longer than this window \(20 min\), so only one departure would ever happen\./;
