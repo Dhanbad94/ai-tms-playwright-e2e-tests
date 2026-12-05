@@ -1,5 +1,6 @@
 import { Page, Locator, expect } from "@playwright/test";
-import { openSettingsTab, readScheduledRouteIds } from "./fr-settings-nav";
+import { TIMEOUTS } from "../../constants";
+import { openSettingsTab, readScheduledRouteIds, switchSettingsTab } from "./fr-settings-nav";
 
 /** Accessible-name patterns of the radios on the FR Operation Settings pane. */
 const OPTION = {
@@ -117,9 +118,36 @@ export class FrOperationSettingsPage {
     await openSettingsTab(this.page, baseUrl, this.operationSettingsTab, this.operationPane);
   }
 
+  /** Switch to Operation Settings on a /setting page that is already open (no reload). */
+  async show(): Promise<void> {
+    await switchSettingsTab(this.operationSettingsTab, this.operationPane);
+  }
+
   /** Route ids with a live Route Schedule (the page's metaData.schedules). */
   async readScheduledRouteIds(): Promise<number[]> {
     return readScheduledRouteIds(this.page);
+  }
+
+  /**
+   * WRITES: pick a Request availability radio, which saves at once
+   * (fr-operation-setting.js radioSetting → POST web/Ajax/updateGlobalSettings,
+   * key pickme_availability). Only the staging-only @crud spec calls this, and
+   * it restores the previous value in afterEach. Resolves once the server
+   * accepted it and the header reads "All changes saved".
+   */
+  async setAvailability(value: "any" | "schedule"): Promise<void> {
+    const radio = value === "any" ? this.anyTimeRadio : this.perScheduleRadio;
+    if (await radio.isChecked()) return;
+    const saved = this.page.waitForResponse(
+      (r) => /\/web\/Ajax\/updateGlobalSettings\b/.test(r.url()) && (r.request().postData() || "").includes("pickme_availability"),
+      { timeout: TIMEOUTS.NAVIGATION },
+    );
+    // The radio input is styled away behind its card label.
+    await radio.check({ force: true });
+    const body = JSON.parse(await (await saved).text());
+    if (!body?.status) throw new Error(`Request availability "${value}" was not saved: ${JSON.stringify(body).slice(0, 200)}`);
+    await expect(this.saveState).toHaveText("All changes saved");
+    await expect(radio).toBeChecked();
   }
 
   /** True when the Fixed Route pane is shown at all (false for the On-Demand pane). */

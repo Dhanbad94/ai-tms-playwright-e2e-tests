@@ -8,6 +8,7 @@
  * `<PREFIX>_MANAGER_*` credentials.
  */
 import * as dotenv from "dotenv";
+import type { ScheduleRow } from "../../../pages/FRPickMe/fr-schedule-time";
 dotenv.config({ path: ".env.local", quiet: true });
 
 export { getBaseUrl } from "../../ASAPSettings/fixtures/test-data";
@@ -66,6 +67,63 @@ export const PICKME_SETTING_VALUES = {
   availability: ["any", "schedule"],
   assignment: ["driver", "operator"],
 } as const;
+
+/**
+ * The persistent "strong" Route Schedule: test data that STAYS (never edited
+ * or deleted by a test). Created through Settings > Route Schedule by the Pick
+ * Me Manager on 2026-12-05 (staging, schedule id 183 then). Org time
+ * (Asia/Kolkata):
+ *
+ * | Days     | Windows                                                        | Trips |
+ * |----------|----------------------------------------------------------------|-------|
+ * | Mon-Fri  | 06:00-10:00 every 30 · 12:00-14:00 every 60 · 16:00-22:00 every 30 | 25 a day, first 06:00, last 22:00 |
+ * | Sat      | 08:00-14:00 every 60                                           | 7, first 08:00, last 14:00 |
+ * | Sun      | No Service                                                     | 0     |
+ *
+ * So, on most days and at most times, the route is in one of the states the
+ * Pick Me rules care about: before the first trip, between trips (two gaps on
+ * weekdays), after the last trip, or a day without trips (Sunday).
+ *
+ * Record only: tests read the live schedule (metaData.schedules) and the
+ * org-timezone time at run time and never assert these values as the truth.
+ * PM-SCH-002 notes a drift from this record as an annotation.
+ */
+export const PICKME_PERSISTENT_SCHEDULE: {
+  createdOn: string;
+  scheduleId: number;
+  routeId: number;
+  routeName: string;
+  rows: ScheduleRow[];
+} = {
+  createdOn: "2026-12-05",
+  scheduleId: 183,
+  routeId: 2499,
+  routeName: "E Block Sector 55 Market",
+  rows: [
+    {
+      days: "1,2,3,4,5",
+      times: [
+        { from: "06:00 AM", to: "10:00 AM", interval: "30" },
+        { from: "12:00 PM", to: "02:00 PM", interval: "60" },
+        { from: "04:00 PM", to: "10:00 PM", interval: "30" },
+      ],
+    },
+    { days: "6", times: [{ from: "08:00 AM", to: "02:00 PM", interval: "60" }] },
+    { days: "7", times: [{ from: "No Service", to: "", interval: "0" }] },
+  ],
+};
+
+/**
+ * The route kept WITHOUT a schedule (the "unscheduled" half of the pair) and
+ * reserved for the @crud spec's temporary schedules, which live only for one
+ * test. Any schedule found on it is treated as a leftover of a crashed run
+ * once it is older than PICKME_STALE_AFTER_MS (its newest generated trip, by
+ * ULID time). Never put a real schedule on this route.
+ */
+export const PICKME_TEMP_SCHEDULE_ROUTE = { routeId: 2500, routeName: "Lt. Vijyant Thapar Marg" } as const;
+
+/** A temporary schedule older than this is a crashed run's leftover and is swept. */
+export const PICKME_STALE_AFTER_MS = 30 * 60 * 1000;
 
 /**
  * Prefix for everything these specs create (rider names, notes, routes...).

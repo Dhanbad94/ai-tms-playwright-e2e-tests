@@ -24,6 +24,15 @@ export async function openSettingsTab(page: Page, baseUrl: string, tab: Locator,
   await expect(pane).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
 }
 
+/**
+ * Switch to another sidebar tab of a /setting page that is already open,
+ * without reloading it (Settings takes 30-45 s to load on staging).
+ */
+export async function switchSettingsTab(tab: Locator, pane: Locator): Promise<void> {
+  await tab.evaluate((el) => (el as HTMLElement).click(), undefined, { timeout: TIMEOUTS.NAVIGATION });
+  await expect(pane).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+}
+
 /** Route ids that have a live Route Schedule, from the Settings page's own data (metaData.schedules). */
 export async function readScheduledRouteIds(page: Page): Promise<number[]> {
   const ids = await page.evaluate(() => {

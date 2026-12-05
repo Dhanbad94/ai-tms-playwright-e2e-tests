@@ -112,7 +112,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `REP-`, `REP-TAB-` | Reports (Insights) page and its analytics tabs |
 | `ASAP-MODE-` | On-Demand ASAP operation mode precondition (Settings > Operation Settings) |
 | `ASAP-DASH-` | ASAP Dispatch page (/dashboard): layout, cards, driver panel, search, Map/List, tabs |
-| `PM-SET/RID/BELL/MAP/ASG/CRT/DRV/TRIP/LIFE/GRD/API/RBAC/E2E-` | Pick Me in Fixed Route mode (`tests/FRPickMe`, plan `docs/pickme-test-plan.md` section 2) |
+| `PM-SET/RID/BELL/MAP/ASG/CRT/DRV/TRIP/LIFE/GRD/API/RBAC/SCH/E2E-` | Pick Me in Fixed Route mode (`tests/FRPickMe`, plan `docs/pickme-test-plan.md` section 2; `PM-SCH` = Route Schedule) |
 | `ASAP-FORM-` | ASAP Create New Request form: fields, stops, rider, driver step, validation, Clear (never submitted) |
 | `ASAP-DISP-` | ASAP request / dispatch lifecycle on staging (`@crud`): create, notes, reject; driver steps later |
 | `NAV-MANAGE-` | "Manage" CTA navigation |

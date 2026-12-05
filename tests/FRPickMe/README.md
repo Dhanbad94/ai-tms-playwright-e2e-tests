@@ -7,9 +7,10 @@ phases, test data, known bugs) is in
 [docs/pickme-test-plan.md](../../docs/pickme-test-plan.md).
 
 **Status:** P0 (discovery + foundation, read-only) and the read-only /
-validation part of Route Schedule done on 2026-12-04. The org now has routes,
-on-demand stops, shuttles and Pick Me on; it still has no Route Schedule and
-no drivers (see "Test data still needed").
+validation part of Route Schedule done on 2026-12-04. On 2026-12-05 the
+persistent Route Schedule was created (test data that stays, see below) and
+the data-changing Route Schedule cases (mode M, user-approved, staging only)
+were added. The org still has no drivers (see "Test data still needed").
 
 ## Rules for this folder
 
@@ -44,11 +45,11 @@ no drivers (see "Test data still needed").
 | Routes | 2: **E Block Sector 55 Market** (2499) and **Lt. Vijyant Thapar Marg** (2500) |
 | On-demand (Pick Me) stops | E Block Sector 55 Market: Sector 57/58 Chowk, Block C · Lt. Vijyant Thapar Marg: Block B, Noida Sector 3, Udyog Marg Bridge |
 | Standard stops | Lt. Vijyant Thapar Marg: H51, Block A · Sector 15A · Noida Sector-15. E Block Sector 55 Market: not read yet |
-| Route Schedules | **None** ("No Route Schedule Added"), so both routes are "unscheduled" |
+| Route Schedules | Since 2026-12-05: **one, on E Block Sector 55 Market** (the persistent schedule below). Lt. Vijyant Thapar Marg stays **unscheduled** (and is the only route the @crud spec puts temporary schedules on) |
 | Shuttles | Digital Shuttle- 1 (15 seats) and Digital Shuttle- 2 (12 seats), both on E Block Sector 55 Market, no driver. None on Lt. Vijyant Thapar Marg |
 | Pick Me settings | Pick Me Requests on · Request availability "Any time" · Driver Assignment "Driver Self-Assignment" · "2 routes have no schedule" |
 | Dashboard Pick Me UI | On (`metaData.pickme_create = true`): bell, Active / History, Create Pick Me Request |
-| Availability | `pickmeAvailability`: open, no message, for both routes (no schedule = never refused) |
+| Availability | `pickmeAvailability`: Lt. Vijyant Thapar Marg always open (no schedule = never refused); E Block Sector 55 Market follows its schedule (PM-SCH-021) |
 | Requests | 0 today, 0 in history |
 | Signed out | the `pickme*` endpoints redirect (307) to `/login` |
 | Operator | Live tracking, Replay, Reports in the menu; `/setting` redirects to `/dashboard` |
@@ -83,6 +84,16 @@ requests. They are POSTs, so they are not called directly.
   `blockedWrites.expectNone()`: nothing was even tried.
 - `frSettingsPage`, `frDashboardPage`, `frRouteSchedulePage` (comes with
   `blockedWrites`), `pickmeApi` (page objects in `pages/FRPickMe/`).
+- `frScheduleEditor` (@crud spec only): the Route Schedule page object
+  WITHOUT the save / delete block. It comes with `scheduleWrites`, which
+  records the writes made on purpose (save, delete, validate, settings), so a
+  Cancel path can prove nothing was sent, and still aborts reorder, every
+  Trip Times trip edit and Create Pick Me Request.
+- `pages/FRPickMe/fr-schedule-time.ts`: pure helpers. Expands a saved
+  schedule into departures the way TMSLive does, reads "now" in the org
+  timezone, and works out what availability should answer
+  (`expectedAvailability`). It returns "uncertain" within 3 min of a
+  departure and near midnight.
 
 Credentials: `<PREFIX>_PICKME_MANAGER_EMAIL/PASSWORD` and
 `<PREFIX>_PICKME_OPERATOR_EMAIL/PASSWORD` (only `STAGING_` exists). Never the
@@ -93,10 +104,13 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Phase | Spec | Tests |
 |---|---|---|
 | P0 | `pickme-foundation.spec.ts` | PM-SET-001/004/010/011, PM-RBAC-001/002/003, PM-BELL-005/012, PM-API-001/003/005/008/009 (all `@prod`, read-only) |
-| P0 (Route Schedule) | `pickme-route-schedule.spec.ts` | PM-SCH-001/020/021/022 (`@prod`, read-only); PM-SCH-010/011/012/013 (form validation, never saved, staging only) |
+| P0 (Route Schedule) | `pickme-route-schedule.spec.ts` | PM-SCH-001/002/020/021/022 (`@prod`, read-only); PM-SCH-010/011/012/013 (form validation, never saved, staging only); PM-SCH-033 (server check, only `fr-schedule/validate` let through, staging only) |
+| Route Schedule (data) | `pickme-route-schedule-crud.spec.ts` | PM-SCH-030/019/032, 031, 041, 042, 043, 044, 040/046 (`@crud`, staging only, serial, temporary schedules on Lt. Vijyant Thapar Marg, restore proven after each test) |
 
-Last run (staging, 2026-12-05, `tests/FRPickMe`, 2 workers, no retries): 21
-passed, 1 skipped (PM-SCH-021: the org has no Route Schedule), 9.3 min. PM-BELL-005
+Last run (staging, 2026-12-05, no retries): read-only (`--grep-invert @crud`, 2
+workers) 24 passed; PM-SCH-020 / 021 passed in a rerun after their trip reads were made
+parallel (the first run hit the 90 s timeout on slow staging). `@crud` (1 worker) 7
+passed, 12.6 min, every test ending with its "restored" proof. PM-BELL-005
 and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
 `pickmeCreateOptions` 10-15 s), so page loads and controls that wait on them use
 `TIMEOUTS.NAVIGATION`.
@@ -113,13 +127,13 @@ and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
 ## Test data still needed
 
 Done since P0: Pick Me UI on, 2 routes with on-demand and standard stops,
-2 shuttles. Still missing, named with the `QA-PM-` prefix and created by the
+2 shuttles, and the persistent Route Schedule on one route (2026-12-05, see
+below). Still missing, named with the `QA-PM-` prefix and created by the
 Pick Me **Manager** unless noted:
 
 | # | What | Why | Side effects / limits (TMSLive source) |
 |---|---|---|---|
-| 1 | A Route Schedule on **one** route only (e.g. E Block Sector 55 Market), trips across the day | SCH-002 / 021, the scheduled vs unscheduled pair for the rider (P7) and availability phases | None found (no SMS / mail in `Fr_Schedule`). Generates `fr_trips` |
-| 2 | 2–3 drivers, one assigned to a shuttle | Assign / reject / driver phases (P3, P5, P9) | **Sends an SMS (or WhatsApp) welcome to the driver's phone** (`Ajax::AddUser`); needs safe phone numbers |
+| 2 | 2–3 drivers, one assigned to a shuttle (the user is adding them) | Assign / reject / driver phases (P3, P5, P9) | **Sends an SMS (or WhatsApp) welcome to the driver's phone** (`Ajax::AddUser`); needs safe phone numbers |
 | 3 | A shuttle on Lt. Vijyant Thapar Marg (optional) | per-route assignment cases | Uses a licence seat (`max_digital_shuttle`) |
 
 Also needed from the team: driver API credentials (P9), a safe phone number
@@ -128,21 +142,166 @@ for rider / operator create SMS (P3/P4), the rider web URL and route link
 `pickme-action`, expiry sweep, rider cancel, `pick-me-availability`, settings
 enforcement, `created_by`, `PICKME_OPERATOR_SECRET`).
 
-## Route Schedule cases that change data (proposal, not implemented)
+## The persistent Route Schedule (test data, stays)
 
-Plan section 2.14, mode **M**. Staging only, serial project, each case cleans
-up in the same test (`finally`), and only after approval:
+Created 2026-12-05 at about 07:56 IST through Settings > Route Schedule >
++ Create Schedule, by the Pick Me Manager, the way a user would (staging
+schedule id 183, `model = 1`, trips generated in the same save). Recorded as
+`PICKME_PERSISTENT_SCHEDULE` in `fixtures/pickme-test-data.ts`. **No test
+edits or deletes it**; the @crud spec proves after every test that it is
+byte-for-byte unchanged.
 
-| Cases | What the test does | Cleanup | Risk to the user's data |
+Route **E Block Sector 55 Market** (2499) only. Org time (Asia/Kolkata):
+
+| Days | Windows (From – To, every) | Trips a day | First / last |
 |---|---|---|---|
-| SCH-030 / 031 / 032 | Create a schedule on a route that has none, edit it, delete it (Cancel path first) | Delete via the confirmation; check the empty state again | If cleanup fails, a schedule stays and the route turns "scheduled": riders may be told "No more trips" / "opens at". Never runs on a route that already had a schedule |
-| SCH-033 | Send a clash the client misses to `fr-schedule/validate` | Nothing saved, if validate is a pure check (to confirm) | Low; treated as M until a dev confirms validate writes nothing |
-| SCH-040 – 045 | Temporary schedule placed relative to "now" in org time (first trip now + 15 min, last trip now − 20 min, two trips, other days only, tomorrow only, overnight) and read availability | Delete the schedule; generated `fr_trips` go with it (to confirm) | As above, plus live trips may show to riders and drivers for a few minutes |
-| SCH-040 (setting) | Switch Request availability Any time → As per Route Schedule, and back | Restore the saved value in `finally` | The radios save on change: while the test runs, real riders are held to the schedule |
-| SCH-047 | Skip a trip that holds a booked Pick Me rider | Cancel the request, restore the trip | Needs a request (SMS to a safe phone) and a driver |
-| SCH-048 | Turn Pick Me off and read availability | Turn it back on | Riders can't ask for a pickup while it runs; blocked until enforcement is confirmed |
+| Mon–Fri | 06:00 AM – 10:00 AM, 30 min · 12:00 PM – 02:00 PM, 60 min · 04:00 PM – 10:00 PM, 30 min | 25 | 06:00 AM / 10:00 PM |
+| Sat | 08:00 AM – 02:00 PM, 60 min | 7 | 08:00 AM / 02:00 PM |
+| Sun | No Service | 0 | — |
+
+Why it is "strong": on most days and at most times the route is in one of
+the states the Pick Me rules care about, so the read-only tests always have
+something to check.
+- **Before the first trip:** weekdays before 06:00, Saturday before 08:00.
+  "Pick Me opens at …" with "As per Route Schedule", open with "Any time".
+- **Between trips:** gaps of 2 hours on weekdays (10:00–12:00 and
+  14:00–16:00), with no gap rule, so the route is open.
+- **After the last trip:** weekdays after 22:00 and Saturday after 14:00.
+  Closed with "No more trips on this route today" (L16), whatever the setting.
+- **A day without trips:** Sunday. Closed all day (L16), and the card shows a
+  "No Service" row.
+
+It covers several windows and frequencies (30 and 60 min), a first and a
+last trip, weekdays vs Saturday vs a No Service day, and the card's
+multi-slot and multi-row layout (PM-SCH-002).
+
+Tests never hardcode these clock times. PM-SCH-021 expands the **live**
+schedule (`metaData.schedules`), takes "now" from the server
+(`pickmeRequests.server_time` in the org timezone) and works out the expected
+answer. Within 3 minutes of a departure it accepts either documented answer.
+PM-SCH-002 adds an annotation if the live schedule drifts from the record.
+
+**Lt. Vijyant Thapar Marg** (2500) stays **unscheduled**: it is the
+unscheduled half of the pair (PM-SCH-020), and the only route the @crud spec
+puts temporary schedules on. Don't put a real schedule on it.
+
+Side effects checked in the TMSLive source before saving (none reach a
+person):
+- Save (`Ajax::updateRouteSchedule`) writes `route_schedules`, `rs_timings`
+  and `stop_schedules` (`Schedule_model::insert_stop_schedules`). It then
+  generates `fr_trips` and `fr_trip_stops` (`Fr_Daywise_Model::generateForSchedule`).
+- Delete (`Ajax::routeScheduleStatus`, action 3) soft-deletes the schedule.
+- `fr-schedule/validate` is a pure check (`Fr_Schedule_Rules::validateRows`).
+- Request availability (`updateGlobalSettings`, `pickme_availability`) only
+  stores the value.
+- None of these paths sends SMS, email, push or a socket event, and no CI hook
+  does either. Trips are visible to riders and drivers in their apps; the org
+  has no drivers.
+
+## Route Schedule cases that change data (`pickme-route-schedule-crud.spec.ts`)
+
+Plan section 2.14, mode **M**, approved by the user on 2026-12-05. Staging
+only (skipped elsewhere), `@crud` (never `@prod`), and
+`test.describe.configure({ mode: "serial", retries: 0 })`. Run it alone with
+`PW_WORKERS=1` (see Run) so no read-only spec reads availability while a
+temporary schedule exists. The read-only availability tests also guard
+against that themselves: they read each route's generated trips before and
+after the answers, and skip if a schedule changed mid-read.
+
+| Test | What it does |
+|---|---|
+| PM-SCH-030 / 019 / 032 | Discard on a filled card sends nothing. Save creates the schedule (`model 1`), opens Trip Times on its route and generates exactly the expected trips. The card prints what was saved. With every route scheduled, **+ Add Schedule** says "Please create a new route first". Delete: CANCEL keeps it and sends nothing; DELETE removes it, and the route is open again |
+| PM-SCH-031 | Edit: add a window. The same schedule id is updated, and the card and trips follow. Clear All on an edit puts the saved values back; Discard sends nothing |
+| PM-SCH-041 | Last trip of the day 20 min ago → closed "No more trips on this route today", in the API and under the stop field of Create Pick Me Request (never submitted) |
+| PM-SCH-042 | Between two trips (now − 30 min and now + 30 min) → open, no message |
+| PM-SCH-043 | Trips on the other six weekdays only → closed (L16) today |
+| PM-SCH-044 | Specific Date = tomorrow (org date) → the card names the date, two date trips; closed (L16) today |
+| PM-SCH-040 / 046 | First trip at now + 20 min. With "Any time" → open. Switch to "As per Route Schedule" → closed "Pick Me opens at <h:mm A>" in org time, in the API and in the panel while the browser runs in America/New_York. Switch back → open |
+| PM-SCH-033 (in `pickme-route-schedule.spec.ts`) | A row the page accepts but the server refuses (every 30 min in a 20-min window). The validate pre-flight stops it and the From / To boxes are highlighted. Only `fr-schedule/validate` is let through; the save is never sent |
+
+Times are placed relative to "now" in org time, read from the server just
+before filling. A case skips when its window would cross midnight.
+
+**Which route, and why:** temporary schedules go on **Lt. Vijyant Thapar
+Marg**, the route without a persistent schedule. No dedicated `QA-PM` route
+was created. A route needs stops and a path drawn on the map, and every route
+shows up for riders in the rider app; its create / delete side effects were
+not reviewed in the source. One reserved route that already exists has fewer
+moving parts. The app allows **one schedule per route** ("route_exist"), so
+nothing else can share the route while a test runs.
+
+**Naming:** the card has no name field. `schedule_name` is a hidden input,
+and the staging table has no such column (it is missing from the list
+response). So a temporary schedule can't be called `QA-PM-<timestamp>-<worker>`;
+it is known by its route. Its age comes from its trips: `fr_trips.uid` is a
+ULID, whose first 10 characters encode the creation time.
+
+**Cleanup and restore (afterEach, so it also runs on failure):**
+1. Remove the temporary schedule, if one is left:
+   - **First empty its trips.** Edit every row to "No Service" and save; the
+     save deletes every trip the schedule no longer produces. Check that
+     `fr-schedule/grouped` shows none.
+   - **Then delete it** via the confirmation dialog.
+   Deleting alone would leave the trips behind (see Findings). Trips of a
+   deleted schedule could keep the route "scheduled" for the rider API, and
+   no UI can remove them.
+2. In `finally`, put Request availability back to the value read before the
+   test.
+3. **Proof**, after a fresh load:
+   - no schedule and no generated trip on the temporary route;
+   - the persistent schedule unchanged (same id, route and saved JSON);
+   - Request availability and Pick Me Requests as before;
+   - `pickmeAvailability` for the temporary route open with no message.
+   The proof is a test step with soft assertions, so a failed restore fails
+   the test, and the "restored" annotation records the result.
+
+**Stale sweep (beforeEach):** a schedule already on the temporary route is a
+crashed run's leftover when its newest trip (by ULID time) is more than
+30 min old, or it has no trip. It is emptied and deleted the same way, with
+its JSON in a "stale sweep" annotation. A younger one means another run is
+using the route, and the test skips.
+
+Never touched: the persistent schedule, any other route, reorder, Trip Times
+trip edits. Create Pick Me Request stays blocked (`scheduleWrites`), and the
+Pick Me switch is never changed.
+
+**Still blocked (listed, not implemented):**
+
+| Case | Why |
+|---|---|
+| SCH-047 | Guard on a trip that holds a booked Pick Me rider: needs a Pick Me request (sends an SMS; needs a safe phone number) and a driver |
+| SCH-048 | Pick Me off → "not available right now": needs the developers to confirm the rider API enforces `pickme_enabled` |
+| SCH-045 | Overnight trip (departure past 24:00) and a request at 00:10: needs a run between 00:00 and 00:30 org time; the rules are unit-tested by dev (B1 / B2) |
+| SCH-018 | Overnight window accepted as running past midnight: confirm intent first |
+| SCH-004 | Routes page "Set Route Schedule": a read case, not done yet |
+| SCH-014 – 017 | More client-validation (V) cases: not done yet |
 
 ## Findings to confirm with the developers (2026-12-04, staging)
+
+Added 2026-12-05 (Route Schedule writes, TMSLive source + staging):
+
+- **Deleting a schedule leaves its trips.** `routeScheduleStatus` only
+  soft-deletes `route_schedules`; the `fr_trips` / `fr_trip_stops` rows stay
+  ("a deleted schedule's trips are not deleted with it", Fr_Daywise_Model).
+  TMSLive's own readers join `route_schedules` and skip them. Does the rider
+  API's availability query (`pickMeWindow` / `pickMeDayIsOver`, not in this
+  repo) do the same? If not, a deleted schedule keeps refusing requests on its
+  route forever. The @crud spec avoids finding out the hard way by emptying
+  the trips (edit to "No Service") before every delete.
+- **Deleting the last schedule keeps `stop_schedules`.** `routeScheduleStatus`
+  calls `delete_stop_schedules()` only inside `if ($schedules != null)`, that
+  is, only when another schedule is still live. Deleting the org's only
+  schedule leaves its legacy stop schedules behind. Not reached here: the
+  persistent schedule always remains.
+- **The page misses one server rule.** "Every 30 min" in a 20-min window
+  passes the page's checks (Save enabled). The validate pre-flight refuses it
+  and the boxes are highlighted (PM-SCH-033). Low impact: the backstop works.
+- **No `schedule_name` column on staging.** The card's name input is hidden
+  and the list response has no `schedule_name`, so schedules can't carry a
+  test name.
+- **Settings sends Trip Times reads over POST on every load** once a schedule
+  exists (`fr-schedule/flags`, `fr-schedule/grouped`). The read-only guards
+  now treat them as background reads.
 
 - **"25:00" becomes 01:00 AM.** The Route Schedule time fields use a
   timepicker that rewrites loose input before the page checks it: "9 o'clock"
@@ -168,5 +327,8 @@ up in the same test (`finally`), and only after approval:
 
 ```bash
 # staging only; --no-deps skips tests/auth.setup.ts (ASAP org login), which Pick Me doesn't use
-npx playwright test tests/FRPickMe --project=chromium --no-deps
+# read-only and form tests (2 workers at most on shared staging)
+PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --grep-invert @crud
+# then the Route Schedule writes, alone and one at a time
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 ```

@@ -16,6 +16,10 @@ import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-
  *   Pick Me UI. Settings, roles and endpoint tests that make sense with Pick Me
  *   off set it to false.
  * - `frSettingsPage`, `frDashboardPage`, `pickmeApi`: page objects / API client.
+ * - `frRouteSchedulePage`: Route Schedule with every save blocked (`blockedWrites`).
+ * - `frScheduleEditor`: Route Schedule that CAN save and delete (staging-only
+ *   @crud spec); `scheduleWrites` records those writes and still blocks
+ *   reorder, trip edits and Create Pick Me Request.
  * - `appWrites`: records the page's non-GET/HEAD requests and uncaught page
  *   errors, so a read-only (@prod) test can PROVE it changed nothing:
  *   `appWrites.reset()` before the actions, `appWrites.expectNone()` after.
@@ -37,6 +41,9 @@ import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-
  * - mapUseLogs: map usage logging; getUserMata, checkUpdates: reads over POST
  * - routeReset: dashboard housekeeping any visitor's page sends
  * - jsErrorLog: the app's own JS error reporting (errors still surface as page errors)
+ * - fr-schedule/grouped, /timetable, /flags: Trip Times reads over POST
+ *   (Fr_Schedule controller, no write). Settings sends them on every load once
+ *   the org has a Route Schedule (seen 2026-12-05).
  *
  * Requests sent from inside an iframe are not counted either: Settings embeds
  * the Rider App preview (fr-rider-setting.php #contentFrame), which signs in as
@@ -46,7 +53,7 @@ import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-
  * embedded app's own load traffic; writes from the page itself are still caught.
  */
 const BACKGROUND_REQUESTS =
-  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog/;
+  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog|\/fr-schedule\/(grouped|timetable|flags)\b/;
 
 /** True for a request sent by an iframe (not the page's main frame). */
 function fromChildFrame(request: Request): boolean {
@@ -86,16 +93,40 @@ export type AppWrites = {
  * Endpoints that save something from the pages these specs open: Route
  * Schedule save / pre-flight / delete / reorder / trip edits, and the operator's
  * Create Pick Me Request. `blockedWrites` aborts them so a form test can never
- * save, even by mistake, and counts every attempt.
+ * save, even by mistake, and counts every attempt. The Trip Times reads
+ * (fr-schedule/grouped, /timetable, /flags) pass: the page loads them itself.
  */
 const BLOCKED_WRITE_ENDPOINTS =
-  /\/web\/Ajax\/(updateRouteSchedule|routeScheduleStatus|sortSchedules)\b|\/fr-schedule\/|\/web\/dashboard\/pickmeCreateRequest\b/;
+  /\/web\/Ajax\/(updateRouteSchedule|routeScheduleStatus|sortSchedules)\b|\/fr-schedule\/(?!(grouped|timetable|flags)\b)[A-Za-z]+|\/web\/dashboard\/pickmeCreateRequest\b/;
 
 export type BlockedWrites = {
   /** Paths of the blocked attempts so far. */
   attempts(): string[];
   /** Fails the test if anything tried to save. */
   expectNone(): void;
+};
+
+/**
+ * For the staging-only @crud schedule spec (`frScheduleEditor`): what stays
+ * blocked while the page is allowed to save and delete schedules. Reorder
+ * (sortSchedules), every Trip Times trip edit under fr-schedule/ (only the
+ * reads grouped / timetable / flags and the validate pre-flight pass), and the
+ * operator's Create Pick Me Request, which texts a rider.
+ */
+const EDITOR_BLOCKED_ENDPOINTS =
+  /\/web\/Ajax\/sortSchedules\b|\/fr-schedule\/(?!(validate|grouped|timetable|flags)\b)[A-Za-z]+|\/web\/dashboard\/pickmeCreateRequest\b/;
+
+/** Writes the @crud schedule spec makes on purpose, recorded so a Cancel path can prove nothing was sent. */
+const EDITOR_WRITES = /\/web\/Ajax\/(updateRouteSchedule|routeScheduleStatus|updateGlobalSettings)\b|\/fr-schedule\/validate\b/;
+
+export type ScheduleWrites = {
+  /** "POST /web/Ajax/updateRouteSchedule"... sent since the last reset. */
+  sent(): string[];
+  reset(): void;
+  /** Blocked attempts (reorder, trip edits, create request). */
+  blocked(): string[];
+  /** Fails the test if anything blocked was attempted. */
+  expectNoneBlocked(): void;
 };
 
 export type FrPickmeOrg = {
@@ -112,6 +143,8 @@ type PickmeTestFixtures = {
   appWrites: AppWrites;
   blockedWrites: BlockedWrites;
   frRouteSchedulePage: FrRouteSchedulePage;
+  scheduleWrites: ScheduleWrites;
+  frScheduleEditor: FrRouteSchedulePage;
   frSettingsPage: FrOperationSettingsPage;
   frDashboardPage: FrDashboardPage;
   pickmeApi: PickmeApi;
@@ -156,6 +189,33 @@ export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
 
   frRouteSchedulePage: async ({ page, blockedWrites }, use) => {
     void blockedWrites; // dependency only: the save endpoints are blocked before the page object exists
+    await use(new FrRouteSchedulePage(page));
+  },
+
+  scheduleWrites: async ({ page }, use) => {
+    let sent: string[] = [];
+    const blocked: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && EDITOR_WRITES.test(request.url())) sent.push(`POST ${new URL(request.url()).pathname}`);
+    });
+    await page.route(EDITOR_BLOCKED_ENDPOINTS, (route) => {
+      blocked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+      return route.abort("blockedbyclient");
+    });
+    await use({
+      sent: () => [...sent],
+      reset: () => {
+        sent = [];
+      },
+      blocked: () => [...blocked],
+      expectNoneBlocked: () => expect(blocked, "reorder / trip edit / create request attempts (blocked)").toEqual([]),
+    });
+  },
+
+  // Saves and deletes for real: only the staging-only @crud spec uses it, on
+  // the reserved temporary-schedule route. Never together with frRouteSchedulePage.
+  frScheduleEditor: async ({ page, scheduleWrites }, use) => {
+    void scheduleWrites; // dependency only: reorder / trip edits / create request are blocked first
     await use(new FrRouteSchedulePage(page));
   },
 
