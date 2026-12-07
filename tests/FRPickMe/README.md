@@ -731,6 +731,21 @@ own on the route through the driver API.
 - **Cleanup:** the test answers its own rider (picked up). afterEach marks any rider still on the run as no-show, sends one that isn't on the run back to the queue, ends the trip and cancels the rest. A rider marked no-show keeps status `accepted` with a pickup mark: that counts as closed (History "No-show").
 - **Shared drivers:** the Pick Me specs share the two automation drivers. A second driver-API login ends the first one's trip, so never run two driver specs at the same time, in this repo or another worktree.
 
+## The operator's view of a running trip (`pickme-trip-refresh.spec.ts`, `pickme-trip-skip.spec.ts`)
+
+Both use route 2500 and its on-demand stop 18617 "Udyog Marg Bridge". The request comes from the rider API with no phone, and the automation driver accepts it, starts the trip, picks the rider up and ends the trip through the driver API.
+
+| Test | What | Staging (2026-12-07, 2 runs) |
+|---|---|---|
+| PM-TRIP-005 | The request's map card is open (from the shuttle's Pick Me line) and the driver starts the trip. Within 30 s of Start Trip the line says "Heading to pickup" and the card no longer says the pickup joins when the trip starts. The 30 s `runFor` cache never shows an old run | passes (the operator saw the trip 2.1 s after Start Trip) |
+| PM-TRIP-004 | A temporary schedule on route 2500, then the last stop 18618 "Noida Sector-15" is skipped on the rider's trip (Trip Times, `fr-schedule/trip/stop`). The shuttle card ("View shuttle" on the request card) shows "SKIPPED THIS TRIP (1)" and "Noida Sector-15 · planned time". The map label says "SKIPPED · time" before any departure, "WILL SKIP" while the shuttle is before the stop, and "SKIPPED · time" once it has left the last stop it serves | passes |
+
+- **Why the last stop:** WILL SKIP shows only while the shuttle's next stop comes before the skipped one. A departure from the origin (seq 0) doesn't count as progress, so the test leaves B-78 and H51 Block A first.
+- **Skip guard:** the trip guards refuse to skip a stop with an open Pick Me request on that trip. That's why 18618 is skipped, not the rider's stop.
+- **Leaving the last served stop:** `driveTo` with a stop that isn't on its list leaves every stop and then throws "is not on the run". The test expects that error. A small "depart" helper in `pickme-driver-api.ts` would be cleaner, but changing that file needs approval.
+- **Not checked:** whether the base route line is redrawn (a Google Maps line with no test hook).
+- **Cleanup (TRIP-004):** the rider is answered or cancelled and read back, the skip is undone, the schedule is emptied and deleted, and the route is shown to have no schedule and no trips ("restored" annotation). The helpers are copies from `pickme-booked-guards.spec.ts`.
+
 ## Run
 
 ```bash
@@ -740,7 +755,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
