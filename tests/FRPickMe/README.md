@@ -255,7 +255,7 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   so each pin is compared with the server's open requests at that stop.
 
 - Map selection (`pickme-map-selection.spec.ts`, 2026-12-07): PM-MAP-004
-  passed locally and in 4 CI runs; PM-MAP-007 (keyboard) passed in CI. In
+  passed locally and in 5 CI runs; PM-MAP-007 (keyboard) passed in 2. In
   CI no shuttle gets a map position (the left list has them, `markerArray`
   has none), so PM-MAP-005's ring is not checked there; locally the
   shuttles are drawn but the driver secrets are CI-only.
