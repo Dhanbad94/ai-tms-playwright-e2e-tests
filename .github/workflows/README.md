@@ -6,7 +6,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 | Workflow | Trigger | Purpose | Schedule |
 |----------|---------|---------|----------|
-| [playwright.yml](#playwrightyml) | Push to main, PR, Manual | Runs Playwright tests on code changes | On push/PR to main |
+| [playwright.yml](#playwrightyml) | Push to main, PR, Manual | Tests what a PR changed (smoke on push to main) | On push/PR to main |
 | [scheduled-staging.yml](#scheduled-stagingyml) | Scheduled, Manual | Automated testing on staging environment | Daily smoke (6 AM UTC), Regression (Tue/Thu 8 AM UTC) |
 | [scheduled-pickme-staging.yml](#scheduled-pickme-stagingyml) | Scheduled, Manual | Pick Me (Fixed Route) on staging, one worker, no retries | Tue/Thu 11:30 AM UTC (17:00 IST) |
 | [scheduled-full.yml](#scheduled-fullyml) | Scheduled, Manual | Full multi-browser test suite | Saturday 5 AM UTC |
@@ -27,10 +27,12 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
   - Push to `main` branch
   - Pull requests to `main` branch
   - Manual dispatch with environment/test type selection
-- **What it does**:
-  - Runs full test suite or filtered tests (smoke/regression/critical)
-  - Tests can target specific environments (staging/preproduction/production)
+- **What it does** (chromium only; the `select` job decides, `.github/scripts/select_pr_tests.sh`):
+  - **Pull request**: the whole folder of each test suite the PR touches; `@smoke` across all suites when shared code changes (config, fixtures, helpers, utils, constants, package files, auth setup); **no browser tests** when only docs, workflows or Pick Me change (Pick Me runs in `scheduled-pickme-staging.yml`). Typecheck still runs on every PR.
+  - **Push to main**: `@smoke`. The full suite runs on the schedules.
+  - **Manual run**: everything, or the chosen `test_type` tag, on the chosen environment
   - Generates test reports
+  - Why: the full suite on every PR took up to 3 h 15 min of runner time per run and used most of the account's Actions minutes (December 2026)
 - **Configuration**: 
   - `environment`: staging, preproduction, production (default: staging)
   - `test_type`: all, smoke, regression, critical (default: all)
