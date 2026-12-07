@@ -593,6 +593,36 @@ logged outside the page because the move reloads it.
 Validated on route 2499 (Monday 13:07 IST): 2/2 twice; afterwards no open
 requests, no held shuttles, Shuttle- 1 back on Lt. Vijyant Thapar Marg.
 
+## Guards: an on-demand stop a rider waits at stays (`pickme-guards-route.spec.ts`)
+
+Plan PM-GRD-003. While a rider waits at an on-demand stop, the dashboard
+refuses to drop it from its route (Edit Route) or move it (Stops page):
+TMSLive `Route::saveRoute` → `Pickme_Guard_Model::strandedByRouteEdit` /
+`strandedByStopEdit`, checked before anything is written. Page objects:
+`FrRouteEditPage` / `FrStopsPage` (`pages/FRPickMe/fr-route-edit.page.ts`).
+`@crud`, staging, serial.
+
+| Test | What |
+|---|---|
+| PM-GRD-003 | Edit Route, pending request: Remove Stop + Update Route → code 203, the exact reason, `pickme_block` (1 needs a driver), the "Riders are waiting here" modal; reloaded, the stop is still on the route |
+| PM-GRD-003 | Stops page, accepted request: the page's own save with the stop moved ~110 m → refused ("move it or change its type", 1 waiting for its trip); the stop has not moved |
+
+- Route **2500** and its on-demand stop 18615 (Block B, Noida Sector 3): no
+  schedule, so a save regenerates no trips, and it takes requests at any
+  time. A save on route 2499 would ask "This route has a schedule. Updating
+  it will also update its trips", so 2499 is never used here.
+- Safety net: each test first captures the exact save the page would send
+  with nothing changed (blocked; nothing saved). If the guard ever let the
+  change through, `afterEach` posts that capture again and the test fails.
+- Removing a stop next to a custom-drawn segment first shows "Custom Segment
+  Warning" (page only); the page object continues past it. Update Route does
+  nothing while the map is still working out the route, so the page object
+  presses it until the save is sent.
+- Checked while writing it: the Stops page posts the stop's own `type`
+  (pick-up / drop-off mode), not the route's on-demand flag, so an unchanged
+  Stops-page save is not refused (no false block).
+- Validated on staging 2026-12-07 14:20 IST: 2/2 twice in a row.
+
 ## Run
 
 ```bash
@@ -602,7 +632,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps

@@ -214,7 +214,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 |---|---|---|---|---|
 | GRD-001 | N | Change the shuttle of a driver holding a waiting / on-trip rider → refused, modal lists the stops (need driver / waiting trip / on trip) | @crud | ⛔ blocked: needs a held rider on a driver and changing that driver's shuttle (editing drivers is not allowed) |
 | GRD-002 | N | Delete or block that driver (web and admin) → refused with the message | @crud | ⛔ blocked: deleting / blocking a driver (not allowed) |
-| GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | ⛔ blocked: needs an Active request and an edit of the route's stops (route edits not approved) |
+| GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | 🟢 built: `pickme-guards-route.spec.ts` on route 2500 (no schedule): Edit Route remove (pending, modal) and Stops page move (accepted); each test captures the unchanged save first and re-posts it if a change ever goes through |
 | GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | ⛔ blocked: needs a request booked on a schedule trip and a Trip Times trip edit (see SCH-047) |
 | GRD-005 | P | The same edits with no held rider (only pending ones) → allowed | @crud | ⛔ blocked: the allowed edits are driver / shuttle changes (editing drivers is not allowed) |
 | GRD-006 | E | Pending-only requests never block a driver change | @crud | ⛔ blocked: same as GRD-005 |
