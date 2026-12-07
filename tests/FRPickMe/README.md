@@ -706,6 +706,24 @@ TMSLive `Route::saveRoute` → `Pickme_Guard_Model::strandedByRouteEdit` /
   Stops-page save is not refused (no false block).
 - Validated on staging 2026-12-07 14:20 IST: 2/2 twice in a row.
 
+## Assigning a driver who is already on a trip (`pickme-midtrip.spec.ts`)
+
+Route 2500 "Lt. Vijyant Thapar Marg" (no schedule, open at any time) and its
+on-demand stop 18617 "Udyog Marg Bridge", between 18616 "Sector 15A" and
+18618 "Noida Sector-15" on the run. Requests come from the rider API with no
+phone, so nobody is texted. The automation driver REALLY starts a trip of its
+own on the route through the driver API.
+
+| Test | What | Staging (2026-12-07, 2 runs) |
+|---|---|---|
+| PM-ASG-009 | The driver is at Sector 15A. The operator assigns them: the card goes straight to "Heading to pickup", the same run now has 18617 in route order (resume-trip), and the driver picks the rider up. Then "Picked up · time" and History "Trip completed" | passes |
+| PM-ASG-010 | The driver has driven past 18617 (arrived at Noida Sector-15). The operator assigns them: must not answer "Driver assigned" while 18617 stays off their trip | `test.fail`: answers 200 "Driver assigned", stop not added, and the Assign list shows no "already passed this stop" note. Card d7c35b87 |
+
+- **Run order:** the driver API's stop list also has the route's on-demand stops the run doesn't serve (`seq` -1). A stop added mid-run keeps `is_included` "0" but gets a `seq`, so `servedStops()` filters by `seq`.
+- **Repeats are safe:** run-stop-progress keeps the first arrived / departed value, so `driveTo` can replay a run from its start.
+- **Cleanup:** the test answers its own rider (picked up). afterEach marks any rider still on the run as no-show, sends one that isn't on the run back to the queue, ends the trip and cancels the rest. A rider marked no-show keeps status `accepted` with a pickup mark: that counts as closed (History "No-show").
+- **Shared drivers:** the Pick Me specs share the two automation drivers. A second driver-API login ends the first one's trip, so never run two driver specs at the same time, in this repo or another worktree.
+
 ## Run
 
 ```bash
@@ -715,7 +733,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
