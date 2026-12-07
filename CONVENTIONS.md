@@ -76,6 +76,7 @@ Tags actually in use (grep `tests/**/*.spec.ts` for the current source of truth)
 | `@crud` | mutates data — never add `@prod` to a `@crud` test |
 | `@negative` | invalid-input / error-path tests |
 | `@edge` | boundary / unusual-input cases: max lengths, special characters, state after reload |
+| `@security` | checks that input can't be abused: markup shown as text, forged or missing tokens refused, CSRF (never an exploit, only harmless markers) |
 | `@e2e` | multi-step journeys spanning more than one page object |
 | `@manager`, `@operator` | which role the test logs in as |
 | `@asap`, `@asap-mode`, `@fr-pickme`, `@settings`, `@whatsapp`, `@rbac`, `@profile`, `@reports` | feature-area grouping |
