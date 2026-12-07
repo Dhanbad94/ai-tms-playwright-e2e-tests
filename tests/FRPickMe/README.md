@@ -123,6 +123,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 (pending: `test.fail`, bd48d23c; accepted: refused), GRD-005, SCH-047 (pending: `test.fail`; accepted: refused), GRD-007 (pending: `test.fail`; accepted: kept) + control, E2E-006 (`@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API). Run 2026-12-07: all as marked |
 | Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
 | Mid-trip line | `pickme-midtrip-line.spec.ts` | PM-MAP-014 × 2 (operator assign / driver accept while the driver is mid-trip: the run's road is rebuilt through the Pick Me stop and the dashboard's drawn line reaches it). `@crud`, staging only, real driver trip on route 2500, no phone |
+| Map pins | `pickme-map-pins.spec.ts` | PM-MAP-001 / 003 / 006 (pin count, colour and title per stop against the server; split once one is assigned; the stop card and its "Request k of K" pager; the assigned card's driver), PM-MAP-013 ("9+" with ten or more). `@crud`, staging only, serial, no phone, every request cancelled by its rider; the operator assigns a driver without a shuttle |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -245,6 +246,12 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   read the lines the dashboard draws, and compares them with the run's road
   from `pickmeShuttle` (`route_polyline`, `run_position`). Both pass the stop
   at 3 m.
+
+- Map pins (`pickme-map-pins.spec.ts`, 2026-12-07, passed twice): the test
+  wraps `google.maps.Marker` before the page loads and reads each Pick Me
+  pin's SVG bubble (count, fill colours) and title, and clicks it through
+  the marker's own listener. Other people's requests can share the stops,
+  so each pin is compared with the server's open requests at that stop.
 
 ## Test data still needed
 
