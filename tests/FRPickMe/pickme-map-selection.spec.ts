@@ -181,8 +181,13 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
     const uid = await ask(playwright, stop.stop_id, name);
 
     await frDashboardPage.goto(baseUrl);
-    const at = await map.shuttlePosition(shuttle);
-    const why = `${shuttle} is not drawn on the map (no position): nothing to ring`;
+    // The shuttle list and its markers arrive a few seconds after the page is ready.
+    let at: { lat: number; lng: number } | null = null;
+    await expect
+      .poll(async () => (at = await map.shuttlePosition(shuttle)) !== null, { timeout: 45_000, message: `${shuttle} drawn on the map` })
+      .toBe(true)
+      .catch(() => undefined);
+    const why = `${shuttle} is not drawn on the map (no position after 45 s): nothing to ring`;
     if (!at) console.log(`PM-MAP-005 skipped: ${why}`);
     test.skip(!at, why);
     await openOurRequest(page, map, stop.name, name);
