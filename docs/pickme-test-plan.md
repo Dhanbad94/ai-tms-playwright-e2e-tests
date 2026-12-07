@@ -67,12 +67,12 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 105 · 🟢 3 · 🐞 10 · 🟡 13 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 106 · 🟢 3 · 🐞 10 · 🟡 12 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
-- **Feasible now, not built:** MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card.
+- **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
 - **Needs data or a time window:** RID-012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
@@ -143,7 +143,7 @@ What is left, by kind:
 | MAP-011 | N | Clicking an off-duty driver's shuttle while selecting → refused with the reason | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-012 | E | Same stop on two routes → two pins; label and route identifiable (known UX gap #5) | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-013 | E | > 9 waiting → pin shows "9+" while the popup says 10 (known UX #4) | @crud | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
-| MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); still needs a check of the drawn line (map visual). Not built |
+| MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | ✅ done: PM-MAP-014 × 2 (`pickme-midtrip-line.spec.ts`): a rider joins a running trip by operator assign and by driver accept; the run's road is rebuilt (route_version up, `ready`), passes the stop (3 m), the stop's `run_position` lands on it (3 m), and the dashboard's dashed detour for the selected shuttle (a 221-point road line, read from the map's polylines) reaches it. The 17-Nov bug is fixed on staging (2026-12-07) |
 | MAP-015 | E | 1280×720 viewport: popup fits, the `<` toggle doesn't cover the badge (UX #17) | @prod | 🟡 partly: the request list fits 1280×720 and the badge is not covered (PM-MAP-015, `pickme-requests-crud.spec.ts`); the map popup part is blocked like MAP-002. 🐞 dc1ed545: the shuttle ⋯ menu doesn't fit 1366×768 with a driver (PM-CRT-003 / MAP-015 `test.fail`, `pickme-shuttle-create.spec.ts`) |
 
 ### 2.5 Assign / reject — PM-ASG (OP)
@@ -403,7 +403,7 @@ Browser-only labels (the create form's "Checking Pick Me hours…", waiting time
 | 6 | Med | APP_BUG (rider API) | B2: `dayIsOver` uses the calendar date, so the rider is refused while an overnight trip is 20 min away | same |
 | 7 | Med | APP_BUG (TMSLive) | B3: a pending request leaves Active at 24:00 while drivers can still accept it until 00:45. Partly mitigated by `PENDING_GRACE` 1 h — **verify** | same; `Pickme_Lifecycle.php:17-18` |
 | 8 | Med | APP_BUG (driver server) | The driver app defaults "today" to America/Chicago when no timezone is sent | pickme-history-lifecycle.md §1 |
-| 9 | Med | APP_BUG (dashboard) | Rider joined mid-trip: the solid road is drawn without reaching their stop | qa-2026-11-17 #1, screenshot 17 |
+| 9 | Med | APP_BUG (dashboard) | Rider joined mid-trip: the solid road is drawn without reaching their stop | qa-2026-11-17 #1, screenshot 17. **Verified fixed 2026-12-07:** PM-MAP-014 (`pickme-midtrip-line.spec.ts`) |
 | 10 | Med | APP_BUG (dashboard) | After pickup, the shuttle card says "Picked up" but the request popup still says "heading to pickup" | qa-2026-11-17 F1 |
 | 11 | Low | APP_BUG (dashboard) | `runFor` caches trip data for 30 s: stale "Joins the route when the trip starts" after Start Trip | qa-2026-11-17 F2 |
 | 12 | Med | DESIGN_GAP | Rider cancel not implemented (only `cancel:false` is ever sent) | handoff-rider-app.md §1 (28 Oct) — verify |
