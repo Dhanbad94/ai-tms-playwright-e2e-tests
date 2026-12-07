@@ -182,7 +182,9 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
 
     await frDashboardPage.goto(baseUrl);
     const at = await map.shuttlePosition(shuttle);
-    test.skip(!at, `${shuttle} is not drawn on the map (no position): nothing to ring`);
+    const why = `${shuttle} is not drawn on the map (no position): nothing to ring`;
+    if (!at) console.log(`PM-MAP-005 skipped: ${why}`);
+    test.skip(!at, why);
     await openOurRequest(page, map, stop.name, name);
     await map.card.locator(".pm-see-all").click();
     const mine = map.card.locator(".pm-panel-row").filter({ hasText: driver.account.name });
