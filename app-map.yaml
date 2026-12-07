@@ -185,7 +185,7 @@ features:
       - application/modules/web/controllers/Fr_Schedule.php              # fr-schedule/validate, grouped
       - application/modules/web/models/Fr_Daywise_Model.php              # fr_trips generation
     page_objects: ["pages/FRPickMe/fr-operation-settings.page.ts", "pages/FRPickMe/fr-dashboard.page.ts", "pages/FRPickMe/pickme-api.ts", "pages/FRPickMe/fr-route-schedule.page.ts", "pages/FRPickMe/fr-schedule-time.ts", "pages/FRPickMe/pickme-rider-api.ts", "pages/FRPickMe/pickme-validation-api.ts", "pages/FRPickMe/pickme-waiting-mock.ts"]
-    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts", "tests/FRPickMe/pickme-route-schedule.spec.ts", "tests/FRPickMe/pickme-route-schedule-crud.spec.ts", "tests/FRPickMe/pickme-requests-crud.spec.ts", "tests/FRPickMe/pickme-settings-crud.spec.ts", "tests/FRPickMe/pickme-validation.spec.ts", "tests/FRPickMe/pickme-settings-rules.spec.ts", "tests/FRPickMe/pickme-assignment-rules.spec.ts"]
+    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts", "tests/FRPickMe/pickme-route-schedule.spec.ts", "tests/FRPickMe/pickme-route-schedule-crud.spec.ts", "tests/FRPickMe/pickme-requests-crud.spec.ts", "tests/FRPickMe/pickme-settings-crud.spec.ts", "tests/FRPickMe/pickme-validation.spec.ts", "tests/FRPickMe/pickme-settings-rules.spec.ts", "tests/FRPickMe/pickme-assignment-rules.spec.ts", "tests/FRPickMe/pickme-scale.spec.ts"]
     test_id_prefix: "PM-"
     tags: ["@fr-pickme", "@smoke", "@regression", "@negative", "@edge", "@security", "@manager", "@operator", "@prod", "@crud"]
     known_issues:
