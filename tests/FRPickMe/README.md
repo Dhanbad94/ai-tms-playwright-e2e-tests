@@ -543,12 +543,38 @@ reachable:
 - Validated with the temporary local switch to route 2500 / stop 18615
   (Saturday after 14:00 IST): 4/4 twice.
 
+## When something Pick Me depends on fails (`pickme-failures.spec.ts`)
+
+Plan PM-BELL-006, PM-ASG-006, PM-MAP-010. Read-only (`@prod`): every failure
+is simulated in the browser (`pages/FRPickMe/pickme-failure-mocks.ts`).
+Where a card is needed the bell shows a FAKE pending request, built from a
+real History row (bucket set to "active", status pending); it never exists on
+the server, and pickme-action (assign / decline) is always aborted.
+
+| Test | Failure | What |
+|---|---|---|
+| PM-BELL-006 | pickmeRequests HTTP 500 on first load | "Could not load Pick Me requests." + "Ref: REQUESTS_HTTP_500" (role=alert), no "empty" list, History "Could not load history"; Retry recovers |
+| PM-BELL-006 ×3 | server refusal, expired session, non-JSON page | the message and Ref code for each (REQUESTS_SCHEMA_MISMATCH, SESSION_REQUIRED + the server's text, REQUESTS_BAD_RESPONSE) |
+| PM-BELL-006 | a refresh fails after a good load | "Could not refresh Pick Me requests. The list below may be out of date."; the last cards stay |
+| PM-ASG-006 ×2 | pickme-drivers HTTP 500 / code 500 | "Could not load drivers. Please try again."; ASSIGN → "Choose a driver first.", nothing sent |
+| PM-MAP-010 | Google Maps SDK + tiles blocked | the Pick Me map stays silent (no Pick Me script errors); bell and Assign work |
+| PM-MAP-010 | routing provider down | GraphHopper orgs (AUTOFR): POST /maps/directions and /maps/distance-matrix answer 503; Google orgs: Directions / Distance Matrix aborted. Bell, stop chip and map card work, and the Pick Me UI makes **no** routing call |
+
+Maps on the dashboard (TMSLive `map-service.js`): Google always draws the map;
+`MAP_SERVICE_CONFIG.service` = `graphhopper` swaps Google's Directions /
+Distance Matrix for the PHP proxy `/maps/*`. The Pick Me map never routes: it
+draws the saved lines (`route_polyline`, built by the driver server), so a
+GraphHopper outage reaches it only through a trip's road not being ready
+(TRIP-001/005, not covered yet).
+
+Validated 2026-12-07 on staging: 9/9 twice (2 workers).
+
 ## Run
 
 ```bash
 # staging only; --no-deps skips tests/auth.setup.ts (ASAP org login), which Pick Me doesn't use
 # read-only and form tests (2 workers at most on shared staging)
-PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --grep-invert @crud
+PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --grep-invert @crud   # includes pickme-failures.spec.ts
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
