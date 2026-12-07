@@ -117,6 +117,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Requests (data) | `pickme-requests-crud.spec.ts` | PM-RID-001/003/009, BELL-001/002/003/004/010 + MAP-015, ASG-003/LIFE-001/E2E-006, ASG-001/005/007/008/LIFE-002/E2E-001/RID-013, RID-005/007 (time-dependent) (`@crud`, staging only, serial) |
 | Settings (data) | `pickme-settings-crud.spec.ts` | PM-SET-002/003, SET-005/SCH-048/RID-006/E2E-005/BELL-005 (`@crud`, staging only, serial, settings restored and proven) |
 | Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
+| Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -184,6 +185,24 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
 - PM-CRT-008: signed out, the create call is redirected (303) to /login and the
   form says "Could not reach the server. Please retry." instead of the
   session-expired message.
+
+## Settings rules (`pickme-settings-rules.spec.ts`, 2026-12-07)
+
+- `web/Ajax/updateGlobalSettings` checks the Pick Me keys against a fixed list
+  before writing (`pickme_enabled` 0/1, `pickme_availability` any/schedule,
+  `pickme_assignment` driver/operator): anything else is "Please select a
+  valid option."; a missing value or `inherit` other than 0/1 is "Invalid
+  request"; the value is trimmed. Only a Manager may save (Operator:
+  "Cannot perform this operation please contact TrackMyShuttle Admin").
+- Forged posts use invalid values or the CURRENT value, so even a save that is
+  taken changes nothing; every test still restores and proves the baseline.
+- Known bug: the save is taken without a `csrf_token` (PM-API-011 `test.fail`,
+  same gap as PM-API-006, roadmap card f306d5b7).
+- Not built: "Operator Assignment Only" stops drivers accepting (SET-009 /
+  DRV-006). The driver server doesn't read `pickme_assignment` (tms-driver
+  route_pick_me and staging-ecs, 2026-12-07), and the driver API secrets
+  (`STAGING_PICKME_DRIVER{1,2}_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER/PASS`)
+  are only in CI, so it can't be verified locally yet.
 
 ## Test data still needed
 
