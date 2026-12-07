@@ -605,6 +605,7 @@ API and fails the test if one stays open.
 | PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" toast, bell card "Created by you" with 2 riders at the stop, drivers are offered it |
 | PM-CRT-003 / ASG-002 | After Create Dispatch the map's assign card opens on the new request; ASSIGN from it gives it to that driver |
 | PM-CRT-011 / CRT-009 | A double-click sends one request; the same phone again makes a SECOND request (operators are not limited: rider API decision, so the plan's "reused" note is out of date). Suggestion 03f4fec8: warn the operator first |
+| PM-CRT-006 (`pickme-create-closed.spec.ts`) | Route closed: the stop field shows the rider API's reason, Create Dispatch sends nothing, and a direct `pickmeCreateRequest` is refused (`RIDER_API`), nothing created. Runs only while route 2499 is closed (after its last trip, ~22:00 IST weekdays, and Sunday); skips otherwise |
 
 Seen while writing it (staging, 2026-12-05):
 - The "Pick Me request" button appears only once pickmeCreateOptions answers,
