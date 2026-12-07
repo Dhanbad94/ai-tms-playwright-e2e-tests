@@ -76,10 +76,10 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | SET-003 | P | "As per Route Schedule" lists routes without a schedule as a warning | @prod | ✅ done: PM-SET-002 / 003 (`pickme-settings-crud.spec.ts`) |
 | SET-004 | N | Manager: Mode of Operation On-Demand is disabled with "contact TrackMyShuttle Support" | @prod | ✅ |
 | SET-005 | N | Disabling Pick Me hides or disables the dependent options (as the UI defines it) | @crud | ✅ done: PM-SET-005 (`pickme-settings-crud.spec.ts`); Driver Assignment stays visible when Pick Me is off (as built) |
-| SET-006 | N | Server rejects values outside {0,1} / {any,schedule} / {driver,operator} (forged `updateGlobalSettings` post on staging) | @crud | ✅ |
+| SET-006 | N | Server rejects values outside {0,1} / {any,schedule} / {driver,operator} (forged `updateGlobalSettings` post on staging) | @crud | ✅ done: PM-SET-006 (`pickme-settings-rules.spec.ts`): 9 invalid values → "Please select a valid option.", missing value / inherit 2 → "Invalid request", nothing changed |
 | SET-007 | N | Operator role: no Settings access (RBAC) | @prod | ✅ done: PM-RBAC-002 (`pickme-foundation.spec.ts`) |
-| SET-008 | E | Rapid toggle on/off/on, and two tabs saving different values: last write wins, UI consistent after reload | @crud | ✅ |
-| SET-009 | E | Effect checks (cross-app, see E2E): `enabled = 0` → rider refused; `schedule` before the first trip → "Pick Me opens at h:mm"; `operator` → driver can't accept | @crud | 🟡 partly: `enabled = 0` → rider refused (PM-SET-005 / RID-006, `pickme-settings-crud.spec.ts`); `schedule` before the first trip (PM-SCH-040, `pickme-route-schedule-crud.spec.ts`); `operator` → driver can't accept ⛔ needs the driver API / app |
+| SET-008 | E | Rapid toggle on/off/on, and two tabs saving different values: last write wins, UI consistent after reload | @crud | ✅ done: PM-SET-008 (`pickme-settings-rules.spec.ts`): three quick clicks end on the last; two Manager tabs saving different settings keep both |
+| SET-009 | E | Effect checks (cross-app, see E2E): `enabled = 0` → rider refused; `schedule` before the first trip → "Pick Me opens at h:mm"; `operator` → driver can't accept | @crud | 🟡 partly: `enabled = 0` → rider refused (PM-SET-005 / RID-006); `schedule` before the first trip (PM-SCH-040). `operator` → driver can't accept: not built — the driver server (tms-driver route_pick_me and staging-ecs, 2026-12-07) never reads `pickme_assignment`, so it is expected to fail; needs the driver API secrets locally to build and verify |
 
 ### 2.2 Rider request — PM-RID (RW + API)
 
@@ -234,6 +234,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | API-005 | P | `pickmeCreateOptions` = FR routes + `rs_type 2` stops only | @prod | ✅ |
 | API-006 | N | CSRF missing on create / settings → refused | @crud | 🐞 PM-API-006 `test.fail` (`pickme-validation.spec.ts`): pickmeCreateRequest accepts a POST with no or a wrong csrf_token on staging |
 | API-010 | N | Rider API: a forged x-pickme-operator header → 401 (never a rider's request); no / invalid rider token → refused (addition) | @crud | ✅ done: PM-API-010 (`pickme-validation.spec.ts`) |
+| API-011 | N | updateGlobalSettings without the page's CSRF token → refused (addition) | @crud (current value only) | 🐞 PM-API-011 `test.fail` (`pickme-settings-rules.spec.ts`): saved on staging |
 | API-007 | E | Parallel AJAX on dashboard load < 30 s (session-lock fix regression) | @prod | ✅ |
 
 ### 2.12 RBAC — PM-RBAC (OP)
@@ -243,6 +244,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | RBAC-001 | P | Manager: bell, map, create, assign | @prod | ✅ |
 | RBAC-002 | P / N | Operator: dashboard Pick Me works; no Settings | @prod | ✅ done: PM-RBAC-002 (`pickme-foundation.spec.ts`) |
 | RBAC-003 | N | Signed out → all `pickme*` endpoints refuse; `/setting` → login | @prod | ✅ |
+| RBAC-004 | N | Operator: a hand-made settings save (availability, assignment, Pick Me off) is refused (addition) | @crud (refused, nothing changes) | ✅ done: PM-RBAC-004 (`pickme-settings-rules.spec.ts`) |
 
 ### 2.13 Cross-app E2E — PM-E2E
 
