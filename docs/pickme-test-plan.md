@@ -67,14 +67,14 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 97 · 🟢 3 · 🐞 6 · 🟡 24 · ⛔ 24. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 99 · 🟢 3 · 🐞 8 · 🟡 21 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Built, not yet run:** GRD-004 / 005 / 007, SCH-047, E2E-006 (`pickme-booked-guards.spec.ts`; waits for route 2500 and the automation drivers).
-- **Bugs:** GRD-004 waits for bd48d23c (`test.fail`); RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
-- **Feasible now, not built:** ASG-009 / 010, TRIP-005, MAP-014 (driver API trips); GRD-007 / SCH-047 (booked trip re-save); ASG-002 / CRT-003 from a shuttle card; E2E-006 (accept after reject); TRIP-004 (needs a driver API skip).
-- **Needs data or a time window:** SET-009, RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
+- **Bugs:** GRD-004 waits for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
+- **Feasible now, not built:** TRIP-005, MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card; TRIP-004 (needs a driver API skip).
+- **Needs data or a time window:** RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
 ### 2.1 Settings — PM-SET (OP)
@@ -159,8 +159,8 @@ What is left, by kind:
 | ASG-006 | N | Driver list unavailable → "Could not load drivers. Try again"; Assign disabled | @prod (route mock) | ✅ |
 | ASG-007 | N | Non-assignable driver (`assignable 0`) shows `assign_error`; a warning needs `confirm()` (accept or cancel paths) | @crud | ✅ done: PM-ASG-007 (`pickme-requests-crud.spec.ts`); the listed driver has no shuttle, so confirm() appears; Cancel sends nothing, OK assigns |
 | ASG-008 | E | Two operators assign different drivers at the same time → one wins, the other gets a clear message | @crud | ✅ done: PM-ASG-008 (`pickme-requests-crud.spec.ts`), a stale second tab can't assign again |
-| ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); not built |
-| ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | 🟡 now feasible: the driver API starts trips and moves through stops; not built |
+| ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | ✅ done: PM-ASG-009 (`pickme-midtrip.spec.ts`, route 2500): the request joins the running run (card "Heading to pickup" at once, stop inserted in route order), then picked up and Trip completed |
+| ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | 🐞 card d7c35b87: PM-ASG-010 `test.fail` (`pickme-midtrip.spec.ts`): a driver who drove past the stop is not flagged (`passed_stop` only counts stops the run left) and the assign answers "Driver assigned" with the stop not added |
 | ASG-011 | E | Seats: riders > free seats → row greyed, or warning (as built) | @crud | ✅ done: PM-ASG-011 (`pickme-scale.spec.ts`): 15 riders, the driver's row shows "10 seats" (the shuttle's total seats), no warning, Assign stays enabled (as built: tms-driver has no capacity check); the assign is never sent |
 | ASG-012 | E | Legacy org: no Assign button | @prod | ⛔ blocked: needs access to a legacy org |
 

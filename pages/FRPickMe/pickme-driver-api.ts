@@ -61,6 +61,20 @@ export type RunStop = { stop_id: number; name: string; occurrence?: number };
 /** A started run: what a trip test drives stop by stop. */
 export type StartedRun = { operationId: string; tripId: number | null; shuttleName: string; stops: RunStop[] };
 
+/**
+ * The stops a run actually drives: stop_list also lists the route's on-demand
+ * stops it does not serve (seq -1), which run-stop-progress refuses ("This
+ * stop is not on your running trip"). seq, not is_included: an on-demand stop
+ * added to a running run (operator assign, driver accept) keeps is_included "0"
+ * but gets its place in seq (is_added true).
+ */
+export function servedStops<T extends RunStop>(stops: T[]): T[] {
+  return stops.filter((s) => {
+    const seq = (s as { seq?: unknown }).seq;
+    return seq === undefined ? (s as { is_included?: unknown }).is_included !== "0" : Number(seq) >= 0;
+  });
+}
+
 export class PickmeDriverApi {
   private constructor(
     private readonly request: APIRequestContext,
@@ -170,6 +184,25 @@ export class PickmeDriverApi {
       tripId: operation.fr_trip_id ?? tripId,
       shuttleName: shuttle.name,
       stops: (started.response.stop_list ?? []) as RunStop[],
+    };
+  }
+
+  /**
+   * The driver's running run as the driver server has it NOW (POST /resume-trip,
+   * read only: what the driver app reads after a restart). Its stop list carries
+   * on-demand stops added since Start Trip (e.g. by an operator's assign).
+   * Throws with the API's message when there is no open run.
+   */
+  async resumeRun(): Promise<StartedRun> {
+    const resumed = await this.call("post", "resume-trip", {});
+    if (resumed.code !== 200) throw new Error(`resume-trip refused: ${resumed.message}`);
+    const operation = (resumed.response.operation ?? {}) as { operation_id?: string; fr_trip_id?: number | null };
+    const stops = servedStops((resumed.response.stop_list ?? []) as RunStop[]);
+    return {
+      operationId: String(operation.operation_id),
+      tripId: operation.fr_trip_id ?? null,
+      shuttleName: "",
+      stops: stops.map((s) => ({ stop_id: Number(s.stop_id), name: s.name, occurrence: s.occurrence })),
     };
   }
 
