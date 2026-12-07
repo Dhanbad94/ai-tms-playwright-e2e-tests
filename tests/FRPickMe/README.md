@@ -762,6 +762,18 @@ Both use route 2500 and its on-demand stop 18617 "Udyog Marg Bridge". The reques
 - **Not checked:** whether the base route line is redrawn (a Google Maps line with no test hook).
 - **Cleanup (TRIP-004):** the rider is answered or cancelled and read back, the skip is undone, the schedule is emptied and deleted, and the route is shown to have no schedule and no trips ("restored" annotation). The helpers are copies from `pickme-booked-guards.spec.ts`.
 
+## A shuttle with its ignition off but on a trip (`pickme-trip-ignition.spec.ts`)
+
+The automation shuttles send no GPS, so the left list shows them as IGNITION OFF. The driver accepts a no-phone request at 18617 and REALLY starts a trip (driver API). The test skips if the shuttle happens to be reporting ("Running").
+
+| Test | What | Staging (2026-12-07, 2 runs) |
+|---|---|---|
+| PM-TRIP-006 | From "View shuttle" on the request card, and from the shuttle's name in the left list (the dashboard's focusMap), the Pick Me card says "On trip" and no "This shuttle is not running." box shows | passes (Digital Shuttle -3, IGNITION OFF) |
+
+- **Left list:** the focus control is the shuttle's name (`.shuttlefocus`, onclick focusMap). A click elsewhere on the card doesn't focus the shuttle.
+- **Why no box:** focusMap only refuses a shuttle the page has never heard from, or one that isn't reporting while the "running only" filter is on. Pick Me's focusMap wrapper then opens the shuttle's Pick Me card from its open run.
+- **Cleanup:** the rider is picked up and the trip ended. afterEach marks / requeues / cancels anything left and reads each request back.
+
 ## A rider's request on a route with no trip today (`pickme-rider-schedule.spec.ts`)
 
 Uses a temporary schedule on route 2500 (the persistent schedule is never touched) and a request from the rider API with no phone at 18617 "Udyog Marg Bridge". No driver is used.
@@ -783,7 +795,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
