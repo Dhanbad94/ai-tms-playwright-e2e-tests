@@ -124,7 +124,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
 | Mid-trip line | `pickme-midtrip-line.spec.ts` | PM-MAP-014 × 2 (operator assign / driver accept while the driver is mid-trip: the run's road is rebuilt through the Pick Me stop and the dashboard's drawn line reaches it). `@crud`, staging only, real driver trip on route 2500, no phone |
 | Map pins | `pickme-map-pins.spec.ts` | PM-MAP-001 / 003 / 006 (pin count, colour and title per stop against the server; split once one is assigned; the stop card and its "Request k of K" pager; the assigned card's driver), PM-MAP-013 ("9+" with ten or more). `@crud`, staging only, serial, no phone, every request cancelled by its rider; the operator assigns a driver without a shuttle |
-| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers: list, pick kept through ‹ back, CANCEL / ✕ / Esc; nothing assigned), PM-MAP-005 (ring on the chosen driver's shuttle; driver API; recorded as "not checked" when the shuttle has no map position, as in CI so far) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
+| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers: list, pick kept through ‹ back, CANCEL / ✕ / Esc; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -254,11 +254,13 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   the marker's own listener. Other people's requests can share the stops,
   so each pin is compared with the server's open requests at that stop.
 
-- Map selection (`pickme-map-selection.spec.ts`, 2026-12-07): PM-MAP-004
-  passed locally and in 5 CI runs; PM-MAP-007 (keyboard) passed in 2. In
-  CI no shuttle gets a map position (the left list has them, `markerArray`
-  has none), so PM-MAP-005's ring is not checked there; locally the
-  shuttles are drawn but the driver secrets are CI-only.
+- Map selection (`pickme-map-selection.spec.ts`, 2026-12-07): all three
+  cases passed in 2 CI runs after the recorder fix. The shuttles had "no
+  map position" only because `recordMarkers()` replaced `google.maps.Marker`
+  and the dashboard's SlidingMarker (shuttle markers) calls it on its own
+  instance (`Marker.apply(this, …)`); the wrapper now initialises that
+  instance. With live shuttles a Google info window can take keyboard
+  focus and keep Esc, so Esc is pressed with focus in the Pick Me card.
 
 ## Test data still needed
 

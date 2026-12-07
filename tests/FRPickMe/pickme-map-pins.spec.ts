@@ -21,8 +21,10 @@ import { FrPickmeMap, PICKME_PIN_ORANGE, type PickmeStopPin } from "../../pages/
  *
  * Not covered here: the route dropdown hiding a route's pins (MAP-001's last
  * part) and the purple pin's colour value (it is checked as "not orange").
- * The operator's assign goes to a driver without a shuttle through the "not
- * ready" confirm, as in PM-ASG-001; no trip is started.
+ * The operator's assign goes to one of the two automation drivers (never
+ * another driver in the list, who may be on a long-running trip), through
+ * the "not ready" confirm when it has no shuttle, as in PM-ASG-001; no trip
+ * is started.
  */
 
 const baseUrl = getBaseUrl();
@@ -124,6 +126,7 @@ test.describe("Pick Me stop pins on the map (writes, staging only) @fr-pickme @o
     playwright,
     frDashboardPage,
     pickmeApi,
+    pickmeLive,
     requestsPopup: popup,
   }) => {
     const map = new FrPickmeMap(page);
@@ -196,7 +199,10 @@ test.describe("Pick Me stop pins on the map (writes, staging only) @fr-pickme @o
     await test.step("the operator assigns the oldest of ours (a driver without a shuttle, through the \"not ready\" confirm)", async () => {
       await popup.openAndFind(uids[0]);
       await popup.openAssign(uids[0]);
-      const row = popup.driverRows.first();
+      // Only our automation drivers: other drivers in the list can be on someone else's long-running trip.
+      const ours = pickmeLive.drivers.map((d) => d.name);
+      const row = popup.driverRows.filter({ has: page.locator(".driver-name", { hasText: new RegExp(`^\\s*(${ours.join("|")})\\s*$`) }) }).first();
+      await expect(row, `one of our drivers (${ours.join(", ")}) is offered`).toBeVisible();
       driverName = ((await row.locator(".driver-name").textContent()) ?? "").trim();
       await row.locator(".driver-name").click();
       page.once("dialog", (d) => d.accept());

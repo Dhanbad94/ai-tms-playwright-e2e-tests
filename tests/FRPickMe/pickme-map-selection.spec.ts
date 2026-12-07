@@ -160,6 +160,9 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       await openOurRequest(page, map, stop.name, name);
       await map.card.locator(".pm-see-all").click();
       await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      // Keyboard focus in the card, as after the operator's last click there. A Google info window the
+      // dashboard opens for a live shuttle takes focus and keeps Esc to itself.
+      await map.card.locator(".pm-panel-title").click();
       await page.keyboard.press("Escape");
       await expect(map.card).toBeHidden();
     });
@@ -208,9 +211,17 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       await test.step(`MAP-005: choosing ${driver.account.name} rings ${shuttle} on the map and labels it; no Pick Me line (no trip)`, async () => {
         await mine.click();
         await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION, message: "one ring" }).toBe(1);
+        // The shuttles report live and move; the ring follows its shuttle, so compare the two read together.
+        const apart = async () => {
+          const [ring] = await map.rings();
+          const now = await map.shuttlePosition(shuttle);
+          if (!ring || !now) return Infinity;
+          const dLat = (ring.lat - now.lat) * 111_320;
+          const dLng = (ring.lng - now.lng) * 111_320 * Math.cos((now.lat * Math.PI) / 180);
+          return Math.round(Math.hypot(dLat, dLng));
+        };
+        await expect.poll(apart, { timeout: TIMEOUTS.ACTION, message: `the ring sits on ${shuttle} (metres apart)` }).toBeLessThan(100);
         const [ring] = await map.rings();
-        expect(ring.lat).toBeCloseTo(at!.lat, 5);
-        expect(ring.lng).toBeCloseTo(at!.lng, 5);
         expect(ring.colour).not.toBe(RING_BLUE_NOT);
         expect(ring.dashed, "a solid ring for the chosen driver").toBe(false);
         await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(1, { timeout: TIMEOUTS.ACTION });
@@ -245,7 +256,8 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       await page.keyboard.press("Enter");
       await expect(map.card).toHaveAttribute("data-kind", "request", { timeout: TIMEOUTS.ACTION });
       await expect(map.card).toContainText(name);
-      await page.keyboard.press("Escape");
+      // Closed with ✕: focus is still on the shuttle card's line, and Esc goes to whatever has focus (MAP-004 checks Esc).
+      await map.card.locator(".pm-x").first().click();
       await expect(map.card).toBeHidden();
     });
     await test.step("MAP-007: Space does the same", async () => {
