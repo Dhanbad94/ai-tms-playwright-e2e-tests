@@ -160,6 +160,9 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       await openOurRequest(page, map, stop.name, name);
       await map.card.locator(".pm-see-all").click();
       await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      // Keyboard focus in the card, as after the operator's last click there. A Google info window the
+      // dashboard opens for a live shuttle takes focus and keeps Esc to itself.
+      await map.card.locator(".pm-panel-title").click();
       await page.keyboard.press("Escape");
       await expect(map.card).toBeHidden();
     });
