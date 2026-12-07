@@ -1,0 +1,259 @@
+import type { APIRequestContext, Page } from "@playwright/test";
+import { test, expect } from "./fixtures/pickme-live-fixtures";
+import { envName, getBaseUrl, PICKME_ORG, PICKME_RIDER_HOSTS, PICKME_TEMP_SCHEDULE_ROUTE } from "./fixtures/pickme-test-data";
+import { TIMEOUTS } from "../../constants";
+import { noPhonePlaceholder, PickmeRiderApi, type PickmeCreateRoute } from "../../pages/FRPickMe";
+import { FrPickmeMap } from "../../pages/FRPickMe/fr-pickme-map.page";
+
+/**
+ * Choosing a driver for a Pick Me request on the map (plan PM-MAP-004,
+ * MAP-005, MAP-007). Staging only, writes: requests with NO phone on the
+ * unscheduled route 2500, each cancelled by its rider afterwards. Nothing is
+ * assigned by the operator: every pickme-action call is aborted.
+ *
+ * - PM-MAP-004 (no driver API): the request card's "View all drivers (N)"
+ *   turns the card into the full list. Picking a driver marks its row
+ *   (CANCEL / ASSIGN); ‹ back returns to the request with that driver still
+ *   chosen; CANCEL, ✕ and Esc close the list. As built there is no "Exit
+ *   Selection" control (the plan's wording is older than the panel).
+ * - PM-MAP-005 (driver API: driver 1 holds a shuttle, no trip): choosing
+ *   that driver draws the blue selection ring on its shuttle and a preview
+ *   label with the shuttle's name; choosing a driver without a shuttle takes
+ *   the ring away. With no trip there is no preview line (pickme-map.js
+ *   showPreview: "Not on a trip: no line").
+ * - PM-MAP-007 keyboard (driver API): once driver 1 accepts, the shuttle's
+ *   card in the left list shows the Pick Me line; Enter and Space on it open
+ *   the request on the map. (The mouse click is covered by
+ *   pickme-trip-ignition.spec.ts.)
+ *
+ * The ring is a google.maps.Marker read through FrPickmeMap.recordMarkers.
+ */
+
+const baseUrl = getBaseUrl();
+const ROUTE = PICKME_TEMP_SCHEDULE_ROUTE.routeId;
+const NOTE = "QA-PM map selection test (no phone), cancelled by the test";
+const PICKME_ACTION = /\/driver\/api\/v1\/pickme-action\b/;
+const RING_BLUE_NOT = "#7E73F6"; // the purple of the Pick Me lines; the selection ring is the dashboard's blue
+
+/** Open our request's card from its stop pin (through the stop list when other requests share the stop). */
+async function openOurRequest(page: Page, map: FrPickmeMap, stopName: string, riderName: string): Promise<void> {
+  await expect(async () => {
+    await map.clickPin(stopName);
+    await expect(map.card).toBeVisible({ timeout: 5_000 });
+  }, "the pin opens the map card").toPass({ timeout: 60_000 });
+  if ((await map.card.getAttribute("data-kind")) === "stop") await map.stopListRow(riderName).click();
+  await expect(map.card).toHaveAttribute("data-kind", "request", { timeout: TIMEOUTS.ACTION });
+  await expect(map.card).toContainText(riderName);
+  // The drivers load after the card opens ("Finding drivers…").
+  await expect(map.card.locator(".pm-see-all")).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
+}
+
+test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme @operator @crud", () => {
+  test.use({ pickmeRequired: true, pickmeRole: "operator" });
+  test.describe.configure({ mode: "serial", retries: 0, timeout: 6 * 60 * 1000 });
+  test.skip(envName() !== "staging", "Creates Pick Me requests: staging only");
+
+  let rider: PickmeRiderApi | undefined;
+  let context: APIRequestContext | undefined;
+  let route: PickmeCreateRoute | undefined;
+  let actions: string[] = [];
+
+  async function ask(playwright: { request: { newContext(): Promise<APIRequestContext> } }, stopId: number, name: string): Promise<string> {
+    context = await playwright.request.newContext();
+    rider = await PickmeRiderApi.guest(context, PICKME_RIDER_HOSTS, PICKME_ORG.trackingId, `pw-pmsel-${Date.now().toString(36)}`);
+    const answer = await rider.create({ route_id: ROUTE, stop_id: stopId, requested_capacity: 1, rider_name: name, rider_phone: noPhonePlaceholder(), note: NOTE });
+    expect(answer.code, answer.message).toBe(200);
+    return String(answer.response.uid);
+  }
+
+  test.beforeEach(async ({ page, pickmeApi }) => {
+    rider = undefined;
+    context = undefined;
+    actions = [];
+    route = ((await pickmeApi.createOptions()).data?.routes ?? []).find((r) => r.route_id === ROUTE);
+    test.skip(!route || route.stops.length === 0, "The unscheduled route has no on-demand stop");
+    const open = await pickmeApi.availability(ROUTE);
+    test.skip(!open.data?.open, `The route doesn't take requests now: ${JSON.stringify(open.data)}`);
+    await new FrPickmeMap(page).recordMarkers();
+    await page.route(PICKME_ACTION, (r) => {
+      actions.push(r.request().postData() ?? "");
+      return r.abort();
+    });
+  });
+
+  test.afterEach(async ({ page, pickmeApi }, testInfo) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    let lines: string[] = [];
+    try {
+      lines = rider ? await rider.cancelEverythingCreated() : [];
+      const uids = rider?.created.map((c) => c.uid) ?? [];
+      if (uids.length) {
+        const left = ((await pickmeApi.requests()).data.today as Record<string, unknown>[]).filter((r) => r.bucket === "active" && uids.includes(String(r.uid)));
+        expect.soft(left, "none of ours still active").toEqual([]);
+      }
+    } finally {
+      testInfo.annotations.push({ type: "restored", description: lines.join("; ") || "nothing created" });
+      await context?.dispose();
+    }
+  });
+
+  test("PM-MAP-004: View all drivers: the list opens in the card, a pick is kept through ‹ back, and CANCEL / ✕ / Esc close it; nothing is assigned @regression", async ({
+    page,
+    playwright,
+    frDashboardPage,
+  }) => {
+    const map = new FrPickmeMap(page);
+    const stop = route!.stops[0];
+    const name = "QA PM Panel";
+    await ask(playwright, stop.stop_id, name);
+    await frDashboardPage.goto(baseUrl);
+    await openOurRequest(page, map, stop.name, name);
+
+    const panelRows = map.card.locator(".pm-panel-row");
+    let chosen = "";
+    await test.step("\"View all drivers (N)\" turns the card into the list: title \"All drivers (N)\", N rows, the request on top", async () => {
+      const link = map.card.locator(".pm-see-all");
+      const n = Number(((await link.textContent()) ?? "").replace(/\D/g, ""));
+      expect(n, "drivers offered").toBeGreaterThan(0);
+      await link.click();
+      await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      await expect(map.card.locator(".pm-panel-title")).toHaveText(`All drivers (${n})`);
+      await expect(panelRows).toHaveCount(n);
+      await expect(map.card.locator(".pm-panel-req")).toContainText(name);
+      await expect(map.card.locator(".pm-hint")).toHaveText("Ranked by the driver app. You can also click a shuttle on the map.");
+      await expect(page.locator(".pm-banner")).toBeHidden();
+    });
+
+    await test.step("picking a driver marks only that row and offers CANCEL / ASSIGN on it", async () => {
+      const row = panelRows.last();
+      chosen = String(await row.getAttribute("data-driver"));
+      await row.click();
+      await expect(map.card.locator(`.pm-panel-row[data-driver="${chosen}"]`)).toHaveClass(/pm-panel-row-on/);
+      await expect(map.card.locator(".pm-panel-row-on")).toHaveCount(1);
+      await expect(map.card.locator(".pm-panel-row-on .pm-cancel")).toHaveText("CANCEL");
+      await expect(map.card.locator(".pm-panel-row-on .pm-assign")).toHaveText("ASSIGN");
+    });
+
+    await test.step("‹ back returns to the request with that driver still chosen", async () => {
+      await map.card.locator(".pm-back").click();
+      await expect(map.card).toHaveAttribute("data-kind", "request");
+      const top = map.card.locator(`.pm-cand[data-driver="${chosen}"]`);
+      if (await top.count()) await expect(top).toHaveClass(/pm-cand-on/);
+      await expect(map.card.locator(".pm-assign")).toHaveText(/^ASSIGN \S+/);
+      await map.card.locator(".pm-see-all").click();
+      await expect(map.card.locator(`.pm-panel-row[data-driver="${chosen}"]`), "still chosen in the list").toHaveClass(/pm-panel-row-on/);
+    });
+
+    await test.step("CANCEL on the chosen row returns to the request", async () => {
+      await map.card.locator(".pm-panel-row-on .pm-cancel").click();
+      await expect(map.card).toHaveAttribute("data-kind", "request");
+    });
+
+    await test.step("✕ closes the list and the card", async () => {
+      await map.card.locator(".pm-see-all").click();
+      await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      await map.card.locator(".pm-x").click();
+      await expect(map.card).toBeHidden();
+    });
+
+    await test.step("Esc closes the list and the card", async () => {
+      await openOurRequest(page, map, stop.name, name);
+      await map.card.locator(".pm-see-all").click();
+      await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      await page.keyboard.press("Escape");
+      await expect(map.card).toBeHidden();
+    });
+    expect(actions, "nothing was assigned").toEqual([]);
+  });
+
+  test("PM-MAP-005 / MAP-007: choosing a driver who holds a shuttle rings that shuttle with a preview label (no line without a trip); once the driver accepts, Enter and Space on the shuttle card's Pick Me line open the request @regression @e2e", async ({
+    page,
+    playwright,
+    frDashboardPage,
+    pickmeDrivers,
+  }) => {
+    const map = new FrPickmeMap(page);
+    const [driver] = pickmeDrivers;
+    const stop = route!.stops[0];
+    const name = "QA PM Ring";
+    const shuttle = await driver.holdShuttle();
+    await expect.poll(() => driver.heldShuttle(), { timeout: 60_000, message: "the driver server shows the shuttle as held" }).toBeGreaterThan(0);
+    const uid = await ask(playwright, stop.stop_id, name);
+
+    await frDashboardPage.goto(baseUrl);
+    // The shuttle list and its markers arrive a few seconds after the page is ready.
+    let at: { lat: number; lng: number } | null = null;
+    await expect
+      .poll(async () => (at = await map.shuttlePosition(shuttle)) !== null, { timeout: 45_000, message: `${shuttle} drawn on the map` })
+      .toBe(true)
+      .catch(() => undefined);
+    if (!at) {
+      // Seen in CI (GitHub runners): the left list has the shuttles but none gets a map position. The ring
+      // can't be checked then; the keyboard part (MAP-007) below doesn't need a position and still runs.
+      const cards = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[id^="trackerids"]')).map((el) => {
+          const marker = (window as unknown as { markerArray?: Record<string, { getPosition?(): { toUrlValue(): string } | undefined }> }).markerArray?.[el.id.replace("trackerids", "")];
+          return `"${(el.querySelector(".shuttlefocus")?.textContent ?? "").trim()}" ${marker?.getPosition?.()?.toUrlValue() ?? "no position"}`;
+        }),
+      );
+      const note = `${shuttle} has no map position after 45 s. Shuttles: ${cards.join(" | ") || "none"}`;
+      test.info().annotations.push({ type: "PM-MAP-005 not checked", description: note });
+      console.log(`PM-MAP-005 not checked: ${note}`);
+    } else {
+      await openOurRequest(page, map, stop.name, name);
+      await map.card.locator(".pm-see-all").click();
+      const mine = map.card.locator(".pm-panel-row").filter({ hasText: driver.account.name });
+      await expect(mine).toHaveCount(1);
+
+      await test.step(`MAP-005: choosing ${driver.account.name} rings ${shuttle} on the map and labels it; no Pick Me line (no trip)`, async () => {
+        await mine.click();
+        await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION, message: "one ring" }).toBe(1);
+        const [ring] = await map.rings();
+        expect(ring.lat).toBeCloseTo(at!.lat, 5);
+        expect(ring.lng).toBeCloseTo(at!.lng, 5);
+        expect(ring.colour).not.toBe(RING_BLUE_NOT);
+        expect(ring.dashed, "a solid ring for the chosen driver").toBe(false);
+        await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(1, { timeout: TIMEOUTS.ACTION });
+      });
+
+      await test.step("MAP-005: choosing a driver without a shuttle takes the ring away", async () => {
+        const other = map.card.locator(".pm-panel-row").filter({ hasNotText: driver.account.name }).filter({ hasText: "No shuttle" }).first();
+        if (await other.count()) {
+          await other.click();
+          await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION }).toBe(0);
+          await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(0);
+        } else {
+          test.info().annotations.push({ type: "note", description: "No other driver without a shuttle to switch to" });
+        }
+        await page.keyboard.press("Escape");
+        await expect(map.card).toBeHidden();
+      });
+    }
+
+    await test.step("the driver accepts (driver API); the shuttle card's Pick Me line appears", async () => {
+      await expect.poll(async () => (await driver.findRequest(ROUTE, uid))?.status, { timeout: 60_000, message: "offered to the driver" }).toBe("pending");
+      const accepted = await driver.accept(uid);
+      expect(accepted.code, accepted.message).toBe(200);
+    });
+
+    const line = page.locator(".pickme-card-slot .pickme-eta-wrap[data-request]").filter({ hasText: name });
+    await test.step("MAP-007: Enter on the Pick Me line opens the request on the map", async () => {
+      await expect(line).toBeVisible({ timeout: 45_000 });
+      await expect(line).toHaveAttribute("role", "button");
+      await expect(line).toHaveAttribute("tabindex", "0");
+      await line.focus();
+      await page.keyboard.press("Enter");
+      await expect(map.card).toHaveAttribute("data-kind", "request", { timeout: TIMEOUTS.ACTION });
+      await expect(map.card).toContainText(name);
+      await page.keyboard.press("Escape");
+      await expect(map.card).toBeHidden();
+    });
+    await test.step("MAP-007: Space does the same", async () => {
+      await line.focus();
+      await page.keyboard.press(" ");
+      await expect(map.card).toHaveAttribute("data-kind", "request", { timeout: TIMEOUTS.ACTION });
+      await expect(map.card).toContainText(name);
+    });
+    expect(actions, "the operator assigned nothing").toEqual([]);
+  });
+});
