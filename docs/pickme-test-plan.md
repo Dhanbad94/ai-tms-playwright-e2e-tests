@@ -65,7 +65,16 @@ Layer key:
 - **DRV** = Kotlin driver repo
 - **API** = Playwright `request` API tests (this repo)
 
-Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
+Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
+
+**Status (2026-12-07), 154 rows:** ✅ 95 · 🟢 3 · 🐞 6 · 🟡 26 · ⛔ 24. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+
+What is left, by kind:
+- **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
+- **Bugs:** GRD-004 waits for bd48d23c (spec stashed); RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
+- **Feasible now, not built:** ASG-009 / 010, TRIP-005, MAP-014 (driver API trips); GRD-007 / SCH-047 (booked trip re-save); ASG-002 / CRT-003 from a shuttle card; ASG-011 (seats); E2E-006 (accept after reject); BELL-008 (10+ requests, on request); TRIP-004 (needs a driver API skip).
+- **Needs data or a time window:** SET-009, RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
+- **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
 ### 2.1 Settings — PM-SET (OP)
 
@@ -86,7 +95,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
 | RID-001 | P | Rider opens an FR route; on-demand stops offer Pick Me; submit with 1–4 riders → "Ride request submitted", status pending | @crud | ✅ done: PM-RID-001 (`pickme-requests-crud.spec.ts`), rider API with no phone |
-| RID-002 | P | Status page / polling shows pending → accepted (driver and shuttle) → on trip → picked up | @crud | 🟡 partly: pending → accepted (PM-ASG-001 / E2E-001, `pickme-requests-crud.spec.ts`); on trip / picked up blocked: needs a driver to start a real trip (driver app) |
+| RID-002 | P | Status page / polling shows pending → accepted (driver and shuttle) → on trip → picked up | @crud | ✅ done: pending → accepted (PM-ASG-001 / E2E-001); on trip → picked up, the rider reads `on_trip` then `picked_up` (PM-E2E-004, `pickme-operator-trip.spec.ts`, trip driven through the driver API) |
 | RID-003 | P | Same rider, stop and day again → the existing open request is returned (no duplicate row) | @crud | ✅ done: PM-RID-003 (`pickme-requests-crud.spec.ts`) |
 | RID-004 | N | Standard (non on-demand) stop → "This stop is not available for pick up requests" | @crud | ✅ done: PM-RID-004 (`pickme-validation.spec.ts`): a real regular stop of the route and another route's on-demand stop |
 | RID-005 | N | After the last trip of the day → "No more trips on this route today" | @crud | 🟡 built, time-dependent: PM-RID-005 / 007 (`pickme-requests-crud.spec.ts`) runs only while the persistent route is closed; skipped in the 2026-12-05 run (route open), not yet executed |
@@ -109,7 +118,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | BELL-002 | P | Badge = pending count; "Active N" = pending + waiting + on_trip; History ≤ 100 with labels | @prod | ✅ done: PM-BELL-002 (`pickme-requests-crud.spec.ts`) |
 | BELL-003 | P | Reload / refocus / reconnect re-renders from the DB (same cards, no duplicates keyed by id) | @prod | ✅ done: PM-BELL-003 (`pickme-requests-crud.spec.ts`) |
 | BELL-004 | P | "View Requests" opens the list; the banner hides; it comes back on the next new request | @crud | ✅ done: PM-BELL-004 (`pickme-requests-crud.spec.ts`) (skips if the map banner isn't drawn) |
-| BELL-005 | N | Org with Pick Me off / non-FR org: no banner, bell section or card slots | @prod | 🟡 partly: Pick Me on (PM-BELL-005, `pickme-foundation.spec.ts`); with Pick Me off this org keeps the UI (legacy `pickup_request` on, PM-SET-005), so the "off" case needs an org with both flags off |
+| BELL-005 | N | Org with Pick Me off / non-FR org: no banner, bell section or card slots | @prod | 🟡 partly: Pick Me on (PM-BELL-005, `pickme-foundation.spec.ts`); with Pick Me off this org keeps the UI (legacy `pickup_request` on, PM-SET-005, `pickme-settings-crud.spec.ts`), so the "off" case needs an org with both flags off |
 | BELL-006 | N | Load failure shows "Could not load Pick Me requests" with `Ref: <code>`; Retry works (simulate with `page.route` abort) | @prod | ✅ |
 | BELL-007 | E | Socket card arrives before the DB row → one card after the reload (dedupe by id) | @crud | ⛔ blocked: needs fault injection (socket frame before the database row) |
 | BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | 🟡 not built: 10+ requests would push 10+ notifications to the org's drivers (operator_bypass); run on request |
@@ -122,19 +131,19 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
 | MAP-001 | P | Orange pin per stop with the rider count; purple for accepted ("OD · stop"); pins follow the route dropdown | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
-| MAP-002 | P | Pin click → popup (stop, route, N waiting, riders, top-3 drivers, first assignable preselected, button "ASSIGN `<NAME>`") | @prod (open only) | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
+| MAP-002 | P | Pin click → popup (stop, route, N waiting, riders, top-3 drivers, first assignable preselected, button "ASSIGN `<NAME>`") | @prod (open only) | ✅ done: PM-MAP-002 / MAP-008 (`pickme-live-alerts.spec.ts`), opened from the stop chip: stop, route, waiting count, rider, drivers, REJECT and ASSIGN. Clicking the Google Maps pin itself is still not automated |
 | MAP-003 | P | Pager "Request k of K" ‹ › steps oldest first | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-004 | P | View all drivers panel: ‹ back keeps the selection, ✕ / Exit Selection / Esc close | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-005 | P | Selecting a driver ring-highlights the shuttle and draws the dashed preview | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-006 | P | Accepted pin popup: "accepted by `<driver>`", waiting for trip start / heading to pickup, View shuttle | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-007 | P | Shuttle card Pick Me block is clickable (mouse and Enter) and opens the request popup | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
-| MAP-008 | P | Stop info-window shows "PICK ME WAITING AT THIS STOP" with Assign | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
+| MAP-008 | P | Stop info-window shows "PICK ME WAITING AT THIS STOP" with Assign | @prod | ✅ done: PM-MAP-002 / MAP-008 (`pickme-live-alerts.spec.ts`), the stop's map card with Assign (opened from the stop chip, not the pin) |
 | MAP-009 | N | Org or stop without Pick Me: no extra controls; stop info-window HTML unchanged | @prod | ✅ |
 | MAP-010 | N | Google Maps blocked (`page.route`) → module silent, bell still works, no page errors | @prod | ✅ |
 | MAP-011 | N | Clicking an off-duty driver's shuttle while selecting → refused with the reason | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-012 | E | Same stop on two routes → two pins; label and route identifiable (known UX gap #5) | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-013 | E | > 9 waiting → pin shows "9+" while the popup says 10 (known UX #4) | @crud | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
-| MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
+| MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); still needs a check of the drawn line (map visual). Not built |
 | MAP-015 | E | 1280×720 viewport: popup fits, the `<` toggle doesn't cover the badge (UX #17) | @prod | 🟡 partly: the request list fits 1280×720 and the badge is not covered (PM-MAP-015, `pickme-requests-crud.spec.ts`); the map popup part is blocked like MAP-002 |
 
 ### 2.5 Assign / reject — PM-ASG (OP)
@@ -142,15 +151,15 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
 | ASG-001 | P | Assign a pending request to the preselected driver → toast, card "Accepted · driver · Waiting for trip start", badge −1, shuttle selected | @crud | ✅ done: PM-ASG-001 (`pickme-requests-crud.spec.ts`), through the "not ready" confirm (the org's drivers have no shuttle); a ready driver without the confirm needs a driver on a shuttle and on duty |
-| ASG-002 | P | Assign from the panel to a non-default driver; from a stop info-window; from a shuttle card | @crud | 🟡 partly: assign from the request-list panel (PM-ASG-001); from a stop info-window / shuttle card is on the map (blocked like MAP-002) |
+| ASG-002 | P | Assign from the panel to a non-default driver; from a stop info-window; from a shuttle card | @crud | 🟡 partly: from the request-list panel (PM-ASG-001, `pickme-assign.spec.ts`) and from the map's assign card after Create & Dispatch (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`); from a shuttle card not built |
 | ASG-003 | P | Reject (Dismiss) → History "Declined"; drivers stop seeing it; the pin disappears | @crud | ✅ done: PM-ASG-003 (`pickme-requests-crud.spec.ts`) |
-| ASG-004 | N | Driver accepted a moment earlier → Assign refused "Already accepted by X"; the open panel closes | @crud | ⛔ blocked: needs a driver to accept (driver API / app); logging a driver in through the driver API signs the driver app out on their phone |
-| ASG-005 | N | Reject after a driver accepted → refused, card shows Accepted, no emit | @crud | 🟡 partly: an accepted card offers no Reject (PM-ASG-005, `pickme-requests-crud.spec.ts`); a stale Reject after a driver accepted needs the driver API |
+| ASG-004 | N | Driver accepted a moment earlier → Assign refused "Already accepted by X"; the open panel closes | @crud | ✅ done: PM-ASG-004 (`pickme-assign.spec.ts`): a driver accepts (driver API, the automation drivers) while the Assign panel is open → the operator cannot assign; the card shows that driver |
+| ASG-005 | N | Reject after a driver accepted → refused, card shows Accepted, no emit | @crud | ✅ done: PM-ASG-005 (`pickme-races.spec.ts`): Reject confirmed after a driver accepted → "Cannot reject" with the reason, the card shows the driver, the rider stays accepted |
 | ASG-006 | N | Driver list unavailable → "Could not load drivers. Try again"; Assign disabled | @prod (route mock) | ✅ |
 | ASG-007 | N | Non-assignable driver (`assignable 0`) shows `assign_error`; a warning needs `confirm()` (accept or cancel paths) | @crud | ✅ done: PM-ASG-007 (`pickme-requests-crud.spec.ts`); the listed driver has no shuttle, so confirm() appears; Cancel sends nothing, OK assigns |
 | ASG-008 | E | Two operators assign different drivers at the same time → one wins, the other gets a clear message | @crud | ✅ done: PM-ASG-008 (`pickme-requests-crud.spec.ts`), a stale second tab can't assign again |
-| ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
-| ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
+| ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); not built |
+| ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | 🟡 now feasible: the driver API starts trips and moves through stops; not built |
 | ASG-011 | E | Seats: riders > free seats → row greyed, or warning (as built) | @crud | 🟡 not built: needs a request with more riders than a driver's free seats and a driver with a shuttle |
 | ASG-012 | E | Legacy org: no Assign button | @prod | ⛔ blocked: needs access to a legacy org |
 
@@ -159,14 +168,14 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
 | CRT-001 | P | Open the form from each of the five entry points; route list = FR routes; stops = on-demand only | @prod | ✅ |
-| CRT-002 | P | Create → request appears pending, "Created by you"; rider gets the SMS (safe number) | @crud | ⛔ blocked: the operator form always sends a country code, so it texts the rider; needs a safe rider phone from the user |
-| CRT-003 | P | Create & Dispatch → assign card opens; Create & Assign from a shuttle → that driver | @crud | ⛔ blocked: same as CRT-002 (texts the rider) |
+| CRT-002 | P | Create → request appears pending, "Created by you"; rider gets the SMS (safe number) | @crud | ✅ done: PM-CRT-002 (`pickme-create.spec.ts`), with the team test phone (+91), so the text only goes to the team |
+| CRT-003 | P | Create & Dispatch → assign card opens; Create & Assign from a shuttle → that driver | @crud | 🟡 partly: Create & Dispatch → the map's assign card → that driver (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`); Create & Assign from a shuttle not built |
 | CRT-004 | P | Map click while the form is open picks the stop | @prod | ✅ |
 | CRT-005 | N | Each field rule: no stop; riders 0 / 5; empty name; name with digits / symbols (cleaned); phone < 6 / > 15 digits; no country code; note 256 chars → the exact messages | @prod (client) / @crud (server) | ✅ |
-| CRT-006 | N | Route closed (Pick Me off / before the first trip / after the last) → rider API message shown, submit blocked | @prod | 🟡 partly: a closed route shows the API's message under the stop field (PM-SCH-022 / 041, `pickme-route-schedule.spec.ts` / `pickme-route-schedule-crud.spec.ts`); submit is never clicked |
+| CRT-006 | N | Route closed (Pick Me off / before the first trip / after the last) → rider API message shown, submit blocked | @prod | 🟡 partly: a closed route shows the API's message under the stop field (PM-SCH-022 / 041). The full case (submit blocked, a direct `pickmeCreateRequest` refused with `RIDER_API`) is built as PM-CRT-006 (`pickme-create-closed.spec.ts`, branch `test/fr-pickme-create-limits`, not pushed yet); it runs only after route 2499 closes for the day, first run due 2026-12-07 22:31 IST |
 | CRT-007 | N | Environment without the secret → "Creating Pick Me requests is not set up for this environment" | @crud | ⛔ blocked: needs an environment without `PICKME_OPERATOR_SECRET` (staging has it) |
 | CRT-008 | N | Session expired → "Your session has expired. Please sign in again." | @crud | 🐞 PM-CRT-008 `test.fail` (`pickme-validation.spec.ts`): signed out, the call is redirected to /login and the form says "Could not reach the server. Please retry." |
-| CRT-009 | E | Same phone + stop + day again → open request reused; different phone → new request | @crud | ⛔ blocked: same as CRT-002 (texts the rider) |
+| CRT-009 | E | Same phone + stop + day again → open request reused; different phone → new request | @crud | ✅ done, as built: PM-CRT-011 / CRT-009 (`pickme-create.spec.ts`): the same phone again while its request is open makes a second, separate request. Operators are not limited; reuse applies only to the rider app |
 | CRT-010 | E | Name exactly 50 / 51 characters (truncated); note exactly 255; Unicode letters accepted; HTML stripped | @crud | ✅ done (form): PM-CRT-010 (`pickme-validation.spec.ts`): name 50, note 255, phone digits only; server cleaning in PM-CRT-012 |
 | CRT-011 | E | Double-click submit → one request | @crud | ✅ |
 | CRT-012 | N | Server rules of pickmeCreateRequest, one field at a time: riders 1-4, a name with letters (symbols / digits / tags removed), an on-demand stop of the route, note ≤ 255 (addition) | @crud (never creates: empty country code) | ✅ done: PM-CRT-012 (`pickme-validation.spec.ts`) |
@@ -191,11 +200,11 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
-| TRIP-001 | P | After the driver starts the trip: shuttle card "Heading to pickup", "Stop k of N", dashed → solid road when ready | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
-| TRIP-002 | P | Picked up → card "Picked up"; popup says the same (known BUG F1: popup still "heading to pickup") | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
+| TRIP-001 | P | After the driver starts the trip: shuttle card "Heading to pickup", "Stop k of N", dashed → solid road when ready | @crud | ✅ done: PM-E2E-004 / TRIP-001 (`pickme-operator-trip.spec.ts`): card "Heading to pickup" after the driver API starts the trip. "Stop k of N" and the road style (map visuals) are not checked |
+| TRIP-002 | P | Picked up → card "Picked up"; popup says the same (known BUG F1: popup still "heading to pickup") | @crud | ✅ done: PM-E2E-004 / TRIP-002 (`pickme-operator-trip.spec.ts`): card "Picked up · time". The popup's text (known F1) is a map visual and is not checked |
 | TRIP-003 | N | Stale unclosed run (> 24 h) not shown as "On trip" (regression of the 16 Nov fix) | @prod | 🟡 no data: needs a run left open > 24 h (none on staging; making one needs a driver trip) |
-| TRIP-004 | E | Skipped stop shows "SKIPPED · time" / "WILL SKIP"; the base route is not redrawn | @prod | ⛔ blocked: needs a skipped stop on a running trip (driver app) |
-| TRIP-005 | E | 30 s `runFor` cache: popup updates within 30 s of Start Trip (known F2) | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
+| TRIP-004 | E | Skipped stop shows "SKIPPED · time" / "WILL SKIP"; the base route is not redrawn | @prod | 🟡 maybe feasible: the driver API runs trips; a skipped stop needs a skip call through the driver API (not checked yet) |
+| TRIP-005 | E | 30 s `runFor` cache: popup updates within 30 s of Start Trip (known F2) | @crud | 🟡 now feasible: the driver API starts trips; read `pickmeShuttle` until it changes and assert ≤ 30 s. Not built |
 | TRIP-006 | E | Shuttle with ignition off but an open run → "On trip" card, no "not running" dialog | @prod | 🟡 no data: needs an open run on a shuttle with ignition off (the org's shuttles have no open run) |
 
 ### 2.9 Lifecycle / expiry — PM-LIFE (OP + API)
@@ -204,23 +213,23 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 |---|---|---|---|---|
 | LIFE-001 | P | Rejected / cancelled → History immediately | @crud | ✅ done: PM-ASG-003 (Declined) and PM-RID-013 (Cancelled), `pickme-requests-crud.spec.ts` |
 | LIFE-002 | P | Accepted for a later trip → Active "Waiting for trip start" | @crud | ✅ done: PM-ASG-001 / LIFE-002 (`pickme-requests-crud.spec.ts`), Active "Accepted" with the driver |
-| LIFE-003 | P | Trip ended with the rider on it → History "Trip completed" | @crud | ⛔ blocked: needs a driver to start a real trip (driver app) |
-| LIFE-004 | N | Pending, never answered past grace → History "No response" (amber), not "Pending" | @crud | 🟡 time: a request left pending past the 1 h grace; not built (a test would hold a request open for over an hour) |
-| LIFE-005 | N | Accepted, no run, day over → "Not picked up" | @crud | 🟡 time: accepted with no run until the day is over; not built |
-| LIFE-006 | E | Expiry sweep: S2 / S3 / S5 / A2 scenarios → `expired` with a reason; the rider gets `pickmeStatus` | @crud | ⛔ blocked: expiry sweep status unknown (dev confirmation) |
+| LIFE-003 | P | Trip ended with the rider on it → History "Trip completed" | @crud | ✅ done: PM-E2E-004 / LIFE-003 (`pickme-operator-trip.spec.ts`): History "Trip completed" with the driver |
+| LIFE-004 | N | Pending, never answered past grace → History "No response" (amber), not "Pending" | @crud | 🟢 built, not merged: `pickme-expiry.spec.ts` in draft PR #61 (pending past the grace → expired, `no_trip_left`); evening workflow `scheduled-pickme-expiry.yml`; first validation run due 2026-12-07 21:37 IST |
+| LIFE-005 | N | Accepted, no run, day over → "Not picked up" | @crud | 🟢 built, not merged: `pickme-expiry.spec.ts` in draft PR #61 (accepted, trip never run → expired, `not_served`); runs Tue / Thu evenings |
+| LIFE-006 | E | Expiry sweep: S2 / S3 / S5 / A2 scenarios → `expired` with a reason; the rider gets `pickmeStatus` | @crud | 🟢 built, not merged: draft PR #61; the sweep exists (tms-driver `global/pickme_expire.js`, every 60 s, 15 min grace). Both reasons covered (LIFE-004 / 005) |
 | LIFE-007 | E | Overnight trip: Monday request at 23:10 still Active at 00:30 (B3) | @crud | 🟡 time window (23:10 → 00:30 org time); not built |
-| LIFE-008 | E | Accept vs expiry in the same second → exactly one outcome | @crud | ⛔ blocked: needs a driver accept racing the expiry |
+| LIFE-008 | E | Accept vs expiry in the same second → exactly one outcome | @crud | ⛔ blocked: the driver API can accept, but hitting the sweep's 60 s tick in the same second is not deterministic (needs a dev hook) |
 
 ### 2.10 Guards — PM-GRD (OP)
 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
-| GRD-001 | N | Change the shuttle of a driver holding a waiting / on-trip rider → refused, modal lists the stops (need driver / waiting trip / on trip) | @crud | ⛔ blocked: needs a held rider on a driver and changing that driver's shuttle (editing drivers is not allowed) |
+| GRD-001 | N | Change the shuttle of a driver holding a waiting / on-trip rider → refused, modal lists the stops (need driver / waiting trip / on trip) | @crud | ✅ done: PM-GRD-001 × 3 (`pickme-guards.spec.ts`): Unassign Driver, Change Driver and on a running trip are refused with the reason; the driver keeps the shuttle |
 | GRD-002 | N | Delete or block that driver (web and admin) → refused with the message | @crud | ⛔ blocked: deleting / blocking a driver (not allowed) |
-| GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | 🟢 built: `pickme-guards-route.spec.ts` on route 2500 (no schedule): Edit Route remove (pending, modal) and Stops page move (accepted); each test captures the unchanged save first and re-posts it if a change ever goes through |
-| GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | ⛔ blocked: needs a request booked on a schedule trip and a Trip Times trip edit (see SCH-047) |
-| GRD-005 | P | The same edits with no held rider (only pending ones) → allowed | @crud | ⛔ blocked: the allowed edits are driver / shuttle changes (editing drivers is not allowed) |
-| GRD-006 | E | Pending-only requests never block a driver change | @crud | ⛔ blocked: same as GRD-005 |
+| GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | ✅ done: PM-GRD-003 × 2 (`pickme-guards-route.spec.ts`, route 2500, no schedule): Edit Route remove (pending, modal) and Stops page move (accepted); each test captures the unchanged save first and re-posts it if a change ever goes through |
+| GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | 🐞 card bd48d23c (High): staging lets a schedule trip be cancelled with a pending request on it (root cause: `trip_id` NULL in roll mode). Spec GRD-004 / 005 written (branch `test/fr-pickme-guards-schedule`, stashed); add it once the fix is on staging |
+| GRD-005 | P | The same edits with no held rider (only pending ones) → allowed | @crud | ✅ done: PM-GRD-005 / GRD-006 (`pickme-guards.spec.ts`): with only pending requests left, Unassign Driver goes through |
+| GRD-006 | E | Pending-only requests never block a driver change | @crud | ✅ done: PM-GRD-005 / GRD-006 (`pickme-guards.spec.ts`) |
 | GRD-007 | E | Re-save a schedule with a booked Pick Me → trip kept (`tripsWithBookedPickup`) | @crud | 🟡 now feasible (assign to a driver is approved): a request assigned to a trip of a temporary schedule, then a re-save; not built in this round |
 
 ### 2.11 API / contracts — PM-API (API)
@@ -251,11 +260,11 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | ID | Flow | Feas |
 |---|---|---|
 | E2E-001 | Rider creates (API or RW) → operator sees it live → operator assigns → rider status accepted | ✅ done: PM-ASG-001 / E2E-001 (`pickme-requests-crud.spec.ts`): rider API create → live card → operator assign → rider reads accepted |
-| E2E-002 | Rider creates → driver accepts (driver API) → operator card Accepted live → operator Assign refused | ⛔ blocked: needs a driver accept (driver API / app) |
-| E2E-003 | Operator creates → SMS link → rider status page shows it | ⛔ blocked: needs the operator create (texts the rider) and the SMS link |
-| E2E-004 | Full trip: assign → start trip → picked up → end → History "Trip completed" | ⛔ blocked: needs a driver to start a real trip (driver app) |
+| E2E-002 | Rider creates → driver accepts (driver API) → operator card Accepted live → operator Assign refused | ✅ done: PM-ASG-004 (`pickme-assign.spec.ts`): rider API create → driver accepts (driver API) → the operator card shows the driver → Assign refused |
+| E2E-003 | Operator creates → SMS link → rider status page shows it | 🟡 partly: the operator create is done (PM-CRT-002, team phone); following the SMS link to the rider status page needs the text's link (manual or an SMS inbox) |
+| E2E-004 | Full trip: assign → start trip → picked up → end → History "Trip completed" | ✅ done: PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002 (`pickme-operator-trip.spec.ts`): assign → start trip → picked up → end → History "Trip completed" |
 | E2E-005 | Settings effect: `enabled = 0` → rider refused; restore | ✅ done: PM-SET-005 / E2E-005 (`pickme-settings-crud.spec.ts`) |
-| E2E-006 | Reject → driver list drops it; driver accept refused | 🟡 partly: reject → rider reads rejected (PM-ASG-003, `pickme-requests-crud.spec.ts`); the driver list / driver accept refused needs the driver API |
+| E2E-006 | Reject → driver list drops it; driver accept refused | 🟡 partly: reject → rider reads rejected, drivers are no longer offered it (PM-ASG-003, `pickme-assign.spec.ts`); a driver accept after the reject is not tried |
 
 ### 2.14 Route Schedule — PM-SCH (OP + API)
 
