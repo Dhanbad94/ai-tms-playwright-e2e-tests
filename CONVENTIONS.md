@@ -116,6 +116,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `ASAP-FORM-` | ASAP Create New Request form: fields, stops, rider, driver step, validation, Clear (never submitted) |
 | `ASAP-DISP-` | ASAP request / dispatch lifecycle on staging (`@crud`): create, notes, reject; driver steps later |
 | `ASAP-LIST-` | ASAP Dispatch List view: columns, filters, sort, group, dates, boards, Export (read-only) |
+| `ASAP-LOG-` | ASAP dispatch log: log cards, statuses, sort, search, Share Tracking Link card; 050-051 reject a request on staging |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |

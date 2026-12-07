@@ -9,3 +9,5 @@ export { AsapCreateFormPage, SUBMIT_LABELS, FORM_ERRORS, QUEUE_NOTE } from "./as
 export type { StopField, RequestMode, FormValues } from "./asap-create-form.page";
 export { AsapListViewPage, LIST_READ_POSTS, EXPORT_HEADERS, EXPORT_ORDER, EXPORT_MAX_DAYS } from "./asap-list-view.page";
 export type { ListTab, ListBoard, ListGroup, ListDate, ExportFormat, ExportScope, ExportColumn, ListRow } from "./asap-list-view.page";
+export { AsapDispatchLogPage } from "./asap-dispatch-log.page";
+export type { LogSort } from "./asap-dispatch-log.page";

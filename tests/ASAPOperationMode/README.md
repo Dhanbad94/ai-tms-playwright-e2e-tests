@@ -52,10 +52,11 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 | Phase | Spec | Tests |
 |---|---|---|
 | 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
-| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
+| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..028 (028 is `test.fail`: List search misses names with accented capitals) (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
 | 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted. ASAP-FORM-050: staging-only check that the submit block works |
 | 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
 | 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..015 (positive), 020..025 (negative), 040..043 (edge); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
+| 5 | `asap-dispatch-log.spec.ts` | ASAP-LOG-001..010 (positive), 020..023 (negative), 040..041 (edge): read-only, `@prod`. ASAP-LOG-050..051: staging `@crud`, a queued request (no phone) rejected and checked in Completed. 008, 022 and 051 are `test.fail` for known bugs (search, reason cut at `&`) |
 
 Every phase covers positive, negative and edge cases:
 
@@ -193,6 +194,43 @@ or any uncaught page error, fails the test. Known background calls are ignored
   `/update-mapfilter` (saved view preference, as in Phase 1).
 - Not covered: Share (opens the sidebar share card, which sends links) and the
   disabled "Selected rows only" export option (no row selection in the list yet).
+
+## Dispatch log gotchas (Phase 5)
+
+- Finished cards come from `application/views/dispatchLogs/dispatch-logs-asap-completed.php`
+  (not `dashboard/ondemand-completed.php`); in-progress ones from `dispatch-logs-asap.php`.
+- Status text: "Done[ by Operator| by Driver]" (no time), "Rejected|Canceled by
+  Operator|Driver|System|Guest at h:mm AM" ("Rejected" = no driver was ever set),
+  "No Show". Icons: `ic_completed` / `ic_canceled` / `ic_info_grey`.
+- Expanded = `.toggle-btn.rotate` with the stops (`.req-log-shuttle-info`) shown.
+  The card's `.active` class only marks the selected card and stays after collapsing.
+- Sort (Latest / Oldest / In Progress) is client-side on `data-key` (0 = latest);
+  the current sort is `#search_concept[data-sort]`. Reset it to Latest after a test.
+- The global search does NOT filter Completed cards (they have no `.result-name`)
+  and shows "No dispatch request found" above them: ASAP-LOG-008 / 022 are
+  `test.fail` until it is fixed.
+- The Share card's SMS Guest and SMS Driver tabs send real texts. Tests never press
+  Send, and `noSms()` aborts `web/Ajax/sendSMSOd` and `senddrivermsg` in every test.
+- The QR icon opens `qrlogo.php?...&data=<rider link>/q` in a new tab (its `alt`
+  holds the URL); Copy uses `document.execCommand("copy")` and shows "Copied".
+- A reject reason is cut at the first `&` and `+` becomes a space (the app sends
+  it unencoded): ASAP-LOG-051 is `test.fail`; other tests use reasons without them.
+- The sort icon only shows in the search row: `openSortRow()` clicks Search first.
+  The sort label reads "LATEST" (upper case).
+- The share card's active tab `<li>` catches clicks: use `selectShareTab()`.
+- SMS Driver's `select#numb` option values are driver phone numbers: never assert
+  on them with text matchers (they would be printed in the report).
+- The QR link (`qrlogo.php`) redirects to `/qr-codes/<hash>.png`; the new tab's
+  page event can take 10s+ on staging.
+- Not covered: Resend SMS, the QR signage PDF, sending any text.
+
+## Shared queue in CI
+
+CI runs every spec in parallel against the same staging org, so the read-only
+specs see requests the `@crud` specs (Phase 3, Phase 5) are creating and
+rejecting. Read-only tests must not assume a card stays, that names are plain
+ASCII, or that a card has no note; read names with `textContent` (the cards
+capitalise words with CSS, so `innerText` changes them).
 
 ## Findings to confirm with the developers (2026-12-04, staging)
 

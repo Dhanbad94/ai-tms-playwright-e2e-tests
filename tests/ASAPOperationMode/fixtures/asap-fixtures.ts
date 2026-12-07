@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { AsapCreateFormPage, AsapDashboardPage, AsapListViewPage, OperationModePage } from "../../../pages/ASAPOperationMode";
+import { AsapCreateFormPage, AsapDashboardPage, AsapDispatchLogPage, AsapListViewPage, OperationModePage } from "../../../pages/ASAPOperationMode";
 import { ASAP_RIDER_PREFIX, getBaseUrl } from "./asap-test-data";
 
 /**
@@ -86,6 +86,7 @@ type AsapTestFixtures = {
   operationModePage: OperationModePage;
   asapDashboardPage: AsapDashboardPage;
   asapListPage: AsapListViewPage;
+  asapLogPage: AsapDispatchLogPage;
   requireAsapMode: void;
 };
 
@@ -104,6 +105,10 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
 
   asapListPage: async ({ page }, use) => {
     await use(new AsapListViewPage(page));
+  },
+
+  asapLogPage: async ({ page }, use) => {
+    await use(new AsapDispatchLogPage(page));
   },
 
   blockedDispatch: async ({ page }, use) => {
