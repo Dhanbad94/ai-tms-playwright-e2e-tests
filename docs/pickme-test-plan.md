@@ -79,7 +79,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | SET-006 | N | Server rejects values outside {0,1} / {any,schedule} / {driver,operator} (forged `updateGlobalSettings` post on staging) | @crud | ✅ done: PM-SET-006 (`pickme-settings-rules.spec.ts`): 9 invalid values → "Please select a valid option.", missing value / inherit 2 → "Invalid request", nothing changed |
 | SET-007 | N | Operator role: no Settings access (RBAC) | @prod | ✅ done: PM-RBAC-002 (`pickme-foundation.spec.ts`) |
 | SET-008 | E | Rapid toggle on/off/on, and two tabs saving different values: last write wins, UI consistent after reload | @crud | ✅ done: PM-SET-008 (`pickme-settings-rules.spec.ts`): three quick clicks end on the last; two Manager tabs saving different settings keep both |
-| SET-009 | E | Effect checks (cross-app, see E2E): `enabled = 0` → rider refused; `schedule` before the first trip → "Pick Me opens at h:mm"; `operator` → driver can't accept | @crud | 🟡 partly: `enabled = 0` → rider refused (PM-SET-005 / RID-006); `schedule` before the first trip (PM-SCH-040). `operator` → driver can't accept: not built — the driver server (tms-driver route_pick_me and staging-ecs, 2026-12-07) never reads `pickme_assignment`, so it is expected to fail; needs the driver API secrets locally to build and verify |
+| SET-009 | E | Effect checks (cross-app, see E2E): `enabled = 0` → rider refused; `schedule` before the first trip → "Pick Me opens at h:mm"; `operator` → driver can't accept | @crud | ✅ done: `enabled = 0` (PM-SET-005 / RID-006), `schedule` before the first trip (PM-SCH-040); `driver` → a driver can accept (PM-SET-009, `pickme-assignment-rules.spec.ts`); 🐞 `operator` → a driver can still accept (PM-SET-009 / DRV-006 `test.fail`, `pickme-assignment-rules.spec.ts`, verified in CI 2026-12-07) |
 
 ### 2.2 Rider request — PM-RID (RW + API)
 
@@ -180,7 +180,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | DRV-003 | P | Start Trip claims waiting requests; the OD stop sits at the right position in the stop list | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
 | DRV-004 | P | Arrive / depart the Pick Me stop → rider picked up; end trip | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
 | DRV-005 | N | Accept a request the operator rejected / that expired → "This request has expired" or refused | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-006 | N | `pickme_assignment = operator` → no broadcast, accept refused | @crud | ⛔ blocked: needs the driver app (Appium) on a device; enforcement in the driver server not verified |
+| DRV-006 | N | `pickme_assignment = operator` → no broadcast, accept refused | @crud | 🐞 at API level: PM-SET-009 / DRV-006 `test.fail` (`pickme-assignment-rules.spec.ts`): with `operator` the driver is still offered the request and its accept is taken ("Request accepted"); tms-driver never reads `pickme_assignment`. The device (Appium) part stays blocked |
 | DRV-007 | E | Looping route: OD stop placement (known bug: 21 % misplaced) | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
 | DRV-008 | E | End trip with an unvisited Pick Me stop → request released and flagged | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
 | DRV-009 | E | App sends no timezone → America/Chicago default (known) | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
@@ -398,7 +398,7 @@ Browser-only labels (the create form's "Checking Pick Me hours…", waiting time
 | 10 | Med | APP_BUG (dashboard) | After pickup, the shuttle card says "Picked up" but the request popup still says "heading to pickup" | qa-2026-11-17 F1 |
 | 11 | Low | APP_BUG (dashboard) | `runFor` caches trip data for 30 s: stale "Joins the route when the trip starts" after Start Trip | qa-2026-11-17 F2 |
 | 12 | Med | DESIGN_GAP | Rider cancel not implemented (only `cancel:false` is ever sent) | handoff-rider-app.md §1 (28 Oct) — verify |
-| 13 | Med | DESIGN_GAP | Settings are saved but not enforced by the rider API / driver server (`enabled`, `availability`, `assignment`) until those teams ship | OPERATION-SETTINGS.md "Status" — verify |
+| 13 | Med | DESIGN_GAP | Settings are saved but not enforced by the rider API / driver server (`enabled`, `availability`, `assignment`) until those teams ship | **Verified 2026-12-07:** `enabled` and `availability` are enforced by the rider API; `assignment = operator` is NOT enforced by the driver server (PM-SET-009 / DRV-006 `test.fail`) |
 | 14 | Med | ENV_ISSUE | Operator create needs the `created_by` column on the staging / prod DB and `PICKME_OPERATOR_SECRET` on both sides; otherwise "not set up" | OPERATOR-PICKME-CREATE.md §6, §7.4 |
 | 15 | Low | DESIGN_GAP | No drive time for the Pick Me leg → later planned times early by the detour; the road isn't saved yet (L2/L3) | qa-2026-11-16 findings 3, 5 |
 | 16 | Low | DESIGN_GAP | An operator reject and "every driver rejected" both store `rejected` (indistinguishable) | phase1-operator-flow.md §8 Q5 |

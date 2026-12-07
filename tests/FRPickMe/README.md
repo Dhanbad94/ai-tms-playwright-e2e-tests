@@ -118,6 +118,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Settings (data) | `pickme-settings-crud.spec.ts` | PM-SET-002/003, SET-005/SCH-048/RID-006/E2E-005/BELL-005 (`@crud`, staging only, serial, settings restored and proven) |
 | Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
+| Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -198,11 +199,18 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   taken changes nothing; every test still restores and proves the baseline.
 - Known bug: the save is taken without a `csrf_token` (PM-API-011 `test.fail`,
   same gap as PM-API-006, roadmap card f306d5b7).
-- Not built: "Operator Assignment Only" stops drivers accepting (SET-009 /
-  DRV-006). The driver server doesn't read `pickme_assignment` (tms-driver
-  route_pick_me and staging-ecs, 2026-12-07), and the driver API secrets
-  (`STAGING_PICKME_DRIVER{1,2}_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER/PASS`)
-  are only in CI, so it can't be verified locally yet.
+- Driver Assignment (`pickme-assignment-rules.spec.ts`): with "Driver
+  Self-Assignment" a driver is offered a new request and accepts it; with
+  "Operator Assignment Only" the driver server still offers it and takes the
+  accept ("Request accepted", rider status accepted; CI run 2026-12-07). It
+  never reads `pickme_assignment` (tms-driver route_pick_me and staging-ecs).
+  PM-SET-009 / DRV-006 is `test.fail` and logs what the server answered.
+  Requests are no-phone; cleanup puts an accepted one back in the queue,
+  cancels it as the rider and restores the setting.
+- Driver API secrets (`STAGING_PICKME_DRIVER{1,2}_PASSCODE`,
+  `STAGING_DRIVER_API_BASIC_USER/PASS`) are GitHub secrets. To run one Pick Me
+  spec with them: Actions → "Scheduled Tests - Pick Me (Staging)" → Run
+  workflow, with `spec` set (e.g. `tests/FRPickMe/pickme-assignment-rules.spec.ts`).
 
 ## Test data still needed
 
