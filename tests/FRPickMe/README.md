@@ -10,7 +10,11 @@ phases, test data, known bugs) is in
 validation part of Route Schedule done on 2026-12-04. On 2026-12-05 the
 persistent Route Schedule was created (test data that stays, see below) and
 the data-changing Route Schedule cases (mode M, user-approved, staging only)
-were added. The org still has no drivers (see "Test data still needed").
+were added. Later on 2026-12-05 the untouched plan items were covered:
+more Route Schedule validation, Pick Me requests made through the rider API
+with no phone (`pickme-requests-crud.spec.ts`) and the settings that change
+data (`pickme-settings-crud.spec.ts`). The user added drivers to the org; tests
+only pick them from the Assign panel and never change them.
 
 ## Rules for this folder
 
@@ -26,9 +30,12 @@ were added. The org still has no drivers (see "Test data still needed").
 - `@prod` only for read-only tests, proven with `appWrites`. Anything that
   creates, assigns or rejects a request is staging-only (`@crud`) and cleans
   up after itself.
-- Requests created by tests use a unique rider name (`uniquePickmeName()`,
-  `QA-PM-<timestamp>-<worker>`) and a safe phone number only: creating a
-  request sends an SMS.
+- Requests created by tests carry **no rider phone**: they go through the
+  rider API with no country code and a letters-only placeholder
+  (`noPhonePlaceholder()`), which the source shows never texts anyone (see
+  "Pick Me requests and settings that change data"). The operator's Create
+  Pick Me Request form always texts the rider and is never submitted. Never
+  print, log or commit a phone number; refer to drivers by name.
 - Never change the org's operation mode. Pick Me settings changed by a test are
   restored in the same test, in a serial project.
 - The Operation Settings radios and the Pick Me switch save on change
@@ -41,7 +48,7 @@ were added. The org still has no drivers (see "Test data still needed").
 | Org | Automated FR Org, tracking ID `AUTOFR`, timezone Asia/Kolkata (UTC+5:30, no DST) |
 | Mode | Fixed Route ("Current"); On-Demand locked for the Manager ("Admin controlled") |
 | Legacy Pick Me org | No (`metaData.pickme_legacy = false`) |
-| Users | 1 Manager, 1 Operator. **No drivers** |
+| Users | 1 Manager, 1 Operator. Drivers added by the user on 2026-12-05 (e.g. "Automated Android Driver", no shuttle, so the Assign panel marks it not ready). Tests never edit them |
 | Routes | 2: **E Block Sector 55 Market** (2499) and **Lt. Vijyant Thapar Marg** (2500) |
 | On-demand (Pick Me) stops | E Block Sector 55 Market: Sector 57/58 Chowk, Block C · Lt. Vijyant Thapar Marg: Block B, Noida Sector 3, Udyog Marg Bridge |
 | Standard stops | Lt. Vijyant Thapar Marg: H51, Block A · Sector 15A · Noida Sector-15. E Block Sector 55 Market: not read yet |
@@ -54,9 +61,9 @@ were added. The org still has no drivers (see "Test data still needed").
 | Signed out | the `pickme*` endpoints redirect (307) to `/login` |
 | Operator | Live tracking, Replay, Reports in the menu; `/setting` redirects to `/dashboard` |
 
-`pickme-drivers` and `pickme-action` (driver server) were **not** reached: the
-UI only calls them from a pending request's Assign panel, and there are no
-requests. They are POSTs, so they are not called directly.
+`pickme-drivers` and `pickme-action` (driver server) are reached only from a
+pending request's Assign panel / Reject, by `pickme-requests-crud.spec.ts`
+(since 2026-12-05). They are POSTs, so no test calls them directly.
 
 ## Fixtures
 
@@ -105,9 +112,18 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 |---|---|---|
 | P0 | `pickme-foundation.spec.ts` | PM-SET-001/004/010/011, PM-RBAC-001/002/003, PM-BELL-005/012, PM-API-001/003/005/008/009 (all `@prod`, read-only) |
 | P0 (Route Schedule) | `pickme-route-schedule.spec.ts` | PM-SCH-001/002/020/021/022 (`@prod`, read-only); PM-SCH-010/011/012/013 (form validation, never saved, staging only); PM-SCH-033 (server check, only `fr-schedule/validate` let through, staging only) |
-| Route Schedule (data) | `pickme-route-schedule-crud.spec.ts` | PM-SCH-030/019/032, 031, 041, 042, 043, 044, 040/046 (`@crud`, staging only, serial, temporary schedules on Lt. Vijyant Thapar Marg, restore proven after each test) |
+| Route Schedule (data) | `pickme-route-schedule-crud.spec.ts` | PM-SCH-030/019/032, 031, 041, 042, 043, 044, 040/046, 045 (time window) (`@crud`, staging only, serial, temporary schedules on Lt. Vijyant Thapar Marg, restore proven after each test) |
+| Route Schedule (more V, entry) | `pickme-route-schedule.spec.ts` | PM-SCH-014/015/016/017/018 (form validation, never saved, staging only); PM-SCH-004 (`@prod`, read-only) |
+| Requests (data) | `pickme-requests-crud.spec.ts` | PM-RID-001/003/009, BELL-001/002/003/004/010 + MAP-015, ASG-003/LIFE-001/E2E-006, ASG-001/005/007/008/LIFE-002/E2E-001/RID-013, RID-005/007 (time-dependent) (`@crud`, staging only, serial) |
+| Settings (data) | `pickme-settings-crud.spec.ts` | PM-SET-002/003, SET-005/SCH-048/RID-006/E2E-005/BELL-005 (`@crud`, staging only, serial, settings restored and proven) |
 
-Last run (staging, 2026-12-05, no retries): read-only (`--grep-invert @crud`, 2
+Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
+PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
+below; PM-SCH-033 passed 3 of 3 runs alone; `pickme-settings-crud.spec.ts` 2
+passed; `pickme-requests-crud.spec.ts` 4 passed, 1 skipped by time (PM-RID-005 / 007: the persistent route was open; driver used: Automated Android Driver). Read-only folder run (`--grep-invert @crud`, 2 workers): 28 passed, PM-SCH-020 / 021 failed on staging network timeouts (ETIMEDOUT) and passed in a rerun alone. PM-SCH-045 skipped (outside its 00:00–00:25 window). Every write test ended with
+its "restored" proof.
+
+Earlier run (staging, 2026-12-05, no retries): read-only (`--grep-invert @crud`, 2
 workers) 24 passed; PM-SCH-020 / 021 passed in a rerun after their trip reads were made
 parallel (the first run hit the 90 s timeout on slow staging). `@crud` (1 worker) 7
 passed, 12.6 min, every test ending with its "restored" proof. PM-BELL-005
@@ -133,11 +149,11 @@ Pick Me **Manager** unless noted:
 
 | # | What | Why | Side effects / limits (TMSLive source) |
 |---|---|---|---|
-| 2 | 2–3 drivers, one assigned to a shuttle (the user is adding them) | Assign / reject / driver phases (P3, P5, P9) | **Sends an SMS (or WhatsApp) welcome to the driver's phone** (`Ajax::AddUser`); needs safe phone numbers |
+| 2 | ~~Drivers~~ added by the user on 2026-12-05. Still useful: one driver assigned to a shuttle and on duty, so an assign without the "not ready" confirm (ASG-001 happy path) and seat checks (ASG-011) can run | Assign phases | Adding a driver **sends an SMS (or WhatsApp) welcome** (`Ajax::AddUser`); tests never add or edit drivers |
 | 3 | A shuttle on Lt. Vijyant Thapar Marg (optional) | per-route assignment cases | Uses a licence seat (`max_digital_shuttle`) |
 
-Also needed from the team: driver API credentials (P9), a safe phone number
-for rider / operator create SMS (P3/P4), the rider web URL and route link
+Also needed from the team: driver API credentials (P9), a safe rider phone
+number for the operator's Create Pick Me Request (CRT-002 / 003 / 009), the rider web URL and route link
 (P7), and the dev confirmations in plan section 4 (`pickme-drivers`,
 `pickme-action`, expiry sweep, rider cancel, `pick-me-availability`, settings
 enforcement, `created_by`, `PICKME_OPERATOR_SECRET`).
@@ -269,33 +285,98 @@ Pick Me switch is never changed.
 
 | Case | Why |
 |---|---|
-| SCH-047 | Guard on a trip that holds a booked Pick Me rider: needs a Pick Me request (sends an SMS; needs a safe phone number) and a driver |
-| SCH-048 | Pick Me off → "not available right now": needs the developers to confirm the rider API enforces `pickme_enabled` |
-| SCH-045 | Overnight trip (departure past 24:00) and a request at 00:10: needs a run between 00:00 and 00:30 org time; the rules are unit-tested by dev (B1 / B2) |
-| SCH-018 | Overnight window accepted as running past midnight: confirm intent first |
-| SCH-004 | Routes page "Set Route Schedule": a read case, not done yet |
-| SCH-014 – 017 | More client-validation (V) cases: not done yet |
+| SCH-047 | Guard on a trip that holds a booked Pick Me rider: now feasible (no-phone requests, operator assign), not built in this round |
+| SCH-045 | Built (PM-SCH-045) but runs only between 00:00 and 00:25 org time and skips otherwise; not yet run inside the window |
+
+Done since: SCH-048 (in `pickme-settings-crud.spec.ts`), SCH-018 (as built,
+confirm intent), SCH-004 and SCH-014 – 017 (in `pickme-route-schedule.spec.ts`).
+
+## Pick Me requests and settings that change data (`pickme-requests-crud.spec.ts`, `pickme-settings-crud.spec.ts`)
+
+Approved for staging on 2026-12-05. Both specs are `@crud`, staging only,
+serial, one worker, and never `@prod`. Run them one after the other, not at the
+same time as `pickme-route-schedule-crud.spec.ts` (all three use the unscheduled
+route) or the rider-app Pick Me suite (same org).
+
+**How a request is made without a phone.** The operator's Create Pick Me
+Request always sends a country code, so it texts the rider; it is not used
+(CRT-002 / 003 / 009 stay blocked until there is a safe rider number). Tests
+create requests through the rider API instead, the way Rider-Web does
+(`PickmeRiderApi`), with **no country code** and a letters-only placeholder
+for the required `rider_phone` (`noPhonePlaceholder()`, e.g.
+`no-phone-abcdefgh`). Checked in the source (TMSRiderAPI and tms-driver,
+`staging-ecs`, 2026-12-05):
+
+| Step | Who hears about it |
+|---|---|
+| Create | Dashboards (socket). On-duty drivers get a push "Pick up at <stop>" only when the org has `operator_bypass` on. The rider's "Ride request submitted" text needs a country code: never sent |
+| Operator assign | The assigned driver gets a push. The rider's text needs a saved phone starting with "+": never sent |
+| Operator reject | Socket frames only. Rider text as above: never sent |
+| Rider cancel | Socket frames only |
+
+The user approved notifying the org's drivers (2026-12-05). Tests only pick a
+driver from the org's existing list (Assign panel) and never edit drivers.
+
+**Cleanup and proof.** Every request a test creates is remembered; afterEach
+cancels each one still open as the rider (allowed for pending, and accepted
+but not yet on a run), reads each back as closed, and checks the operator's
+Active list holds none of them ("restored" annotation). Settings a test
+changes are put back and checked after a fresh load. The settings spec's
+afterEach restores all three Operation Settings values and proves them.
+
+| Test | What |
+|---|---|
+| PM-RID-001 / 003 / 009 | create pending (4 riders); same rider + stop again → same request; 0 / 16 riders, a non on-demand stop and a second live request refused; an unscheduled route takes requests with "As per Route Schedule" |
+| PM-BELL-001 / 002 / 003 / 004 / 010, MAP-015 | live toast, badge, card (name with accents / apostrophe); counts match the server; reload shows it once; View Requests; list fits 1280×720 |
+| PM-ASG-003 / LIFE-001 / E2E-006 | Reject asks first (Keep sends nothing), then declines: History "Declined", rider reads rejected |
+| PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs confirm(); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
+| PM-RID-005 / 007 | time-dependent: on the persistent route while it is closed, a create is refused with the same message |
+| PM-SET-002 / 003 | availability and assignment save, survive a reload, can be set back; "As per Route Schedule" shows the no-schedule warning |
+| PM-SET-005 / SCH-048 / RID-006 / E2E-005 / BELL-005 | Pick Me off hides the request options, closes every route for riders ("Pick Me requests are not available right now"), refuses a create; on again reopens |
 
 ## Findings to confirm with the developers (2026-12-04, staging)
+
+Added 2026-12-05 (untouched items, staging + TMSLive source):
+
+- **Routes page link preselects nothing (PM-SCH-004).** Each route's menu
+  links to Settings (`setting?#routeSchedule`, new tab), reading "View Route
+  Schedule" or "Set Route Schedule". The link carries no route, and the
+  Settings page never sets the route it would preselect (`contextRouteId` is
+  read but no controller sets it), so the manager has to find the route again.
+- **Pick Me off keeps the dashboard Pick Me UI in this org.** With
+  `pickme_enabled` off, riders are refused ("Pick Me requests are not available
+  right now") but `metaData.pickme_create` stays true, because the legacy
+  `pickup_request` flag is on. So BELL-005's "off" case can't be seen here.
+- **Errors stay hidden while typing in From / To.** The keyup check runs with
+  errors hidden; leaving the frequency field (or picking from a menu) shows
+  them. PM-SCH-015 relies on that. Not a bug, noted for test writers.
+- **Two "No Service" rows for the same days are accepted.** The duplicate
+  check only flags a row with real times on a day another row marks No Service
+  ("No Service already set for these days", PM-SCH-017). Confirm that two
+  No Service rows are meant to be allowed.
+- **Overnight windows are accepted (PM-SCH-018).** 10:00 PM → 02:00 AM saves
+  as running past midnight. Confirm intent.
 
 Added 2026-12-05 (Route Schedule writes, TMSLive source + staging):
 
 - **Deleting a schedule leaves its trips.** `routeScheduleStatus` only
   soft-deletes `route_schedules`; the `fr_trips` / `fr_trip_stops` rows stay
   ("a deleted schedule's trips are not deleted with it", Fr_Daywise_Model).
-  TMSLive's own readers join `route_schedules` and skip them. Does the rider
-  API's availability query (`pickMeWindow` / `pickMeDayIsOver`, not in this
-  repo) do the same? If not, a deleted schedule keeps refusing requests on its
-  route forever. The @crud spec avoids finding out the hard way by emptying
-  the trips (edit to "No Service") before every delete.
+  TMSLive's own readers join `route_schedules` and skip them, and so does the
+  rider API (TMSRiderAPI `staging-ecs`: `getPickMeRouteTrips` and the legacy
+  `stop_schedules` join both filter deleted schedules), so riders are not
+  affected. Filed as a data clean-up ticket. The @crud spec still empties the
+  trips (edit to "No Service") before every delete, so it leaves no orphans.
 - **Deleting the last schedule keeps `stop_schedules`.** `routeScheduleStatus`
   calls `delete_stop_schedules()` only inside `if ($schedules != null)`, that
   is, only when another schedule is still live. Deleting the org's only
   schedule leaves its legacy stop schedules behind. Not reached here: the
-  persistent schedule always remains.
+  persistent schedule always remains. The rider API filters deleted schedules
+  in that join too, so riders are not affected; filed as a data clean-up ticket.
 - **The page misses one server rule.** "Every 30 min" in a 20-min window
   passes the page's checks (Save enabled). The validate pre-flight refuses it
   and the boxes are highlighted (PM-SCH-033). Low impact: the backstop works.
+  Confirmed in the source (no client check for it) and filed as a ticket.
 - **No `schedule_name` column on staging.** The card's name input is hidden
   and the list response has no `schedule_name`, so schedules can't carry a
   test name.
@@ -472,4 +553,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts --project=chromium --no-deps
+# then the request and settings writes, one spec at a time (same route and org)
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
 ```

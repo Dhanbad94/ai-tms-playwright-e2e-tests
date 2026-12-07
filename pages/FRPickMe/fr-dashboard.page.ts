@@ -39,6 +39,13 @@ export class FrDashboardPage {
   readonly createStopError: Locator;
   readonly createAvailabilityNote: Locator;
   readonly createCloseButton: Locator;
+  readonly banner: Locator;
+  readonly bannerButton: Locator;
+  readonly newRequestToast: Locator;
+  readonly confirmBox: Locator;
+  readonly assignPanel: Locator;
+  readonly activeTabCount: Locator;
+  readonly historyTabCount: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -61,6 +68,65 @@ export class FrDashboardPage {
     this.createAvailabilityNote = this.createPanel.locator(".pmc-avail");
     this.createCloseButton = this.createPanel.getByRole("button", { name: "Close" });
     this.pickmeScripts = page.locator('script[src*="pickup-notification.js"], script[src*="pickme-map.js"], script[src*="pickme-create.js"]');
+    // pickme-map.js: "You've a New Pick Me Request · View Requests" over the map (needs the Google map).
+    this.banner = page.locator(".pm-banner");
+    this.bannerButton = this.banner.locator(".pm-banner-btn");
+    // pickup-notification.js: the "New Ride Request" toast a socket frame raises.
+    this.newRequestToast = page.locator("#toastNotification");
+    // pickup-notification.js pickmeConfirm: the page's own yes / no dialog (Reject).
+    this.confirmBox = page.locator(".pm-confirm-box");
+    this.assignPanel = this.requestsPopup.locator(".assign-driver-panel");
+    this.activeTabCount = this.activeTab.locator(".popup-tab-count");
+    this.historyTabCount = this.historyTab.locator(".popup-tab-count");
+  }
+
+  /** Open the bell's request list (it reloads the requests from the server). */
+  async openRequests(): Promise<void> {
+    await this.bellButton.click();
+    await expect(this.requestsPopup).toHaveClass(/\bshow\b/);
+  }
+
+  /** A request's card in the Active list (pickup-notification.js buildPickmeCardFr), by uid. */
+  activeCard(uid: string): Locator {
+    return this.requestsPopup.locator(`#activeTabContent .notification-item[data-uid="${uid}"]`);
+  }
+
+  /** A request's card in the History list, by its numeric id (history cards carry no uid). */
+  historyCard(id: string | number): Locator {
+    return this.requestsPopup.locator(`#historyTabContent .notification-item[data-notification-id="${id}"]`);
+  }
+
+  async showHistory(): Promise<void> {
+    await this.historyTab.locator("a").click();
+    await expect(this.historyTab).toHaveClass(/\bactive\b/);
+  }
+
+  async showActive(): Promise<void> {
+    await this.activeTab.locator("a").click();
+    await expect(this.activeTab).toHaveClass(/\bactive\b/);
+  }
+
+  /** Open the card's "..." menu and click Dismiss Request: the page asks "Reject this request?" (nothing sent yet). */
+  async openReject(uid: string): Promise<void> {
+    const card = this.activeCard(uid);
+    // The "..." button toggles its menu, and the menu can still be open after the confirm box closed
+    // (and the list may re-render meanwhile): open it only when it is shut, retrying until Reject shows.
+    await expect(async () => {
+      const open = await card.locator(".notification-menu").evaluate((el) => el.classList.contains("open"));
+      if (!open) await card.locator(".notification-menu-btn").click({ timeout: 2_000 });
+      await expect(card.locator(".dismiss-btn")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: TIMEOUTS.NAVIGATION });
+    await card.locator(".dismiss-btn").click();
+    await expect(this.confirmBox).toBeVisible();
+    await expect(this.confirmBox.locator(".pm-confirm-title")).toHaveText("Reject this request?");
+  }
+
+  /** Open the card's Assign panel and wait until the driver list (driver API pickme-drivers) replaced the skeleton. */
+  async openAssign(uid: string): Promise<Locator> {
+    await this.activeCard(uid).locator(".assign-btn").click();
+    await expect(this.assignPanel).toBeVisible();
+    await expect(this.assignPanel.locator(".pm-skel")).toHaveCount(0, { timeout: TIMEOUTS.NAVIGATION });
+    return this.assignPanel.locator(".driver-row");
   }
 
   /**
@@ -102,11 +168,5 @@ export class FrDashboardPage {
     // (10-15 s on staging).
     await this.createPickmeButton.click({ timeout: TIMEOUTS.NAVIGATION });
     await expect(this.createPanel).toBeVisible();
-  }
-
-  /** Open the bell's request list (it reloads the requests from the server). */
-  async openRequests(): Promise<void> {
-    await this.bellButton.click();
-    await expect(this.requestsPopup).toHaveClass(/\bshow\b/);
   }
 }

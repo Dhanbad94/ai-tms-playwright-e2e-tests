@@ -122,6 +122,17 @@ export const PICKME_PERSISTENT_SCHEDULE: {
  */
 export const PICKME_TEMP_SCHEDULE_ROUTE = { routeId: 2500, routeName: "Lt. Vijyant Thapar Marg" } as const;
 
+/**
+ * Rider-Web and rider API hosts on staging, the way Rider-Web calls them (the
+ * rider-app test repo's rider-config.ts). Public hosts, no credential. Only the
+ * staging-only @crud specs use them, and only through PickmeRiderApi, which
+ * never sends a phone number.
+ */
+export const PICKME_RIDER_HOSTS = {
+  ride: "https://rider-staging.trackmyshuttle.com",
+  api: "https://riderapi-staging.trackmyshuttle.com",
+} as const;
+
 /** A temporary schedule older than this is a crashed run's leftover and is swept. */
 export const PICKME_STALE_AFTER_MS = 30 * 60 * 1000;
 

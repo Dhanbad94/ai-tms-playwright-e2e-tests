@@ -100,6 +100,12 @@ const BLOCKED_WRITE_ENDPOINTS =
   /\/web\/Ajax\/(updateRouteSchedule|routeScheduleStatus|sortSchedules)\b|\/fr-schedule\/(?!(grouped|timetable|flags)\b)[A-Za-z]+|\/web\/dashboard\/pickmeCreateRequest\b/;
 
 export type BlockedWrites = {
+  /**
+   * Let one blocked endpoint through for this test (e.g. the pure validate
+   * pre-flight). Decided inside the fixture's own route handler, so it doesn't
+   * depend on which of several matching page.route handlers Playwright runs first.
+   */
+  allow(pattern: RegExp): void;
   /** Paths of the blocked attempts so far. */
   attempts(): string[];
   /** Fails the test if anything tried to save. */
@@ -177,11 +183,17 @@ export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
 
   blockedWrites: async ({ page }, use) => {
     const attempts: string[] = [];
+    const allowed: RegExp[] = [];
     await page.route(BLOCKED_WRITE_ENDPOINTS, (route) => {
-      attempts.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+      const url = route.request().url();
+      if (allowed.some((pattern) => pattern.test(url))) return route.continue();
+      attempts.push(`${route.request().method()} ${new URL(url).pathname}`);
       return route.abort("blockedbyclient");
     });
     await use({
+      allow: (pattern) => {
+        allowed.push(pattern);
+      },
       attempts: () => [...attempts],
       expectNone: () => expect(attempts, "save / create attempts (blocked)").toEqual([]),
     });

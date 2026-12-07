@@ -12,3 +12,4 @@ export { openSettingsTab, readScheduledRouteIds, switchSettingsTab } from "./fr-
 export { PickmeApi } from "./pickme-api";
 export type { PickmeRequestsResponse, PickmeCreateRoute } from "./pickme-api";
 export * from "./fr-schedule-time";
+export * from "./pickme-rider-api";
