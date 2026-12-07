@@ -188,7 +188,15 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       .toBe(true)
       .catch(() => undefined);
     const why = `${shuttle} is not drawn on the map (no position after 45 s): nothing to ring`;
-    if (!at) console.log(`PM-MAP-005 skipped: ${why}`);
+    if (!at) {
+      const cards = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[id^="trackerids"]')).map((el) => {
+          const marker = (window as unknown as { markerArray?: Record<string, { getPosition?(): { toUrlValue(): string } | undefined }> }).markerArray?.[el.id.replace("trackerids", "")];
+          return `${el.id} "${(el.querySelector(".shuttlefocus")?.textContent ?? "").trim()}" ${marker?.getPosition?.()?.toUrlValue() ?? "no position"}`;
+        }),
+      );
+      console.log(`PM-MAP-005 skipped: ${why}. Shuttle cards: ${cards.join(" | ") || "none"}`);
+    }
     test.skip(!at, why);
     await openOurRequest(page, map, stop.name, name);
     await map.card.locator(".pm-see-all").click();
