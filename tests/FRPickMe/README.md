@@ -569,6 +569,30 @@ GraphHopper outage reaches it only through a trip's road not being ready
 
 Validated 2026-12-07 on staging: 9/9 twice (2 workers).
 
+## Races: two people act on the same request (`pickme-races.spec.ts`)
+
+Plan PM-ASG-008 / PM-ASG-005. `@crud`, staging, serial, live requests with the
+team test phone.
+
+| Test | What |
+|---|---|
+| PM-ASG-008 | The Operator (test page) and the Manager (second browser context, `ensurePickmeAuth(browser, "manager")`) assign the same request to different drivers at once. Both pages' `pickme-action` calls are held until both are sent, then released together, so the driver server decides (not the page's own re-read, which PM-ASG-004 covers). Exactly one answers 200; the winner's screen shows "Driver Assigned", the other "Cannot assign \| <server reason>"; rider, drivers and both reloaded screens agree on the winner |
+| PM-ASG-005 | The operator has "Reject this request?" open, the driver accepts meanwhile, the operator confirms Reject request: the decline is refused ("Cannot reject \| <reason>"), the card shows the driver, the rider stays accepted |
+
+Route change on assign (TMSLive 2026-12-07): when the chosen driver's shuttle
+is on another route, the driver list says "route changes on assign" and ASSIGN
+first asks "Change <shuttle>'s route?" → `web/dashboard/pickmeMoveShuttle`
+moves the shuttle to the request's route for good, then assigns and reloads
+the dashboard. AUTOFR's Digital Shuttle- 1 runs Lt. Vijyant Thapar Marg, so the
+driver who picks it is moved. PM-ASG-008 confirms the move (approved
+2026-12-07) and its cleanup moves the shuttle back to its own route through
+the dashboard's route change (`changeShuttleData` / `assigntracker`, the call
+`dashboard.js edit_tracker` makes), failing loudly if it can't. Toasts are
+logged outside the page because the move reloads it.
+
+Validated on route 2499 (Monday 13:07 IST): 2/2 twice; afterwards no open
+requests, no held shuttles, Shuttle- 1 back on Lt. Vijyant Thapar Marg.
+
 ## Run
 
 ```bash
@@ -578,7 +602,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
