@@ -208,14 +208,28 @@ export class PickmeDriverApi {
 
   /** Arrive at and leave every stop before `stopId`, then arrive at it. */
   async driveTo(run: StartedRun, stopId: number): Promise<void> {
+    await this.drive(run, stopId, false);
+  }
+
+  /**
+   * Arrive at and leave every stop up to and including `stopId`: the shuttle
+   * has left it and not yet reached the next one. run-stop-progress keeps the
+   * first value of a repeat, so stops already arrived at / left stay as they were.
+   */
+  async leave(run: StartedRun, stopId: number): Promise<void> {
+    await this.drive(run, stopId, true);
+  }
+
+  private async drive(run: StartedRun, stopId: number, leaveTarget: boolean): Promise<void> {
     for (const stop of run.stops) {
       const progress = (event: string) =>
         this.call("post", "run-stop-progress", { operation_id: run.operationId, stop_id: stop.stop_id, occurrence: stop.occurrence ?? 0, event });
       const arrived = await progress("arrived");
       if (arrived.code !== 200) throw new Error(`arrived at ${stop.name} refused: ${arrived.message}`);
-      if (stop.stop_id === stopId) return;
+      if (stop.stop_id === stopId && !leaveTarget) return;
       const departed = await progress("departed");
       if (departed.code !== 200) throw new Error(`departed ${stop.name} refused: ${departed.message}`);
+      if (stop.stop_id === stopId) return;
     }
     throw new Error(`Stop ${stopId} is not on the run`);
   }
