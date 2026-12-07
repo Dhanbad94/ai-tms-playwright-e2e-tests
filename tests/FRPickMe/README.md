@@ -843,6 +843,32 @@ Route 2499 (the scheduled route), its first on-demand stop: two no-phone request
 - **Recorded, not asserted:** what the banner covers while it shows (Watch Tutorial and the route dropdown at 1280: card 924d4a8f) and driver names the card cuts off (3 of 3, no ellipsis or tooltip: card 4e3e7ba7).
 - **Cleanup:** both requests are cancelled by their riders and read back.
 
+## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
+
+Plan PM-LIFE-004 / 005 / 006 (scenario S4 of TMSLive
+`docs/pickme-route-schedule-simulation/PICKME-REQUEST-EXPIRY.md`). The driver
+server's sweep (tms-driver `global/pickme_expire.js`, every 60 s) closes a
+request once the day's last trip left more than 15 min ago
+(`frNextTripBufferMin`; AUTOFR sets no `pickme_expire_grace_min`) and no run
+is driving it. `@crud`, staging, real time.
+
+| Test | What |
+|---|---|
+| PM-LIFE-006 / LIFE-004 | Nobody answers: stays Pending until the last trip + 15 min, then rider `expired`, History "Expired · The last shuttle of the day has gone." (`close_reason` `no_trip_left`), closed no earlier than the deadline |
+| PM-LIFE-005 | A driver accepts and drives no trip: closed at the same time, History "Expired · The shuttle that accepted this request did not run." (`not_served`); the driver no longer holds it |
+
+- Runs only from `scheduled-pickme-expiry.yml` (Mon-Fri 16:10 UTC = 21:40
+  IST, before route 2499's 22:00 last trip; ~45 min), which sets
+  `PICKME_EXPIRY=1`. Everywhere else it skips.
+- The team phone holds one open request at a time, so one case per evening:
+  Mon/Wed/Fri pending, Tue/Thu accepted (`PICKME_EXPIRY_CASE=pending|accepted`
+  overrides).
+- No settings change. The hidden per-org expiry keys (`pickme_max_wait_min`
+  …) have no UI; writing them would go through the settings endpoint that
+  accepts any key (card 963e4e88), so the test waits for the real deadline.
+- Still open: LIFE-007 (overnight trips: AUTOFR has no window past
+  midnight) and LIFE-008 (accept racing the sweep).
+
 ## Run
 
 ```bash

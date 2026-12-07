@@ -1,0 +1,213 @@
+name: Scheduled Tests - Pick Me Expiry (Staging)
+
+# Pick Me requests nobody serves, closed at the end of the day
+# (tests/FRPickMe/pickme-expiry.spec.ts, plan PM-LIFE-004/005/006).
+#
+# - Real time: the test makes a request shortly before route 2499's last
+#   weekday trip (22:00 IST) and waits for the driver server's expiry sweep
+#   (last trip + 15 min), ~45 min in all. No settings are changed.
+# - 16:10 UTC = 21:40 IST, Monday-Friday. The team phone holds one open
+#   request at a time, so one case per evening: Mon/Wed/Fri a request nobody
+#   answers, Tue/Thu one a driver accepted and never drove for.
+# - Run by hand (Actions → this workflow → Run workflow) only between about
+#   21:20 and 21:55 IST; outside that window the test skips.
+# - Queues behind any other staging run (wait_for_env_turn.sh lists this file).
+
+on:
+  schedule:
+    - cron: '10 16 * * 1-5'
+  workflow_dispatch:
+
+env:
+  ENV: staging
+  BASE_URL: https://php-staging.trackmyshuttle.com
+
+jobs:
+  check-secrets:
+    name: Verify Pick Me Secrets
+    runs-on: ubuntu-24.04
+    outputs:
+      secrets_configured: ${{ steps.check.outputs.configured }}
+      slack_configured: ${{ steps.check.outputs.slack }}
+    steps:
+      - name: Check the Pick Me secrets exist
+        id: check
+        env:
+          MANAGER: ${{ secrets.STAGING_PICKME_MANAGER_EMAIL }}
+          OPERATOR: ${{ secrets.STAGING_PICKME_OPERATOR_EMAIL }}
+          DRIVER1: ${{ secrets.STAGING_PICKME_DRIVER1_PASSCODE }}
+          GATEWAY: ${{ secrets.STAGING_DRIVER_API_BASIC_USER }}
+          SLACK: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$MANAGER" ] && [ -n "$OPERATOR" ] && [ -n "$DRIVER1" ] && [ -n "$GATEWAY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "⚠️ Pick Me secrets not configured - skipping"
+          fi
+          [ -n "$SLACK" ] && echo "slack=true" >> "$GITHUB_OUTPUT" || echo "slack=false" >> "$GITHUB_OUTPUT"
+
+  pickme-tests:
+    name: Pick Me Expiry Test (staging)
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    if: needs.check-secrets.outputs.secrets_configured == 'true'
+    # ~45 min test + 30 min queue wait.
+    timeout-minutes: 90
+    permissions:
+      contents: write        # push the dashboard to the gh-pages branch
+      actions: read          # wait_for_env_turn.sh lists workflow runs
+    outputs:
+      total_tests: ${{ steps.test-result.outputs.total }}
+      passed_tests: ${{ steps.test-result.outputs.passed }}
+      failed_tests: ${{ steps.test-result.outputs.failed }}
+      skipped_tests: ${{ steps.test-result.outputs.skipped }}
+      pass_rate: ${{ steps.test-result.outputs.passRate }}
+      duration: ${{ steps.test-result.outputs.duration }}
+      report_url: ${{ steps.report-url.outputs.url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Create .env.local from secrets
+        env:
+          STAGING_PICKME_MANAGER_EMAIL: ${{ secrets.STAGING_PICKME_MANAGER_EMAIL }}
+          STAGING_PICKME_MANAGER_PASSWORD: ${{ secrets.STAGING_PICKME_MANAGER_PASSWORD }}
+          STAGING_PICKME_OPERATOR_EMAIL: ${{ secrets.STAGING_PICKME_OPERATOR_EMAIL }}
+          STAGING_PICKME_OPERATOR_PASSWORD: ${{ secrets.STAGING_PICKME_OPERATOR_PASSWORD }}
+          STAGING_PICKME_DRIVER1_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER1_PASSCODE }}
+          STAGING_PICKME_DRIVER2_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER2_PASSCODE }}
+          STAGING_DRIVER_API_BASIC_USER: ${{ secrets.STAGING_DRIVER_API_BASIC_USER }}
+          STAGING_DRIVER_API_BASIC_PASS: ${{ secrets.STAGING_DRIVER_API_BASIC_PASS }}
+        run: |
+          : > .env.local
+          for name in STAGING_PICKME_MANAGER_EMAIL STAGING_PICKME_MANAGER_PASSWORD \
+                      STAGING_PICKME_OPERATOR_EMAIL STAGING_PICKME_OPERATOR_PASSWORD \
+                      STAGING_PICKME_DRIVER1_PASSCODE STAGING_PICKME_DRIVER2_PASSCODE \
+                      STAGING_DRIVER_API_BASIC_USER STAGING_DRIVER_API_BASIC_PASS; do
+            printf '%s=%s\n' "$name" "${!name}" >> .env.local
+          done
+          sed 's/=.*/=***/' .env.local
+
+      - name: Wait for earlier runs on staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait_for_env_turn.sh staging 30
+
+      - name: Run the Pick Me expiry test (one worker, no retries)
+        id: run-tests
+        run: |
+          set +e
+          PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-expiry.spec.ts --project=chromium --no-deps --retries=0
+          EXIT_CODE=$?
+          set -e
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          exit $EXIT_CODE
+        env:
+          CI: true
+          PICKME_EXPIRY: '1'
+
+      - name: Generate dashboard report
+        if: always()
+        run: npx tsx helpers/generate-report.ts || true
+
+      - name: Parse test results
+        id: test-result
+        if: always()
+        run: |
+          for k in total passed failed skipped passRate duration; do
+            if [ -f report-summary.json ]; then v=$(jq -r ".$k" report-summary.json); else v=N/A; fi
+            echo "$k=$v" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Stage report for Pages
+        id: stage
+        if: always()
+        run: |
+          if [ -f dashboard-report.html ]; then
+            mkdir -p public
+            cp dashboard-report.html public/index.html
+            cp dashboard-report.html public/dashboard-report.html
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "staged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish report to GitHub Pages
+        id: pages
+        if: always() && steps.stage.outputs.staged == 'true'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
+          destination_dir: ${{ github.run_id }}
+          keep_files: true
+
+      - name: Resolve report URL
+        id: report-url
+        if: always()
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ steps.pages.outcome }}" == "success" ]; then
+            OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+            echo "url=https://${OWNER_LC}.github.io/${{ github.event.repository.name }}/${{ github.run_id }}/dashboard-report.html" >> "$GITHUB_OUTPUT"
+          else
+            echo "url=$RUN_URL" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Raw Playwright reports and traces are NOT uploaded: they capture typed
+      # form values (test account passwords). Only the dashboard and summary.
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pickme-expiry-staging-report-${{ github.run_number }}
+          path: |
+            dashboard-report.html
+            report-summary.json
+          retention-days: 30
+
+  notify:
+    name: Send Notification
+    runs-on: ubuntu-24.04
+    needs: [check-secrets, pickme-tests]
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    steps:
+      - name: Send Slack notification
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RESULT: ${{ needs.pickme-tests.result }}
+          REPORT_URL: ${{ needs.pickme-tests.outputs.report_url }}
+          TOTAL: ${{ needs.pickme-tests.outputs.total_tests }}
+          PASSED: ${{ needs.pickme-tests.outputs.passed_tests }}
+          FAILED: ${{ needs.pickme-tests.outputs.failed_tests }}
+          SKIPPED: ${{ needs.pickme-tests.outputs.skipped_tests }}
+          PASS_RATE: ${{ needs.pickme-tests.outputs.pass_rate }}
+          DURATION: ${{ needs.pickme-tests.outputs.duration }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$REPORT_URL" ] && REPORT_URL="$RUN_URL"
+          if [ "$RESULT" == "success" ]; then COLOR="#36a64f"; HEADER="✅ Pick Me Expiry Test Passed (Staging)"; else COLOR="#dc3545"; HEADER="❌ Pick Me Expiry Test Failed (Staging)"; fi
+          FIELDS=$(printf '*Total:* %s   *Passed:* %s   *Failed:* %s   *Skipped:* %s\n*Pass rate:* %s%%   *Duration:* %s' \
+            "$TOTAL" "$PASSED" "$FAILED" "$SKIPPED" "$PASS_RATE" "$DURATION")
+          jq -n --arg color "$COLOR" --arg header "$HEADER" --arg url "$REPORT_URL" --arg fields "$FIELDS" \
+            '{attachments: [{color: $color, blocks: [
+               {type: "header", text: {type: "plain_text", text: $header, emoji: true}},
+               {type: "section", text: {type: "mrkdwn", text: $fields}},
+               {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View Report Results", emoji: true}, url: $url}]}
+             ]}]}' \
+          | curl -sS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+        continue-on-error: true

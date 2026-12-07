@@ -51,6 +51,7 @@ FILTER='
   def env_of:
     if   .path == ".github/workflows/scheduled-staging.yml"    then "staging"
     elif .path == ".github/workflows/scheduled-pickme-staging.yml" then "staging"
+    elif .path == ".github/workflows/scheduled-pickme-expiry.yml" then "staging"
     elif .path == ".github/workflows/scheduled-preprod.yml"    then "preproduction"
     elif .path == ".github/workflows/scheduled-production.yml" then "production"
     elif (.path | IN(".github/workflows/playwright.yml",
