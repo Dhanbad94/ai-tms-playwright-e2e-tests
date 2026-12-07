@@ -185,7 +185,7 @@ features:
       - application/modules/web/controllers/Fr_Schedule.php              # fr-schedule/validate, grouped
       - application/modules/web/models/Fr_Daywise_Model.php              # fr_trips generation
     page_objects: ["pages/FRPickMe/fr-operation-settings.page.ts", "pages/FRPickMe/fr-dashboard.page.ts", "pages/FRPickMe/pickme-api.ts", "pages/FRPickMe/fr-route-schedule.page.ts", "pages/FRPickMe/fr-schedule-time.ts", "pages/FRPickMe/pickme-rider-api.ts", "pages/FRPickMe/pickme-validation-api.ts", "pages/FRPickMe/pickme-waiting-mock.ts"]
-    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts", "tests/FRPickMe/pickme-route-schedule.spec.ts", "tests/FRPickMe/pickme-route-schedule-crud.spec.ts", "tests/FRPickMe/pickme-requests-crud.spec.ts", "tests/FRPickMe/pickme-settings-crud.spec.ts", "tests/FRPickMe/pickme-validation.spec.ts", "tests/FRPickMe/pickme-settings-rules.spec.ts"]
+    spec_files: ["tests/FRPickMe/pickme-foundation.spec.ts", "tests/FRPickMe/pickme-route-schedule.spec.ts", "tests/FRPickMe/pickme-route-schedule-crud.spec.ts", "tests/FRPickMe/pickme-requests-crud.spec.ts", "tests/FRPickMe/pickme-settings-crud.spec.ts", "tests/FRPickMe/pickme-validation.spec.ts", "tests/FRPickMe/pickme-settings-rules.spec.ts", "tests/FRPickMe/pickme-assignment-rules.spec.ts"]
     test_id_prefix: "PM-"
     tags: ["@fr-pickme", "@smoke", "@regression", "@negative", "@edge", "@security", "@manager", "@operator", "@prod", "@crud"]
     known_issues:
@@ -193,6 +193,7 @@ features:
       - "The rider API saves a name of only spaces; PM-RID-015 is test.fail."
       - "pickmeCreateRequest accepts a POST without a valid csrf_token (staging); PM-API-006 is test.fail."
       - "updateGlobalSettings saves without a csrf_token (staging); PM-API-011 is test.fail."
+      - "Operator Assignment Only is not enforced by the driver server (a driver can still accept); PM-SET-009 / DRV-006 is test.fail."
       - "Signed out, Create Dispatch says 'Could not reach the server' instead of the session-expired message; PM-CRT-008 is test.fail."
     notes: >
       Separate org (Automated FR Org) with its own Manager / Operator
