@@ -11,3 +11,5 @@ export { AsapListViewPage, LIST_READ_POSTS, EXPORT_HEADERS, EXPORT_ORDER, EXPORT
 export type { ListTab, ListBoard, ListGroup, ListDate, ExportFormat, ExportScope, ExportColumn, ListRow } from "./asap-list-view.page";
 export { AsapDispatchLogPage } from "./asap-dispatch-log.page";
 export type { LogSort } from "./asap-dispatch-log.page";
+export { AsapSettingsPage, ASAP_SETTINGS_TABS, NON_ASAP_TABS, WEEK_DAYS, SETTINGS_READ_POSTS } from "./asap-settings.page";
+export type { SettingsTab } from "./asap-settings.page";
