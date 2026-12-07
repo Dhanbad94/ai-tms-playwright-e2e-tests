@@ -89,6 +89,40 @@ export class FrRouteEditPage {
     return sent!;
   }
 
+  /**
+   * Add an existing org stop (the map's stop library) to the route as an
+   * on-demand stop, the way an operator does: its library marker > "Click to
+   * Add this Stop" > Add New Stop with the stop filled in > Stop Type
+   * On-Demand > ADD. When the route's last stop has a custom segment the page
+   * first warns that adding at the end removes it; that is accepted (the
+   * caller puts the route back with `replaySave`). Only the page changes;
+   * nothing is saved until `save()`.
+   */
+  async addLibraryStopAsOnDemand(stopId: number, stopName: string): Promise<void> {
+    const index = await this.page.evaluate((id) => {
+      const lib = (window as unknown as { airport_array?: { stop_id?: unknown; id?: unknown }[] }).airport_array ?? [];
+      return lib.findIndex((a) => String(a.stop_id) === String(id) || String(a.id) === String(id));
+    }, stopId);
+    expect(index, `stop ${stopId} is in the Edit Route stop library`).toBeGreaterThanOrEqual(0);
+    await this.page.evaluate((i) => {
+      const w = window as unknown as { newM: unknown[]; google: { maps: { event: { trigger(target: unknown, name: string): void } } } };
+      w.google.maps.event.trigger(w.newM[i], "click");
+    }, index);
+    await this.page.getByText(/^Click to Add this Stop$/).locator("visible=true").first().click({ timeout: TIMEOUTS.ACTION });
+    const form = this.page.locator("#addNewStopModal");
+    const segmentWarning = this.page.getByRole("dialog").filter({ has: this.page.getByRole("heading", { name: "Custom Segment Warning" }) });
+    // The hidden form is in the page from the start: wait for whichever of the two is shown.
+    await expect.poll(async () => (await form.isVisible()) || (await segmentWarning.isVisible()), { timeout: TIMEOUTS.ACTION }).toBe(true);
+    if (await segmentWarning.isVisible()) await segmentWarning.getByRole("button", { name: "Continue" }).click();
+    await expect(form).toBeVisible({ timeout: TIMEOUTS.ACTION });
+    await expect(this.page.locator("#stopName")).toHaveValue(stopName);
+    await this.page.locator("#stopTypeDropdown .stop-input-wrapper").click();
+    await this.page.locator('#stopTypeDropdown .stop-dropdown-item[data-value="OD"]').click();
+    await expect(this.page.locator("#stopTypeText")).toHaveText("On-Demand");
+    await this.page.locator("#btnAddStop").click();
+    await expect(this.onDemandCard(stopName)).toHaveCount(1, { timeout: TIMEOUTS.NAVIGATION });
+  }
+
   /** Save the edited route and return the server's answer. */
   async save(): Promise<SaveRouteAnswer> {
     const response = await (await this.pressUntilSent()).response();
@@ -183,6 +217,39 @@ export function movedStopBody(body: string, stopId: number, dLat: number): strin
   if (!moved) throw new Error(`stop ${stopId} not found in the Stops page save body`);
   params.set("data", JSON.stringify(data));
   return params.toString();
+}
+
+type SaveStop = Record<string, unknown>;
+
+function editStops(body: string, edit: (stops: SaveStop[]) => SaveStop[]): string {
+  const params = new URLSearchParams(body);
+  const data = JSON.parse(params.get("data") ?? "{}") as Record<string, unknown>;
+  const raw = data.coordinates;
+  const stops = (typeof raw === "string" ? JSON.parse(raw) : raw) as SaveStop[];
+  if (!Array.isArray(stops) || !stops.length) throw new Error("no stop list (coordinates) in the Edit Route save body");
+  const edited = edit(stops);
+  data.coordinates = typeof raw === "string" ? JSON.stringify(edited) : edited;
+  params.set("data", JSON.stringify(data));
+  return params.toString();
+}
+
+/** The stop ids an Edit Route save body links to the route, in order. */
+export function savedStopIds(body: string): number[] {
+  let ids: number[] = [];
+  editStops(body, (stops) => {
+    ids = stops.map((s) => Number(s.stop_id));
+    return stops;
+  });
+  return ids;
+}
+
+/** An Edit Route save body without an on-demand stop (the way back from `withOnDemandStop`). */
+export function withoutOnDemandStop(body: string, stopId: number): string {
+  return editStops(body, (stops) => {
+    const hit = stops.filter((s) => Number(s.stop_id) === stopId);
+    if (hit.some((s) => String(s.type) !== "2")) throw new Error(`stop ${stopId} is a standard stop of the route, not an on-demand one`);
+    return stops.filter((s) => Number(s.stop_id) !== stopId);
+  });
 }
 
 function parseAnswer(text: string): SaveRouteAnswer {

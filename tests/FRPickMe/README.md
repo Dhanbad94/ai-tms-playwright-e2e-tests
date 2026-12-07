@@ -124,6 +124,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
 | Mid-trip line | `pickme-midtrip-line.spec.ts` | PM-MAP-014 × 2 (operator assign / driver accept while the driver is mid-trip: the run's road is rebuilt through the Pick Me stop and the dashboard's drawn line reaches it). `@crud`, staging only, real driver trip on route 2500, no phone |
 | Map pins | `pickme-map-pins.spec.ts` | PM-MAP-001 / 003 / 006 (pin count, colour and title per stop against the server; split once one is assigned; the stop card and its "Request k of K" pager; the assigned card's driver), PM-MAP-013 ("9+" with ten or more). `@crud`, staging only, serial, no phone, every request cancelled by its rider; the operator assigns a driver without a shuttle |
+| Map shared stop | `pickme-map-shared-stop.spec.ts` | PM-MAP-012 (a stop on two routes: one pin with "2 routes" in its title and chip, the stop card grouped by route, each request's pager within its own route, "All N requests at this stop", back to a one-route pin when one route's requests close). `@crud`, staging only, manager, no phone; changes route 2500 for the run (book it with the rider-app session) and saves it back |
 | Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers: list, pick kept through ‹ back, CANCEL / ✕ / Esc; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
@@ -253,6 +254,18 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   pin's SVG bubble (count, fill colours) and title, and clicks it through
   the marker's own listener. Other people's requests can share the stops,
   so each pin is compared with the server's open requests at that stop.
+
+- Map shared stop (`pickme-map-shared-stop.spec.ts`, 2026-12-07, passed
+  in CI): no two routes in AUTOFR share a stop, so the test makes one for
+  the run. Before changing route 2500 it captures the save Update Route
+  would send with nothing changed (blocked). Then it adds route 2499's
+  on-demand stop 18607 "Sector 57/58 Chowk" from the Edit Route map's stop
+  library as On-Demand and presses Update Route. Adding at the end drops the
+  custom segment on route 2500's last stop (the page warns); posting the
+  captured save afterwards restores both. The requests are cancelled first:
+  the Pick Me guard refuses to drop an on-demand stop with open requests.
+  A save body edited by hand to add the stop answers 200 but stores
+  nothing, so use the screen (`addLibraryStopAsOnDemand`).
 
 - Map selection (`pickme-map-selection.spec.ts`, 2026-12-07): all three
   cases passed in 2 CI runs after the recorder fix. The shuttles had "no
