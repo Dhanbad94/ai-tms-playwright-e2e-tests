@@ -17,6 +17,8 @@ import { Page, Locator } from "@playwright/test";
  *   "<stop> · N request(s) need(s) a driver · M assigned · R riders". The
  *   markers live inside the map script, so `recordMarkers()` wraps the
  *   Marker constructor before the page loads and `pins()` reads them back.
+ *   The wrapper keeps subclasses working (the dashboard's SlidingMarker calls
+ *   the constructor on its own instance).
  */
 
 /** A Pick Me stop pin as drawn on the map. */
@@ -83,8 +85,16 @@ export class FrPickmeMap {
         const maps = w.google?.maps;
         if (!maps?.Marker || maps.Marker.__pm) return;
         const Original = maps.Marker;
-        const Recording = function (this: unknown, options: unknown) {
-          const marker = new Original(options);
+        // Subclasses call the constructor on their own instance: the dashboard's SlidingMarker (shuttle markers)
+        // does google.maps.Marker.apply(this, arguments). Initialise that instance then, or the shuttle markers
+        // are left empty (no position) on every page that records.
+        const Recording = function (this: unknown, ...args: unknown[]) {
+          if (!new.target) {
+            (Original as unknown as (...a: unknown[]) => void).apply(this, args);
+            w.__pmMarkers.push(this);
+            return;
+          }
+          const marker = new Original(args[0]);
           w.__pmMarkers.push(marker);
           return marker;
         } as unknown as MarkerClass;
