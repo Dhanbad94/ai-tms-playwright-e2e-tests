@@ -67,12 +67,12 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 100 · 🟢 3 · 🐞 10 · 🟡 18 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 102 · 🟢 3 · 🐞 10 · 🟡 16 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
-- **Feasible now, not built:** TRIP-005, MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card; TRIP-004 (needs a driver API skip).
+- **Feasible now, not built:** MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card.
 - **Needs data or a time window:** RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
@@ -203,8 +203,8 @@ What is left, by kind:
 | TRIP-001 | P | After the driver starts the trip: shuttle card "Heading to pickup", "Stop k of N", dashed → solid road when ready | @crud | ✅ done: PM-E2E-004 / TRIP-001 (`pickme-operator-trip.spec.ts`): card "Heading to pickup" after the driver API starts the trip. "Stop k of N" and the road style (map visuals) are not checked |
 | TRIP-002 | P | Picked up → card "Picked up"; popup says the same (known BUG F1: popup still "heading to pickup") | @crud | ✅ done: PM-E2E-004 / TRIP-002 (`pickme-operator-trip.spec.ts`): card "Picked up · time". The popup's text (known F1) is a map visual and is not checked |
 | TRIP-003 | N | Stale unclosed run (> 24 h) not shown as "On trip" (regression of the 16 Nov fix) | @prod | 🟡 no data: needs a run left open > 24 h (none on staging; making one needs a driver trip) |
-| TRIP-004 | E | Skipped stop shows "SKIPPED · time" / "WILL SKIP"; the base route is not redrawn | @prod | 🟡 maybe feasible: the driver API runs trips; a skipped stop needs a skip call through the driver API (not checked yet) |
-| TRIP-005 | E | 30 s `runFor` cache: popup updates within 30 s of Start Trip (known F2) | @crud | 🟡 now feasible: the driver API starts trips; read `pickmeShuttle` until it changes and assert ≤ 30 s. Not built |
+| TRIP-004 | E | Skipped stop shows "SKIPPED · time" / "WILL SKIP"; the base route is not redrawn | @prod | ✅ done: `pickme-trip-skip.spec.ts` (staging, temporary schedule on route 2500; the skip is set through Trip Times, `fr-schedule/trip/stop`). Checks the shuttle card's "SKIPPED THIS TRIP (1)" with the planned time, and the map label SKIPPED · time → WILL SKIP → SKIPPED · time. The base route redraw is not checked (Google Maps line, no hook) |
+| TRIP-005 | E | 30 s `runFor` cache: popup updates within 30 s of Start Trip (known F2) | @crud | ✅ done: `pickme-trip-refresh.spec.ts`. With the request's map card open, the Pick Me line and the card show the started trip within 30 s (2.1 s on staging) |
 | TRIP-006 | E | Shuttle with ignition off but an open run → "On trip" card, no "not running" dialog | @prod | 🟡 no data: needs an open run on a shuttle with ignition off (the org's shuttles have no open run) |
 
 ### 2.9 Lifecycle / expiry — PM-LIFE (OP + API)
