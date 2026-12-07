@@ -67,13 +67,13 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 104 · 🟢 3 · 🐞 10 · 🟡 14 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 105 · 🟢 3 · 🐞 10 · 🟡 13 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
 - **Feasible now, not built:** MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card.
-- **Needs data or a time window:** RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
+- **Needs data or a time window:** RID-012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
 ### 2.1 Settings — PM-SET (OP)
@@ -103,7 +103,7 @@ What is left, by kind:
 | RID-007 | N | `schedule` before the first trip → "Pick Me opens at …" (`opens_at`) | @crud | 🟡 built, time-dependent: PM-RID-005 / 007 (`pickme-requests-crud.spec.ts`) runs only before the day's first trip with "As per Route Schedule"; skipped in the 2026-12-05 run, not yet executed |
 | RID-008 | N | Riders 0 / 5, name empty / > 50, phone < 6 / > 20, note > 255, missing country code → field errors (UI and Joi) | @prod (UI) / @crud (API) | ✅ done (API): PM-API-004 / RID-008 (`pickme-validation.spec.ts`). The rider API allows a name up to 100 (Joi); 50 is the operator form / TMSLive limit (PM-CRT-010 / 012) |
 | RID-009 | E | Route without a schedule + `schedule` → accepted at any time (product decision) | @crud | ✅ done: PM-RID-009 (`pickme-requests-crud.spec.ts`) |
-| RID-010 | E | Schedule exists but no trips today → refused (L16); trips exist but none today or ahead → accepted | @crud | 🟡 covered for availability by PM-SCH-043 (`pickme-route-schedule-crud.spec.ts`); a create on such a route is not built |
+| RID-010 | E | Schedule exists but no trips today → refused (L16); trips exist but none today or ahead → accepted | @crud | ✅ done: PM-RID-010a / b (`pickme-rider-schedule.spec.ts`, temporary schedule on route 2500). No trip today (other weekdays only) → the create is refused with L16 and nothing is saved. Every row No Service (a schedule with 0 trips) → accepted as pending, like a route without trips |
 | RID-011 | E | Unicode / emoji / HTML in the name and note: stored cleaned, shown escaped on the operator side (no markup rendered) | @crud | ✅ done: PM-RID-011 (`pickme-validation.spec.ts`): stored as sent (no cleaning in the rider API), shown as text live and after a reload. Emoji: PM-RID-014 `test.fail` (TMSLive shows "?") |
 | RID-012 | E | Overnight window (22:00–02:00): request at 00:40 is saved for the previous service day (bugs B1 / B2) | @crud | 🟡 time window: PM-SCH-045 (`pickme-route-schedule-crud.spec.ts`) runs only 00:00–00:25 org time, skips otherwise |
 | RID-013 | N | Rider cancel → `cancelled`, operator card removed | @crud | ✅ done: PM-RID-013 (`pickme-requests-crud.spec.ts`); rider cancel is implemented (pending, and accepted not yet on a run) |
