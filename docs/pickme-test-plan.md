@@ -67,12 +67,11 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 99 · 🟢 3 · 🐞 8 · 🟡 21 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 100 · 🟢 3 · 🐞 10 · 🟡 18 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
-- **Built, not yet run:** GRD-004 / 005 / 007, SCH-047, E2E-006 (`pickme-booked-guards.spec.ts`; waits for route 2500 and the automation drivers).
-- **Bugs:** GRD-004 waits for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
+- **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
 - **Feasible now, not built:** TRIP-005, MAP-014 (driver API trips); ASG-002 / CRT-003 from a shuttle card; TRIP-004 (needs a driver API skip).
 - **Needs data or a time window:** RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
@@ -228,10 +227,10 @@ What is left, by kind:
 | GRD-001 | N | Change the shuttle of a driver holding a waiting / on-trip rider → refused, modal lists the stops (need driver / waiting trip / on trip) | @crud | ✅ done: PM-GRD-001 × 3 (`pickme-guards.spec.ts`): Unassign Driver, Change Driver and on a running trip are refused with the reason; the driver keeps the shuttle |
 | GRD-002 | N | Delete or block that driver (web and admin) → refused with the message | @crud | ⛔ blocked: deleting / blocking a driver (not allowed) |
 | GRD-003 | N | Remove an on-demand stop with an Active request from the route → refused, modal | @crud | ✅ done: PM-GRD-003 × 2 (`pickme-guards-route.spec.ts`, route 2500, no schedule): Edit Route remove (pending, modal) and Stops page move (accepted); each test captures the unchanged save first and re-posts it if a change ever goes through |
-| GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | 🐞 card bd48d23c (High): staging lets a schedule trip be cancelled with a pending request on it (root cause: `trip_id` NULL in roll mode). Built, not yet run: PM-GRD-004 × 2 (pending, accepted) `test.fail` in `pickme-booked-guards.spec.ts`, on a temporary schedule (route 2500) instead of the persistent one; they log the answer and the stored `trip_id` |
+| GRD-004 | N | Skip or cancel a schedule trip with a booked Pick Me → refused | @crud | 🐞 card bd48d23c (High), `pickme-booked-guards.spec.ts` (temporary schedule on route 2500, run 2026-12-07): with a PENDING rider the cancel goes through (stored `trip_id` null; PM-GRD-004 `test.fail`); with an ACCEPTED rider it is refused with the reason and `pickme_block` (PM-GRD-004 passes: the driver's accept stores `trip_id`) |
 | GRD-005 | P | The same edits with no held rider (only pending ones) → allowed | @crud | ✅ done: PM-GRD-005 / GRD-006 (`pickme-guards.spec.ts`): with only pending requests left, Unassign Driver goes through |
 | GRD-006 | E | Pending-only requests never block a driver change | @crud | ✅ done: PM-GRD-005 / GRD-006 (`pickme-guards.spec.ts`) |
-| GRD-007 | E | Re-save a schedule with a booked Pick Me → trip kept (`tripsWithBookedPickup`) | @crud | 🟡 built, not yet run: PM-GRD-007 (`pickme-booked-guards.spec.ts`, temporary schedule): a re-save that no longer produces the booked trip; expected `test.fail` (from source: `tripsWithBookedPickup` reads the stored `trip_id`, same root cause as bd48d23c), plus a control (no rider → the trip is removed) |
+| GRD-007 | E | Re-save a schedule with a booked Pick Me → trip kept (`tripsWithBookedPickup`) | @crud | 🐞 `pickme-booked-guards.spec.ts` (run 2026-12-07): a re-save that no longer produces the booked trip DELETES it when the rider is pending (PM-GRD-007 `test.fail`, same root cause as bd48d23c) and keeps it when the rider is accepted (passes); control: with nobody booked the trip is removed (passes) |
 
 ### 2.11 API / contracts — PM-API (API)
 
@@ -265,7 +264,7 @@ What is left, by kind:
 | E2E-003 | Operator creates → SMS link → rider status page shows it | 🟡 partly: the operator create is done (PM-CRT-002, team phone); following the SMS link to the rider status page needs the text's link (manual or an SMS inbox) |
 | E2E-004 | Full trip: assign → start trip → picked up → end → History "Trip completed" | ✅ done: PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002 (`pickme-operator-trip.spec.ts`): assign → start trip → picked up → end → History "Trip completed" |
 | E2E-005 | Settings effect: `enabled = 0` → rider refused; restore | ✅ done: PM-SET-005 / E2E-005 (`pickme-settings-crud.spec.ts`) |
-| E2E-006 | Reject → driver list drops it; driver accept refused | 🟡 partly: reject → rider reads rejected, drivers are no longer offered it (PM-ASG-003, `pickme-assign.spec.ts`); built, not yet run: PM-E2E-006 (`pickme-booked-guards.spec.ts`): after the operator's reject both drivers' accepts are refused |
+| E2E-006 | Reject → driver list drops it; driver accept refused | ✅ done: reject → rider reads rejected, drivers are no longer offered it (PM-ASG-003, `pickme-assign.spec.ts`); after the operator's reject both drivers' accepts are refused (400 "This request is no longer available.") and the rider still reads rejected (PM-E2E-006, `pickme-booked-guards.spec.ts`) |
 
 ### 2.14 Route Schedule — PM-SCH (OP + API)
 
@@ -314,7 +313,7 @@ Mode key: **R** = read-only (`@prod`) · **V** = client validation only, never s
 | SCH-044 | E | Specific-date schedule for tomorrow only → closed today, opens tomorrow | M | ✅ done |
 | SCH-045 | E | Overnight trip (departure 24:30) and a request at 00:10 → counted on the previous service day (B1 / B2 in section 5) | M | 🟡 time window: PM-SCH-045 (`pickme-route-schedule-crud.spec.ts`) runs only 00:00–00:25 org time and skips otherwise; not yet run inside the window |
 | SCH-046 | E | Org timezone (Asia/Kolkata, UTC+5:30, no DST) vs browser timezone (tests run as America/New_York): the server decides in org time; the browser shows "opens at" in org time, not local | M (with SCH-040) | ✅ done |
-| SCH-047 | N | Guard: skipping / cancelling a trip that holds a booked Pick Me rider is refused; re-saving keeps that trip (`tripsWithBookedPickup`, PM-GRD-004/007) | M | 🟡 built, not yet run: PM-SCH-047 (skip the Pick Me stop on the booked trip, `test.fail`, same root cause as bd48d23c), PM-GRD-004 (cancel), PM-GRD-005 (per trip; allowed once the rider cancels), PM-GRD-007 (re-save) in `pickme-booked-guards.spec.ts` |
+| SCH-047 | N | Guard: skipping / cancelling a trip that holds a booked Pick Me rider is refused; re-saving keeps that trip (`tripsWithBookedPickup`, PM-GRD-004/007) | M | 🐞 `pickme-booked-guards.spec.ts` (run 2026-12-07): skipping the Pick Me stop on the booked trip is taken with a pending rider (PM-SCH-047 `test.fail`, bd48d23c) and refused with an accepted one (passes); cancel: PM-GRD-004; per trip and after the rider cancels: PM-GRD-005 (passes); re-save: PM-GRD-007 |
 | SCH-048 | E | Pick Me disabled (`pickme_enabled = 0`) → closed "not available right now" regardless of schedule | M (setting) | ✅ done: PM-SCH-048 (`pickme-settings-crud.spec.ts`) |
 
 Browser-only labels (the create form's "Checking Pick Me hours…", waiting times) use Playwright `page.clock`; server availability uses the real org-timezone clock, so mutating cases place a temporary schedule relative to "now" and delete it afterwards.

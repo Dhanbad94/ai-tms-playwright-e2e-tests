@@ -120,7 +120,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
 | Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
 | Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
-| Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 × 2 (`test.fail`, bd48d23c), GRD-005, SCH-047 (`test.fail`), GRD-007 + control (`test.fail`), E2E-006. **Built, not yet run** (2026-12-07). `@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API |
+| Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 (pending: `test.fail`, bd48d23c; accepted: refused), GRD-005, SCH-047 (pending: `test.fail`; accepted: refused), GRD-007 (pending: `test.fail`; accepted: kept) + control, E2E-006 (`@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API). Run 2026-12-07: all as marked |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -222,6 +222,13 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   Assign enabled (as built; the assign itself is aborted). PM-ASG-011 logs in
   the automation drivers: don't run it while another session uses them (a
   second login ends the other session's trip).
+
+- Booked-trip guards (`pickme-booked-guards.spec.ts`, run 2026-12-07): the
+  cancel, skip-stop and re-save guards find riders by the request's stored
+  `trip_id`. A pending request has none (roll mode), so all three let the
+  change through (bd48d23c; `test.fail`, each logs the stored value). A
+  driver's accept stores it, and then all three hold. After an operator
+  reject, a driver's accept answers 400 "This request is no longer available."
 
 ## Test data still needed
 
