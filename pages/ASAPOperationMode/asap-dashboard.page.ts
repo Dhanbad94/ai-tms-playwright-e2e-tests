@@ -297,8 +297,9 @@ export class AsapDashboardPage {
     return this.tabLink(tab).locator(".badge");
   }
 
+  /** textContent, not innerText: the card's CSS capitalises words ("xxx" would read "Xxx"). */
   async riderNameOf(card: Locator): Promise<string> {
-    return (await this.card(card).riderName.innerText()).trim();
+    return ((await this.card(card).riderName.textContent()) ?? "").replace(/\s+/g, " ").trim();
   }
 
   // ------------------------------------------------------------------ search

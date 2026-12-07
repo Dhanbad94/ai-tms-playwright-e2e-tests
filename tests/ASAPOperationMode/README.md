@@ -52,7 +52,7 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 | Phase | Spec | Tests |
 |---|---|---|
 | 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
-| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..027 (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
+| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..028 (028 is `test.fail`: List search misses names with accented capitals) (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
 | 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted. ASAP-FORM-050: staging-only check that the submit block works |
 | 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
 | 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..015 (positive), 020..025 (negative), 040..043 (edge); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
@@ -223,6 +223,14 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - The QR link (`qrlogo.php`) redirects to `/qr-codes/<hash>.png`; the new tab's
   page event can take 10s+ on staging.
 - Not covered: Resend SMS, the QR signage PDF, sending any text.
+
+## Shared queue in CI
+
+CI runs every spec in parallel against the same staging org, so the read-only
+specs see requests the `@crud` specs (Phase 3, Phase 5) are creating and
+rejecting. Read-only tests must not assume a card stays, that names are plain
+ASCII, or that a card has no note; read names with `textContent` (the cards
+capitalise words with CSS, so `innerText` changes them).
 
 ## Findings to confirm with the developers (2026-12-04, staging)
 

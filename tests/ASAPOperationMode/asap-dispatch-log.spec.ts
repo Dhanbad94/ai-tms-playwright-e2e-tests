@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/asap-fixtures";
-import { getBaseUrl, uniqueRiderName } from "./fixtures/asap-test-data";
+import { ASAP_RIDER_PREFIX, getBaseUrl, uniqueRiderName } from "./fixtures/asap-test-data";
 import { createQueuedRequest } from "./fixtures/asap-requests";
 import type { AsapDashboardPage, AsapDispatchLogPage } from "../../pages/ASAPOperationMode";
 import type { AppWrites } from "./fixtures/asap-fixtures";
@@ -100,11 +100,14 @@ test.describe("ASAP dispatch log: cards, sort, search, share @asap-mode @manager
     await noSms(page);
     await openLog(dash, "completed");
     appWrites.reset();
-    const count = await requireCards(log);
+    await requireCards(log);
     const cards = await log.cardData();
 
     expect(cards.every((c) => c.done), "every card on Completed is a finished request").toBe(true);
-    expect(await dash.tabCount("completed"), "Completed badge = cards shown").toBe(count);
+    // Other workers' @crud tests can finish a request in between: compare the two in one read
+    await expect
+      .poll(async () => (await dash.tabCount("completed")) - (await log.cards.count()), { message: "Completed badge = cards shown" })
+      .toBe(0);
     await expect(dash.noFilteredRequestMessage).toBeHidden();
 
     for (const c of cards) {
@@ -561,9 +564,12 @@ test.describe("ASAP dispatch log: a rejected request (staging) @asap-mode @manag
     await expect(logCard).toHaveCount(1, { timeout: 30_000 });
     const parts = log.card(logCard);
 
-    await test.step("Latest puts it first", async () => {
+    await test.step("Latest puts it first (after any newer test requests)", async () => {
       await log.sortBy("latest");
-      expect((await log.cardData())[0].name).toBe(name);
+      const all = await log.cardData();
+      const at = all.findIndex((c) => c.name === name);
+      // Only other workers' test requests (finished after ours) may come before it
+      expect(all.slice(0, at).every((c) => c.name.startsWith(`${ASAP_RIDER_PREFIX}-`)), `cards above ours: ${at}`).toBe(true);
     });
 
     await test.step("the card shows what was entered", async () => {
@@ -594,11 +600,12 @@ test.describe("ASAP dispatch log: a rejected request (staging) @asap-mode @manag
       await log.card(logCard).menuButton.click(); // the popover toggles
     });
 
-    await test.step("Oldest puts it last", async () => {
+    await test.step("Oldest puts it last (before any newer test requests)", async () => {
       try {
         await log.sortBy("oldest");
         const all = await log.cardData();
-        expect(all[all.length - 1].name).toBe(name);
+        const at = all.findIndex((c) => c.name === name);
+        expect(all.slice(at + 1).every((c) => c.name.startsWith(`${ASAP_RIDER_PREFIX}-`)), `cards below ours: ${all.length - at - 1}`).toBe(true);
       } finally {
         await log.sortBy("latest");
       }

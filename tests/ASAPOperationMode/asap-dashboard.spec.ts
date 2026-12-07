@@ -89,7 +89,8 @@ test.describe("ASAP dashboard: layout, cards, panel, search, views @asap-mode @m
       await expect(card.stops.first()).not.toBeEmpty();
     });
     await test.step("Add Notes, driver dropdown and actions", async () => {
-      await expect(card.addNotes).toBeVisible();
+      // A request that already has a note offers Append instead of + Add Notes (Phase 3 creates such requests)
+      await expect(card.addNotes.or(card.appendNotes).filter({ visible: true }).first()).toBeVisible();
       await expect(card.assignDriverButton).toBeVisible();
       await expect(card.dispatchButton).toBeVisible();
     });
@@ -479,15 +480,17 @@ test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => 
   });
 
   test("ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
-    test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
-    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    // An ASCII name: names with non-ASCII capitals hit a known bug (ASAP-DASH-028)
+    const names = (await dash.visibleRequestCards.getByRole("heading", { level: 4 }).allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
+    const riderName = names.find((n) => /^[\x20-\x7e]+$/.test(n));
+    test.skip(!riderName, "No ASAP request with an ASCII rider name in the queue to search");
     await dash.switchToListView();
     await expect(dash.listRows.first()).toBeVisible();
     const rowsBefore = await dash.listRows.count();
     appWrites.reset();
 
     await test.step("Matching rider", async () => {
-      await dash.searchList(riderName);
+      await dash.searchList(riderName!);
       await expect(dash.listRows.filter({ hasText: riderName }).first()).toBeVisible();
       for (const text of await dash.listRows.allInnerTexts()) expect(text).toContain(riderName);
     });
@@ -501,6 +504,22 @@ test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => 
       await expect.poll(() => dash.listRows.count()).toBe(rowsBefore);
     });
     appWrites.expectNone();
+  });
+
+  test("ASAP-DASH-028: List search finds a rider whose name has a non-ASCII capital (É, Ž) @regression @edge @manager @prod", async ({ asapDashboardPage: dash }) => {
+    test.fail(
+      true,
+      "Known bug (2026-12-07): ondemand-listview.php builds data-search with strtolower(), which leaves non-ASCII capitals " +
+        "(Ž, É, Ö) as they are, while the page lowercases the query in JS. When this passes, delete this test.fail line."
+    );
+    const names = (await dash.visibleRequestCards.getByRole("heading", { level: 4 }).allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
+    const riderName = names.find((n) => /\p{Lu}/u.test(n.replace(/[A-Z]/g, "")));
+    // Pass (and so fail the test.fail) when there is no such rider: skip instead
+    test.skip(!riderName, "No ASAP request whose rider name has a non-ASCII capital (Phase 3 / Phase 5 @crud tests create them)");
+    await dash.switchToListView();
+    await expect(dash.listRows.first()).toBeVisible();
+    await dash.searchList(riderName!);
+    await expect(dash.listRows.filter({ hasText: riderName }).first()).toBeVisible();
   });
 
   test("ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
