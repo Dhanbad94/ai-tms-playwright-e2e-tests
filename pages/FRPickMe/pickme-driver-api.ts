@@ -23,7 +23,41 @@ import { APIRequestContext } from "@playwright/test";
  *
  * Logging in through the API signs the driver app out on any phone using that
  * account: the Pick Me test drivers are automation-only.
+ *
+ * Requests go through Node's fetch, not Playwright's APIRequestContext:
+ * Playwright writes every request's headers into the trace (kept for failed
+ * tests) and into the "Call log" of a failed request's error, so the gateway's
+ * Basic credentials and the driver's token would land in HTML reports, JSON
+ * results and CI artifacts. fetch is not traced, and its errors carry no headers.
  */
+
+/** Default wait for one driver API call (staging answers in up to ~20 s under load). */
+const DRIVER_API_TIMEOUT = 30_000;
+
+/** One driver API request over fetch; returns the HTTP status and the parsed JSON body ({} if none). */
+async function driverFetch(
+  method: "get" | "post",
+  url: string,
+  headers: Record<string, string>,
+  data?: unknown,
+  timeout = DRIVER_API_TIMEOUT,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: method.toUpperCase(),
+      headers,
+      ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+      signal: AbortSignal.timeout(timeout),
+    });
+  } catch (error) {
+    // Name the call, never the headers.
+    const e = error as Error;
+    throw new Error(`Driver API ${method.toUpperCase()} ${new URL(url).pathname} failed: ${e.name === "TimeoutError" ? `no answer within ${timeout} ms` : `${e.name}: ${e.message}`}`);
+  }
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, body: body && typeof body === "object" ? body : {} };
+}
 
 export type PickmeDriverAccount = {
   label: string;
@@ -91,12 +125,15 @@ export class PickmeDriverApi {
   ): Promise<PickmeDriverApi> {
     const passcode = process.env[account.passcodeEnv];
     if (!passcode) throw new Error(`${account.passcodeEnv} is not set (driver ${account.label})`);
-    const res = await request.post(`${api.baseUrl}/login`, {
-      headers: {
+    void request; // kept for the callers' signature; the call goes over fetch (see the file comment)
+    const { body: answer } = await driverFetch(
+      "post",
+      `${api.baseUrl}/login`,
+      {
         Authorization: `Basic ${Buffer.from(`${api.basicAuth.username}:${api.basicAuth.password}`).toString("base64")}`,
         "Content-Type": "application/json",
       },
-      data: {
+      {
         phone_no: account.phone,
         isd_code: account.isdCode,
         passcode,
@@ -109,19 +146,14 @@ export class PickmeDriverApi {
         device_mac: "00:00:00:00:00:00",
         device_ip_address: "127.0.0.1",
       },
-    });
-    const body: { code?: number; message?: string; token?: string } = await res.json().catch(() => ({}));
+    );
+    const body = answer as { code?: number; message?: string; token?: string };
     if (!body.token) throw new Error(`Driver login failed for ${account.label}: code ${body.code} "${body.message}"`);
     return new PickmeDriverApi(request, api.baseUrl, body.token, account);
   }
 
   private async call(method: "get" | "post", path: string, data?: unknown, timeout?: number): Promise<PickmeDriverAnswer> {
-    const res = await this.request[method](`${this.baseUrl}/${path}`, {
-      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-      ...(data !== undefined ? { data } : {}),
-      ...(timeout !== undefined ? { timeout } : {}),
-    });
-    const body: { code?: unknown; message?: unknown; response?: unknown } = await res.json().catch(() => ({}));
+    const { body } = await driverFetch(method, `${this.baseUrl}/${path}`, { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" }, data, timeout);
     return {
       code: Number(body.code),
       message: String(body.message ?? ""),
