@@ -32,7 +32,9 @@ import type { PickmeDriverApi } from "../../pages/FRPickMe/pickme-driver-api";
  * the default "roll" trip mode has no stored trip_id (the driver server works
  * the trip out when it lists it), so they are expected to let the change
  * through: roadmap card bd48d23c. Those tests are `test.fail` and log what
- * the server answered and the request's stored trip_id.
+ * the server answered and the request's stored trip_id. A driver's accept
+ * stores trip_id, so with an ACCEPTED rider all three guards hold (verified
+ * on staging 2026-12-07; those tests are plain).
  *
  * - Staging only, @crud, serial, one worker. Each test makes a TEMPORARY
  *   schedule on the reserved route (PICKME_TEMP_SCHEDULE_ROUTE), never the
@@ -263,7 +265,7 @@ test.describe("Pick Me: a trip a rider is booked on (writes, staging only) @fr-p
     pickmeDrivers,
     playwright,
   }) => {
-    test.fail(true, "Known bug bd48d23c (2026-12-07, staging): the request stores no trip_id, so the cancel goes through. When this passes, delete this test.fail line.");
+    // Verified 2026-12-07: the driver's accept stores trip_id, so this guard works
     const [driver] = pickmeDrivers;
     await scheduleAroundNow(rs);
     const booking = await book(await newRider(playwright), pickmeApi, driver, "QA PM Guard Cancel Acc");
@@ -335,6 +337,28 @@ test.describe("Pick Me: a trip a rider is booked on (writes, staging only) @fr-p
     expect(answer.meta.pickme_block).toMatchObject({ action: "skip this stop on that trip", total: 1 });
   });
 
+  test("PM-SCH-047: skipping the Pick Me stop is refused when the rider is ACCEPTED (waiting for that trip) @regression @negative", async ({
+    frScheduleEditor: rs,
+    pickmeApi,
+    pickmeDrivers,
+    playwright,
+  }) => {
+    const [driver] = pickmeDrivers;
+    await scheduleAroundNow(rs);
+    const booking = await book(await newRider(playwright), pickmeApi, driver, "QA PM Guard Skip Acc");
+    const accept = await driver.accept(booking.uid);
+    expect(accept.code, accept.message).toBe(200);
+    accepted.push({ uid: booking.uid, driver });
+    const trips = new FrScheduleTripApi(rs.page, baseUrl.replace(/\/$/, ""));
+    const answer = await trips.setStopSkipped(booking.tripId, booking.stopId, 0, true);
+    if (answer.status) skippedStops.push({ tripId: booking.tripId, stopId: booking.stopId, occurrence: 0 });
+    observe("PM-SCH-047 skip accepted", booking, await storedTripId(pickmeApi, booking.uid), answer);
+
+    expect(answer.status, "the guard refuses the skip").toBe(false);
+    expect(answer.message).toContain("so you cannot skip this stop on that trip");
+    expect(answer.meta.pickme_block).toMatchObject({ action: "skip this stop on that trip", total: 1 });
+  });
+
   // ---------------------------------------------------------------- re-save the schedule
 
   test("PM-GRD-007 (control): re-saving the schedule without the trip removes that trip when nobody is booked on it @regression @edge", async ({
@@ -363,6 +387,25 @@ test.describe("Pick Me: a trip a rider is booked on (writes, staging only) @fr-p
     expect(result.status, result.message).toBe(true);
     const kept = (await tripIds(rs)).includes(booking.tripId);
     observe("PM-GRD-007 re-save", booking, await storedTripId(pickmeApi, booking.uid), `trip ${booking.tripId} ${kept ? "kept" : "deleted"}`);
+    expect(kept, "the booked trip survives the re-save").toBe(true);
+  });
+
+  test("PM-GRD-007: the same re-save keeps the trip when the rider is ACCEPTED (waiting for it) @regression @edge", async ({
+    frScheduleEditor: rs,
+    pickmeApi,
+    pickmeDrivers,
+    playwright,
+  }) => {
+    const [driver] = pickmeDrivers;
+    const created = await scheduleAroundNow(rs);
+    const booking = await book(await newRider(playwright), pickmeApi, driver, "QA PM Guard Resave Acc");
+    const accept = await driver.accept(booking.uid);
+    expect(accept.code, accept.message).toBe(200);
+    accepted.push({ uid: booking.uid, driver });
+    const result = await resaveWith(rs, created, { from: formClock(now.minutes + 35), to: formClock(now.minutes + 95), interval: 30 });
+    expect(result.status, result.message).toBe(true);
+    const kept = (await tripIds(rs)).includes(booking.tripId);
+    observe("PM-GRD-007 re-save accepted", booking, await storedTripId(pickmeApi, booking.uid), `trip ${booking.tripId} ${kept ? "kept" : "deleted"}`);
     expect(kept, "the booked trip survives the re-save").toBe(true);
   });
 });
