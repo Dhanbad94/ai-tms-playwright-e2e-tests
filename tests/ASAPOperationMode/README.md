@@ -57,6 +57,7 @@ Phase 3 needs a safe test phone number for the guest phone field before it start
 | 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
 | 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..015 (positive), 020..025 (negative), 040..043 (edge); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
 | 5 | `asap-dispatch-log.spec.ts` | ASAP-LOG-001..010 (positive), 020..023 (negative), 040..041 (edge): read-only, `@prod`. ASAP-LOG-050..051: staging `@crud`, a queued request (no phone) rejected and checked in Completed. 008, 022 and 051 are `test.fail` for known bugs (search, reason cut at `&`) |
+| 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..041 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 is `test.fail` (a capacity radio is named `driverSetting`) |
 
 Every phase covers positive, negative and edge cases:
 
@@ -223,6 +224,33 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - The QR link (`qrlogo.php`) redirects to `/qr-codes/<hash>.png`; the new tab's
   page event can take 10s+ on staging.
 - Not covered: Resend SMS, the QR signage PDF, sending any text.
+
+## Settings gotchas (Phase 6)
+
+- **Settings controls save on click**, with no Update step. Operation Hours
+  "Run 24/7" (`onclick="OperationHours(1,1)"`) POSTs `update-operation-hours`
+  the moment it is clicked; "Custom Hours" POSTs `update-custom-hours`. Every
+  test calls `blockWrites()`, which aborts any request but GET/HEAD/OPTIONS,
+  background traffic and known reads, and `afterEach` fails if one was tried.
+  `web/Stop_Schedule/updateDayWiseStopSchedule` is a read despite its name.
+- Menu rules (`profile/setting.php`): ASAP shows Operation Hours, Service Area
+  Schedule and Escalations; Stop Schedule needs future booking; Route Schedule
+  and Shuttle Automation are Fixed Route only. The Stop Schedule pane is
+  rendered for every mode (only its menu link is gated), so tests check it is
+  hidden, not absent.
+- `setting.js` opens the tab named by the URL hash once, on jQuery ready. A
+  hash-only `goto` on an open /setting page does nothing: `goto()` leaves the
+  page first.
+- /setting is heavy on staging (DOMContentLoaded can pass 45s, and the menu
+  shows before the tab handlers attach): `goto()` waits for the document and
+  jQuery to be ready, up to 90s.
+- Operation Settings has two elements with `id="platformSetting"`; the pane is
+  `div.tab-pane#platformSetting`.
+- Watch Tutorial (`watch-tutorial.js`) opens `#tutorialPlayerModal` directly when
+  the mode has one video (ASAP: `Driver_App_Tutorial_1_ASAP.mp4`). The `<video>`
+  has no size until it loads, so check the modal, not the video, for visibility.
+- Not covered: changing any setting (Operation Hours, capacity, Driver
+  Assignment, Rider App toggles), creating a Service Area Schedule, playing the video.
 
 ## Shared queue in CI
 

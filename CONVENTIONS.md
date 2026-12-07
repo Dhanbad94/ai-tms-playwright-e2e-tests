@@ -117,6 +117,7 @@ Numeric/alpha prefixes per feature, kept sequential within a file:
 | `ASAP-DISP-` | ASAP request / dispatch lifecycle on staging (`@crud`): create, notes, reject; driver steps later |
 | `ASAP-LIST-` | ASAP Dispatch List view: columns, filters, sort, group, dates, boards, Export (read-only) |
 | `ASAP-LOG-` | ASAP dispatch log: log cards, statuses, sort, search, Share Tracking Link card; 050-051 reject a request on staging |
+| `ASAP-SET-` | Settings as an ASAP org sees it: tabs shown/hidden, Operation Settings, Operation Hours, Service Area Schedule, Rider App fields, Driver App tutorial (read-only, writes aborted) |
 | `NAV-MANAGE-` | "Manage" CTA navigation |
 | `SN-`, `SET-NAV-` | Settings left-panel tab navigation |
 | `UM-R/C/U/D/P-`, `UM-CRUD-` | User Management: Read/Create/Update/Delete/Password-reset, full lifecycle |

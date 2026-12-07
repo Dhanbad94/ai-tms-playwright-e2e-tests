@@ -290,6 +290,29 @@ features:
       rejected with a reason). Checks compare cards with the template's rules,
       not fixed counts.
 
+  - id: asap_settings
+    name: Settings in ASAP mode (tabs per mode, Operation Settings / Hours, Service Area Schedule, Rider App, Driver App)
+    urls: ["/setting", "/setting#platformSetting", "/setting#hours-of-operation", "/setting#settings_service_area_schedule", "/setting#guests", "/setting#driver-setting"]
+    app_code_path:
+      - application/modules/web/views/profile/setting.php             # menu per mode, Operation Hours
+      - application/modules/web/views/profile/platform-setting.php    # Operation Settings
+      - application/modules/web/views/profile/settings_stop_schedule.php
+      - application/modules/web/views/profile/driver_settings.php     # Driver App
+      - application/modules/web/views/profile/guest-setting.php       # Rider App request fields
+      - public/web/assets/js-v1/setting.js                            # tab from URL hash
+      - public/web/assets/js-v1/settingmap.js                         # Operation Hours saves
+      - public/web/assets/js-v1/platform-setting.js
+      - public/web/assets/js-v1/watch-tutorial.js
+    page_objects: ["pages/ASAPOperationMode/asap-settings.page.ts"]
+    spec_files: ["tests/ASAPOperationMode/asap-settings.spec.ts"]
+    test_id_prefix: "ASAP-SET-"
+    tags: ["@asap-mode", "@smoke", "@regression", "@negative", "@edge", "@manager", "@prod"]
+    known_issues:
+      - "platform-setting.php:628: the disabled Dynamic Fleet-Based Capacity radio is named driverSetting; ASAP-SET-041 is test.fail."
+    notes: >
+      Read-only, enforced: Settings controls save on click, so every test aborts
+      non-GET requests (except known reads) and fails if the page tried one.
+
   - id: profile
     name: User Profile
     urls: ["/profile"]
