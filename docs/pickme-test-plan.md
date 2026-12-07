@@ -67,13 +67,13 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 109 · 🟢 3 · 🐞 10 · 🟡 13 · ⛔ 19. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 110 · 🟢 3 · 🐞 10 · 🟡 12 · ⛔ 19. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
 - **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
-- **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
+- **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005 / 010, MAP-015.
 - **Partly done:** MAP-001 (the route dropdown part) and MAP-006 ("View shuttle" needs a driver holding a shuttle), in `pickme-map-pins.spec.ts`.
 - **Blocked:** Google Maps pins and selection (MAP-004 / 005 / 007 / 011 / 012; MAP-001 / 003 / 006 / 013 are now read by wrapping `google.maps.Marker`; a read-only hook is requested in card 779f601a); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
@@ -262,7 +262,7 @@ What is left, by kind:
 |---|---|---|
 | E2E-001 | Rider creates (API or RW) → operator sees it live → operator assigns → rider status accepted | ✅ done: PM-ASG-001 / E2E-001 (`pickme-requests-crud.spec.ts`): rider API create → live card → operator assign → rider reads accepted |
 | E2E-002 | Rider creates → driver accepts (driver API) → operator card Accepted live → operator Assign refused | ✅ done: PM-ASG-004 (`pickme-assign.spec.ts`): rider API create → driver accepts (driver API) → the operator card shows the driver → Assign refused |
-| E2E-003 | Operator creates → SMS link → rider status page shows it | 🟡 partly: the operator create is done (PM-CRT-002, team phone); following the SMS link to the rider status page needs the text's link (manual or an SMS inbox) |
+| E2E-003 | Operator creates → SMS link → rider status page shows it | ✅ done (needs a person to pass the link in): PM-E2E-003 (`pickme-sms-link.spec.ts`). Step 1: the operator creates a request for an approved phone (one real text). Step 2 (with the link from that text): it opens THIS request on a fresh phone-sized browser, the rider cancels it there, and the operator's History shows "Cancelled · The rider cancelled". Validated 2026-12-07 with the second phone. The rider's cancel reason doesn't reach the operator (improvement, not filed yet) |
 | E2E-004 | Full trip: assign → start trip → picked up → end → History "Trip completed" | ✅ done: PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002 (`pickme-operator-trip.spec.ts`): assign → start trip → picked up → end → History "Trip completed" |
 | E2E-005 | Settings effect: `enabled = 0` → rider refused; restore | ✅ done: PM-SET-005 / E2E-005 (`pickme-settings-crud.spec.ts`) |
 | E2E-006 | Reject → driver list drops it; driver accept refused | ✅ done: reject → rider reads rejected, drivers are no longer offered it (PM-ASG-003, `pickme-assign.spec.ts`); after the operator's reject both drivers' accepts are refused (400 "This request is no longer available.") and the rider still reads rejected (PM-E2E-006, `pickme-booked-guards.spec.ts`) |

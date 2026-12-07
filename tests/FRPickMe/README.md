@@ -793,6 +793,21 @@ Uses a temporary schedule on route 2500 (the persistent schedule is never touche
 - **Cleanup:** the request is cancelled and read back, the schedule is deleted, and the route is shown to have no schedule and no trips ("restored" annotation).
 - **Shares route 2500:** while it runs, route 2500 has a schedule (closed in 010a). Don't run it at the same time as other specs that use route 2500.
 
+## The rider's text message link (`pickme-sms-link.spec.ts`, needs a person)
+
+PM-E2E-003: an operator creates a request from the dashboard, the rider API texts a real phone a link, and that link opens the same request. The text reaches a real phone, so a person passes the link in. Never part of the unattended runs.
+
+| Step | Run with | What |
+|---|---|---|
+| 1 | `PICKME_E2E003=create` (+ `PICKME_E2E003_PHONE=team\|second`) | The operator's Create Pick Me Request form creates a request on E Block Sector 55 Market for one of the two approved phones. **Sends one real text.** The "created" annotation gives the uid. `retries: 0`, so it never texts twice |
+| 2 | `PICKME_SMS_LINK=<link>` `PICKME_E2E003_UID=<uid>` | The link opens in a fresh Pixel 7 browser and must load THAT request (Finding Driver, stop, "QA PM Sms Link (1 Rider)", note). The rider cancels it there with a reason ("Request Canceled Successfully!"), and the operator's History shows "Cancelled · The rider cancelled" |
+| close | `PICKME_E2E003=close` `PICKME_E2E003_UID=<uid>` | Closes a request step 1 left open (rejected through the driver API by the `operatorRequests` teardown, then checked). Uses a driver login, so check that no other session is using the drivers |
+
+- **Phones:** only the team test phone and +91 9205313831 (approved by the user on 2026-12-07). The spec refuses anything else.
+- **Validated** on staging 2026-12-07 with the second phone: step 1, then step 2 passed.
+- **Finding:** the reason the rider picks is sent (`{"reason": …}`) but isn't on the request or the operator's row (`close_reason` null), so the operator never sees why the rider cancelled. Suggested as an improvement.
+- The link page itself (reload, other routes, cancel sheet) is covered in the rider repo, `pick-me-link-cancel-end.spec.ts`.
+
 ## Run
 
 ```bash
