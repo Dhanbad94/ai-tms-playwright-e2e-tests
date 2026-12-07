@@ -116,6 +116,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Route Schedule (more V, entry) | `pickme-route-schedule.spec.ts` | PM-SCH-014/015/016/017/018 (form validation, never saved, staging only); PM-SCH-004 (`@prod`, read-only) |
 | Requests (data) | `pickme-requests-crud.spec.ts` | PM-RID-001/003/009, BELL-001/002/003/004/010 + MAP-015, ASG-003/LIFE-001/E2E-006, ASG-001/005/007/008/LIFE-002/E2E-001/RID-013, RID-005/007 (time-dependent) (`@crud`, staging only, serial) |
 | Settings (data) | `pickme-settings-crud.spec.ts` | PM-SET-002/003, SET-005/SCH-048/RID-006/E2E-005/BELL-005 (`@crud`, staging only, serial, settings restored and proven) |
+| Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -139,6 +140,50 @@ and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
 | Endpoints | requests shape (API-001), create options (API-005) | unknown / missing vin (API-003), non-AJAX, route 0 (API-009) | `org_key` query ignored (API-001) |
 | Route Schedule | list / empty state (SCH-001), two-step card + Discard (SCH-010) | bad From (SCH-011), To = From / bad To (SCH-012), frequency 0 / 181 (SCH-013) | timepicker rewrites loose input (SCH-011), 1 / 180 accepted (SCH-013) |
 | Availability | unscheduled route open (SCH-020), create form matches the API, on-demand stops only (SCH-022) | scheduled route closed with the right message (SCH-021) | "opens at" only before the first trip in org time (SCH-021) |
+
+## Validation (`pickme-validation.spec.ts`, 2026-12-07)
+
+How it stays safe:
+- Rider API calls go through `PickmeRawRider` (`pages/FRPickMe/pickme-validation-api.ts`):
+  any body or headers, but never a country code and never digits in
+  `rider_phone`, so nothing can be texted. Calls that pass are cancelled as the
+  rider in `afterEach`, with the usual "restored" proof.
+- Operator calls (`operatorCreateCheck`) always send an EMPTY country code.
+  TMSLive collects every field error before it calls the rider API, so the
+  call can only be refused; each case checks its own error plus the phone error.
+- PM-CRT-008 clears the browser's cookies and strips the cookie header from the
+  create call, and fills the team's test phone (as PM-CRT-002), so even a
+  failure of the session check could only text the team.
+- PM-BELL-009 shows FAKE pending requests (`pages/FRPickMe/pickme-waiting-mock.ts`);
+  `appWrites` proves the page sent nothing.
+
+Rules as built (source + staging, 2026-12-07):
+- Rider API (Joi, `TMSRiderAPI global/validation.js pickMeRequest`): route and
+  stop positive integers, riders 1-15, name 1-100, phone 6-20, note up to 255;
+  a stop that isn't on-demand on that route (a regular stop, or another route's
+  on-demand stop) → code 204 "This stop is not available for pick up requests".
+  Name and note are stored exactly as sent (no trimming or tag stripping).
+- A forged `x-pickme-operator` → HTTP 401 "Operator session expired, please
+  reopen the form" (`reason: malformed`); no rider token → "Access not
+  allowed"; a bad one → "Session Expired or Invalid" (both code 401).
+- Operator endpoint (`Dashboard.php pickmeCreateRequest`): riders 1-4; the name
+  keeps letters, marks, spaces, `.`, `'`, `-` only (after strip_tags) and is cut
+  at 50; country code required; phone 6-15 digits; note up to 255.
+- The operator form: name `maxlength` 50, note 255, phone keeps digits only.
+- Live and reloaded cards show HTML in a name as text (checked with a harmless
+  `<b data-qa>` marker). `addNewNotificationToList` in pickup-notification.js
+  builds HTML without escaping, but the Pick Me live card does not use it.
+
+Known bugs (`test.fail`, roadmap cards for Bhoopendra):
+- PM-RID-014: emoji in a rider's name or note show as "?" on the operator side
+  (the rider API keeps them).
+- PM-RID-015: a name of only spaces is accepted and saved.
+- PM-API-006: pickmeCreateRequest accepts a POST with no or a wrong
+  `csrf_token` (session cookies are SameSite=Lax, which limits but does not
+  remove the risk).
+- PM-CRT-008: signed out, the create call is redirected (303) to /login and the
+  form says "Could not reach the server. Please retry." instead of the
+  session-expired message.
 
 ## Test data still needed
 

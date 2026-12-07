@@ -88,16 +88,18 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | RID-001 | P | Rider opens an FR route; on-demand stops offer Pick Me; submit with 1–4 riders → "Ride request submitted", status pending | @crud | ✅ done: PM-RID-001 (`pickme-requests-crud.spec.ts`), rider API with no phone |
 | RID-002 | P | Status page / polling shows pending → accepted (driver and shuttle) → on trip → picked up | @crud | 🟡 partly: pending → accepted (PM-ASG-001 / E2E-001, `pickme-requests-crud.spec.ts`); on trip / picked up blocked: needs a driver to start a real trip (driver app) |
 | RID-003 | P | Same rider, stop and day again → the existing open request is returned (no duplicate row) | @crud | ✅ done: PM-RID-003 (`pickme-requests-crud.spec.ts`) |
-| RID-004 | N | Standard (non on-demand) stop → "This stop is not available for pick up requests" | @crud | ✅ API |
+| RID-004 | N | Standard (non on-demand) stop → "This stop is not available for pick up requests" | @crud | ✅ done: PM-RID-004 (`pickme-validation.spec.ts`): a real regular stop of the route and another route's on-demand stop |
 | RID-005 | N | After the last trip of the day → "No more trips on this route today" | @crud | 🟡 built, time-dependent: PM-RID-005 / 007 (`pickme-requests-crud.spec.ts`) runs only while the persistent route is closed; skipped in the 2026-12-05 run (route open), not yet executed |
 | RID-006 | N | `pickme_enabled = 0` → "Pick Me requests are not available right now" / button hidden | @crud | ✅ done: PM-RID-006 (`pickme-settings-crud.spec.ts`); the rider API refuses with "Pick Me requests are not available right now" |
 | RID-007 | N | `schedule` before the first trip → "Pick Me opens at …" (`opens_at`) | @crud | 🟡 built, time-dependent: PM-RID-005 / 007 (`pickme-requests-crud.spec.ts`) runs only before the day's first trip with "As per Route Schedule"; skipped in the 2026-12-05 run, not yet executed |
-| RID-008 | N | Riders 0 / 5, name empty / > 50, phone < 6 / > 20, note > 255, missing country code → field errors (UI and Joi) | @prod (UI) / @crud (API) | ✅ |
+| RID-008 | N | Riders 0 / 5, name empty / > 50, phone < 6 / > 20, note > 255, missing country code → field errors (UI and Joi) | @prod (UI) / @crud (API) | ✅ done (API): PM-API-004 / RID-008 (`pickme-validation.spec.ts`). The rider API allows a name up to 100 (Joi); 50 is the operator form / TMSLive limit (PM-CRT-010 / 012) |
 | RID-009 | E | Route without a schedule + `schedule` → accepted at any time (product decision) | @crud | ✅ done: PM-RID-009 (`pickme-requests-crud.spec.ts`) |
 | RID-010 | E | Schedule exists but no trips today → refused (L16); trips exist but none today or ahead → accepted | @crud | 🟡 covered for availability by PM-SCH-043 (`pickme-route-schedule-crud.spec.ts`); a create on such a route is not built |
-| RID-011 | E | Unicode / emoji / HTML in the name and note: stored cleaned, shown escaped on the operator side (no markup rendered) | @crud | ✅ |
+| RID-011 | E | Unicode / emoji / HTML in the name and note: stored cleaned, shown escaped on the operator side (no markup rendered) | @crud | ✅ done: PM-RID-011 (`pickme-validation.spec.ts`): stored as sent (no cleaning in the rider API), shown as text live and after a reload. Emoji: PM-RID-014 `test.fail` (TMSLive shows "?") |
 | RID-012 | E | Overnight window (22:00–02:00): request at 00:40 is saved for the previous service day (bugs B1 / B2) | @crud | 🟡 time window: PM-SCH-045 (`pickme-route-schedule-crud.spec.ts`) runs only 00:00–00:25 org time, skips otherwise |
 | RID-013 | N | Rider cancel → `cancelled`, operator card removed | @crud | ✅ done: PM-RID-013 (`pickme-requests-crud.spec.ts`); rider cancel is implemented (pending, and accepted not yet on a run) |
+| RID-014 | E | Emoji in the name / note reach the operator unchanged (addition) | @crud | 🐞 PM-RID-014 `test.fail` (`pickme-validation.spec.ts`): TMSLive pickmeRequests returns "?" |
+| RID-015 | N | A name of only spaces is refused (addition) | @crud | 🐞 PM-RID-015 `test.fail` (`pickme-validation.spec.ts`): saved as a pending request named "   " |
 
 ### 2.3 Operator bell / list — PM-BELL (OP)
 
@@ -111,7 +113,7 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | BELL-006 | N | Load failure shows "Could not load Pick Me requests" with `Ref: <code>`; Retry works (simulate with `page.route` abort) | @prod | ✅ |
 | BELL-007 | E | Socket card arrives before the DB row → one card after the reload (dedupe by id) | @crud | ⛔ blocked: needs fault injection (socket frame before the database row) |
 | BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | 🟡 not built: 10+ requests would push 10+ notifications to the org's drivers (operator_bypass); run on request |
-| BELL-009 | E | Waiting-time formatting: m → "h m" → "d h"; amber from 5 min (Playwright `clock` for browser time) | @prod | ✅ |
+| BELL-009 | E | Waiting-time formatting: m → "h m" → "d h"; amber from 5 min (Playwright `clock` for browser time) | @prod | ✅ done: PM-BELL-009 (`pickme-validation.spec.ts`, mocked list). As built: "Just now" / "Waiting N min" / "Waiting H h [M min]", the request time from 24 h; late (`pmn-late`) from **10** min, not 5 |
 | BELL-010 | E | Invalid UTF-8 / special characters in a name don't break the JSON (regression of the staging fix) | @crud | 🟡 partly: accents / apostrophe / hyphen / dot in the name (PM-BELL-010, `pickme-requests-crud.spec.ts`); invalid UTF-8 can't be sent through the JSON rider API |
 | BELL-011 | E | Legacy org (`PICKME_LEGACY_ORG_KEYS`): Dismiss only, no POST, no emit | @prod | ⛔ blocked: needs access to a legacy org (`PICKME_LEGACY_ORG_KEYS`) |
 
@@ -163,10 +165,11 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | CRT-005 | N | Each field rule: no stop; riders 0 / 5; empty name; name with digits / symbols (cleaned); phone < 6 / > 15 digits; no country code; note 256 chars → the exact messages | @prod (client) / @crud (server) | ✅ |
 | CRT-006 | N | Route closed (Pick Me off / before the first trip / after the last) → rider API message shown, submit blocked | @prod | 🟡 partly: a closed route shows the API's message under the stop field (PM-SCH-022 / 041, `pickme-route-schedule.spec.ts` / `pickme-route-schedule-crud.spec.ts`); submit is never clicked |
 | CRT-007 | N | Environment without the secret → "Creating Pick Me requests is not set up for this environment" | @crud | ⛔ blocked: needs an environment without `PICKME_OPERATOR_SECRET` (staging has it) |
-| CRT-008 | N | Session expired → "Your session has expired. Please sign in again." | @crud | ✅ |
+| CRT-008 | N | Session expired → "Your session has expired. Please sign in again." | @crud | 🐞 PM-CRT-008 `test.fail` (`pickme-validation.spec.ts`): signed out, the call is redirected to /login and the form says "Could not reach the server. Please retry." |
 | CRT-009 | E | Same phone + stop + day again → open request reused; different phone → new request | @crud | ⛔ blocked: same as CRT-002 (texts the rider) |
-| CRT-010 | E | Name exactly 50 / 51 characters (truncated); note exactly 255; Unicode letters accepted; HTML stripped | @crud | ✅ |
+| CRT-010 | E | Name exactly 50 / 51 characters (truncated); note exactly 255; Unicode letters accepted; HTML stripped | @crud | ✅ done (form): PM-CRT-010 (`pickme-validation.spec.ts`): name 50, note 255, phone digits only; server cleaning in PM-CRT-012 |
 | CRT-011 | E | Double-click submit → one request | @crud | ✅ |
+| CRT-012 | N | Server rules of pickmeCreateRequest, one field at a time: riders 1-4, a name with letters (symbols / digits / tags removed), an on-demand stop of the route, note ≤ 255 (addition) | @crud (never creates: empty country code) | ✅ done: PM-CRT-012 (`pickme-validation.spec.ts`) |
 
 ### 2.7 Driver app — PM-DRV (DRV, Kotlin/Appium)
 
@@ -227,9 +230,10 @@ Feasibility key: ✅ automatable now · 🟡 needs data or setup · ⛔ blocked 
 | API-001 | P | `GET web/dashboard/pickmeRequests` shape: today / history, state, label, `next_change_at`; org comes from the session (a query-string `org_key` is ignored) | @prod | ✅ |
 | API-002 | N | No session → `SESSION_REQUIRED`; another org's data never returned | @prod | ✅ |
 | API-003 | P | `pickmeShuttle?vin=` returns only the session org's runs; unknown vin → empty | @prod | ✅ |
-| API-004 | P / N | `pickmeCreateRequest` validation matrix (mirrors CRT-005) | @crud | ✅ |
+| API-004 | P / N | `pickmeCreateRequest` validation matrix (mirrors CRT-005) | @crud | ✅ done: PM-API-004 / RID-008 (`pickme-validation.spec.ts`) for the rider API; the operator endpoint's own rules: PM-CRT-012 |
 | API-005 | P | `pickmeCreateOptions` = FR routes + `rs_type 2` stops only | @prod | ✅ |
-| API-006 | N | CSRF missing on create / settings → refused | @crud | ✅ |
+| API-006 | N | CSRF missing on create / settings → refused | @crud | 🐞 PM-API-006 `test.fail` (`pickme-validation.spec.ts`): pickmeCreateRequest accepts a POST with no or a wrong csrf_token on staging |
+| API-010 | N | Rider API: a forged x-pickme-operator header → 401 (never a rider's request); no / invalid rider token → refused (addition) | @crud | ✅ done: PM-API-010 (`pickme-validation.spec.ts`) |
 | API-007 | E | Parallel AJAX on dashboard load < 30 s (session-lock fix regression) | @prod | ✅ |
 
 ### 2.12 RBAC — PM-RBAC (OP)
