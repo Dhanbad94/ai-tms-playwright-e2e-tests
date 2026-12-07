@@ -47,7 +47,48 @@ env:
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 0
 
 jobs:
+  # What this run tests (.github/scripts/select_pr_tests.sh):
+  #   pull request  → the suites it touches, @smoke for shared code, nothing for
+  #                   docs / workflows / Pick Me only
+  #   push to main  → @smoke (the full suite runs on the schedules)
+  #   manual run    → everything, or the chosen test_type tag
+  select:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+      args: ${{ steps.pick.outputs.args }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Pick the tests for this run
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          TEST_TYPE: ${{ github.event.inputs.test_type }}
+        run: |
+          case "$EVENT" in
+            pull_request)
+              gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" -q '.[].filename' > changed.txt
+              echo "Changed files:"; sed 's/^/  /' changed.txt
+              bash .github/scripts/select_pr_tests.sh < changed.txt >> "$GITHUB_OUTPUT" ;;
+            push)
+              { echo "run=true"; echo "args=--grep @smoke"; } >> "$GITHUB_OUTPUT"
+              echo "Push to main: @smoke" ;;
+            *)
+              if [ -n "$TEST_TYPE" ] && [ "$TEST_TYPE" != "all" ]; then A="--grep @$TEST_TYPE"; else A=""; fi
+              { echo "run=true"; echo "args=$A"; } >> "$GITHUB_OUTPUT"
+              echo "Manual run: ${A:-all tests}" ;;
+          esac
+
   test:
+    needs: select
+    if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
@@ -78,8 +119,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
       
+      # Only the chromium project runs (plus its setup), so only chromium is installed.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
       
       - name: Determine environment
         id: env
@@ -111,7 +153,10 @@ jobs:
           PROD_MANAGER_PASSWORD: ${{ secrets.PROD_MANAGER_PASSWORD }}
           PROD_OPERATOR_EMAIL: ${{ secrets.PROD_OPERATOR_EMAIL }}
           PROD_OPERATOR_PASSWORD: ${{ secrets.PROD_OPERATOR_PASSWORD }}
-        run: npx playwright test
+          TEST_ARGS: ${{ needs.select.outputs.args }}
+        # TEST_ARGS is built by the select job from a fixed set of values (suite
+        # folders, --grep @<tag>), never from PR text.
+        run: npx playwright test --project=chromium $TEST_ARGS
       
       - name: Determine test status
         id: test-status
@@ -230,8 +275,8 @@ jobs:
   notify:
     name: Send Slack Notification
     runs-on: ubuntu-24.04
-    needs: [test]
-    if: always()
+    needs: [select, test]
+    if: always() && needs.select.outputs.run == 'true'
     steps:
       - name: Send Slack notification
         env:
