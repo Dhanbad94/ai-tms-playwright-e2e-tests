@@ -67,12 +67,12 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 95 · 🟢 3 · 🐞 6 · 🟡 26 · ⛔ 24. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 97 · 🟢 3 · 🐞 6 · 🟡 24 · ⛔ 24. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 waits for bd48d23c (spec stashed); RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
-- **Feasible now, not built:** ASG-009 / 010, TRIP-005, MAP-014 (driver API trips); GRD-007 / SCH-047 (booked trip re-save); ASG-002 / CRT-003 from a shuttle card; ASG-011 (seats); E2E-006 (accept after reject); BELL-008 (10+ requests, on request); TRIP-004 (needs a driver API skip).
+- **Feasible now, not built:** ASG-009 / 010, TRIP-005, MAP-014 (driver API trips); GRD-007 / SCH-047 (booked trip re-save); ASG-002 / CRT-003 from a shuttle card; E2E-006 (accept after reject); TRIP-004 (needs a driver API skip).
 - **Needs data or a time window:** SET-009, RID-010 / 012, LIFE-007, TRIP-003 / 006, BELL-005 / 010, MAP-015, E2E-003 (SMS link).
 - **Blocked:** Google Maps pins (MAP-001 / 003 – 007 / 011 – 013; needs map hooks from dev); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
@@ -121,7 +121,7 @@ What is left, by kind:
 | BELL-005 | N | Org with Pick Me off / non-FR org: no banner, bell section or card slots | @prod | 🟡 partly: Pick Me on (PM-BELL-005, `pickme-foundation.spec.ts`); with Pick Me off this org keeps the UI (legacy `pickup_request` on, PM-SET-005, `pickme-settings-crud.spec.ts`), so the "off" case needs an org with both flags off |
 | BELL-006 | N | Load failure shows "Could not load Pick Me requests" with `Ref: <code>`; Retry works (simulate with `page.route` abort) | @prod | ✅ |
 | BELL-007 | E | Socket card arrives before the DB row → one card after the reload (dedupe by id) | @crud | ⛔ blocked: needs fault injection (socket frame before the database row) |
-| BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | 🟡 not built: 10+ requests would push 10+ notifications to the org's drivers (operator_bypass); run on request |
+| BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | ✅ done: PM-BELL-008 (`pickme-scale.spec.ts`): ten no-phone requests → ten live cards, no duplicates; badge and Active count = the server's active count; newest first after a reload; the list scrolls to the oldest. Pushes a notification per request to the org's (automation) drivers |
 | BELL-009 | E | Waiting-time formatting: m → "h m" → "d h"; amber from 5 min (Playwright `clock` for browser time) | @prod | ✅ done: PM-BELL-009 (`pickme-validation.spec.ts`, mocked list). As built: "Just now" / "Waiting N min" / "Waiting H h [M min]", the request time from 24 h; late (`pmn-late`) from **10** min, not 5 |
 | BELL-010 | E | Invalid UTF-8 / special characters in a name don't break the JSON (regression of the staging fix) | @crud | 🟡 partly: accents / apostrophe / hyphen / dot in the name (PM-BELL-010, `pickme-requests-crud.spec.ts`); invalid UTF-8 can't be sent through the JSON rider API |
 | BELL-011 | E | Legacy org (`PICKME_LEGACY_ORG_KEYS`): Dismiss only, no POST, no emit | @prod | ⛔ blocked: needs access to a legacy org (`PICKME_LEGACY_ORG_KEYS`) |
@@ -160,7 +160,7 @@ What is left, by kind:
 | ASG-008 | E | Two operators assign different drivers at the same time → one wins, the other gets a clear message | @crud | ✅ done: PM-ASG-008 (`pickme-requests-crud.spec.ts`), a stale second tab can't assign again |
 | ASG-009 | E | Assign while the driver is mid-trip → linked to the open run immediately (joins the trip) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); not built |
 | ASG-010 | E | Driver already passed the stop → not assignable (`passed_stop`) | @crud | 🟡 now feasible: the driver API starts trips and moves through stops; not built |
-| ASG-011 | E | Seats: riders > free seats → row greyed, or warning (as built) | @crud | 🟡 not built: needs a request with more riders than a driver's free seats and a driver with a shuttle |
+| ASG-011 | E | Seats: riders > free seats → row greyed, or warning (as built) | @crud | ✅ done: PM-ASG-011 (`pickme-scale.spec.ts`): 15 riders, the driver's row shows "10 seats" (the shuttle's total seats), no warning, Assign stays enabled (as built: tms-driver has no capacity check); the assign is never sent |
 | ASG-012 | E | Legacy org: no Assign button | @prod | ⛔ blocked: needs access to a legacy org |
 
 ### 2.6 Operator create — PM-CRT (OP)
@@ -244,7 +244,7 @@ What is left, by kind:
 | API-006 | N | CSRF missing on create / settings → refused | @crud | 🐞 PM-API-006 `test.fail` (`pickme-validation.spec.ts`): pickmeCreateRequest accepts a POST with no or a wrong csrf_token on staging |
 | API-010 | N | Rider API: a forged x-pickme-operator header → 401 (never a rider's request); no / invalid rider token → refused (addition) | @crud | ✅ done: PM-API-010 (`pickme-validation.spec.ts`) |
 | API-011 | N | updateGlobalSettings without the page's CSRF token → refused (addition) | @crud (current value only) | 🐞 PM-API-011 `test.fail` (`pickme-settings-rules.spec.ts`): saved on staging |
-| API-007 | E | Parallel AJAX on dashboard load < 30 s (session-lock fix regression) | @prod | ✅ |
+| API-007 | E | Parallel AJAX on dashboard load < 30 s (session-lock fix regression) | @prod | ✅ done: PM-API-007 (`pickme-scale.spec.ts`): `pickmeRequests` and `pickmeCreateOptions` overlap and both answer < 30 s after DOMContentLoaded (about 2–3 s each on staging), read-only |
 
 ### 2.12 RBAC — PM-RBAC (OP)
 

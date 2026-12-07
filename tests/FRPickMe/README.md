@@ -119,6 +119,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
 | Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
+| Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -211,6 +212,15 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   `STAGING_DRIVER_API_BASIC_USER/PASS`) are GitHub secrets. To run one Pick Me
   spec with them: Actions → "Scheduled Tests - Pick Me (Staging)" → Run
   workflow, with `spec` set (e.g. `tests/FRPickMe/pickme-assignment-rules.spec.ts`).
+
+- Scale and seats (`pickme-scale.spec.ts`, 2026-12-07): the two dashboard
+  Pick Me calls overlap (no session lock) and answer in about 2–3 s. Ten
+  requests about 1.2 s apart (`requested_ts` has 1 s resolution) give ten
+  cards; badge, Active count and server agree; newest first. A 15-rider
+  request shows a driver whose shuttle has 10 seats with no warning and
+  Assign enabled (as built; the assign itself is aborted). PM-ASG-011 logs in
+  the automation drivers: don't run it while another session uses them (a
+  second login ends the other session's trip).
 
 ## Test data still needed
 
