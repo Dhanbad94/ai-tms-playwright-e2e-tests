@@ -123,6 +123,11 @@ test.describe("Pick Me Driver Assignment enforced for drivers (writes, staging o
     const answer = await test.step("the driver tries to accept it", async () => {
       const result = await driver.accept(uid);
       if (result.code === 200) accepted.push({ uid, by: 0 });
+      // Shown in the CI log: an expected failure's reason isn't in the report
+      const status = (await rider!.read(uid, rider!.created.find((c) => c.uid === uid)?.ownerKey)).response.status;
+      const offered = (await driver.findRequest(ROUTE, uid)) !== undefined;
+      console.log(`PM-DRV-006 operator-only: accept answered ${result.code} "${result.message}"; rider status ${status}; offered to the driver: ${offered}`);
+      test.info().annotations.push({ type: "observed", description: `accept ${result.code} "${result.message}", rider ${status}, offered ${offered}` });
       return result;
     });
     await test.step("the request is still pending for the operator to assign", async () => {
