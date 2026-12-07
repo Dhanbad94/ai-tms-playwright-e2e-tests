@@ -120,6 +120,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
 | Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
 | Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
+| Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 × 2 (`test.fail`, bd48d23c), GRD-005, SCH-047 (`test.fail`), GRD-007 + control (`test.fail`), E2E-006. **Built, not yet run** (2026-12-07). `@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
