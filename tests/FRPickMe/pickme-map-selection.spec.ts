@@ -256,7 +256,8 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       await page.keyboard.press("Enter");
       await expect(map.card).toHaveAttribute("data-kind", "request", { timeout: TIMEOUTS.ACTION });
       await expect(map.card).toContainText(name);
-      await page.keyboard.press("Escape");
+      // Closed with ✕: focus is still on the shuttle card's line, and Esc goes to whatever has focus (MAP-004 checks Esc).
+      await map.card.locator(".pm-x").first().click();
       await expect(map.card).toBeHidden();
     });
     await test.step("MAP-007: Space does the same", async () => {
