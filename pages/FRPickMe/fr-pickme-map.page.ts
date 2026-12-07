@@ -130,6 +130,46 @@ export class FrPickmeMap {
     });
   }
 
+  /**
+   * The selection rings on the map now (pickme-map.js showPreview: a 44x44
+   * SVG circle drawn on the chosen driver's shuttle). Needs `recordMarkers()`.
+   */
+  async rings(): Promise<{ lat: number; lng: number; colour: string; dashed: boolean }[]> {
+    return this.page.evaluate(() => {
+      type Marker = { getMap(): unknown; getIcon(): string | { url?: string } | undefined; getPosition(): { lat(): number; lng(): number } | undefined };
+      const rings: { lat: number; lng: number; colour: string; dashed: boolean }[] = [];
+      for (const marker of (window as unknown as { __pmMarkers?: Marker[] }).__pmMarkers ?? []) {
+        if (!marker.getMap()) continue;
+        const icon = marker.getIcon();
+        const url = (typeof icon === "string" ? icon : icon?.url) ?? "";
+        if (!url.startsWith("data:image/svg+xml")) continue;
+        const svg = decodeURIComponent(url.slice(url.indexOf(",") + 1));
+        if (!svg.includes('width="44" height="44"') || !svg.includes('r="18"')) continue;
+        const position = marker.getPosition();
+        rings.push({
+          lat: position?.lat() ?? NaN,
+          lng: position?.lng() ?? NaN,
+          colour: ((svg.match(/stroke="(#[0-9A-Fa-f]{6})"/) ?? [])[1] ?? "").toUpperCase(),
+          dashed: svg.includes("stroke-dasharray"),
+        });
+      }
+      return rings;
+    });
+  }
+
+  /** Where the dashboard draws a shuttle (its markerArray marker), by the shuttle name in the left list; null if not on the map. */
+  async shuttlePosition(shuttleName: string): Promise<{ lat: number; lng: number } | null> {
+    return this.page.evaluate((name) => {
+      type Marker = { getPosition(): { lat(): number; lng(): number } | undefined; getMap?(): unknown };
+      const card = Array.from(document.querySelectorAll('[id^="trackerids"]')).find((el) => (el.querySelector(".shuttlefocus")?.textContent ?? "").trim() === name);
+      if (!card) return null;
+      const sid = card.id.replace("trackerids", "");
+      const marker = (window as unknown as { markerArray?: Record<string, Marker> }).markerArray?.[sid];
+      const position = marker?.getPosition();
+      return position ? { lat: position.lat(), lng: position.lng() } : null;
+    }, shuttleName);
+  }
+
   /** The pin of a stop, by stop name (its title starts with it), or undefined. */
   async pin(stopName: string): Promise<PickmeStopPin | undefined> {
     return (await this.pins()).find((p) => p.title.startsWith(`${stopName} · `));
