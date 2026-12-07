@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { AsapCreateFormPage, AsapDashboardPage, OperationModePage } from "../../../pages/ASAPOperationMode";
+import { AsapCreateFormPage, AsapDashboardPage, AsapListViewPage, OperationModePage } from "../../../pages/ASAPOperationMode";
 import { ASAP_RIDER_PREFIX, getBaseUrl } from "./asap-test-data";
 
 /**
@@ -85,6 +85,7 @@ type AsapTestFixtures = {
   createFormPage: AsapCreateFormPage;
   operationModePage: OperationModePage;
   asapDashboardPage: AsapDashboardPage;
+  asapListPage: AsapListViewPage;
   requireAsapMode: void;
 };
 
@@ -99,6 +100,10 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
 
   asapDashboardPage: async ({ page }, use) => {
     await use(new AsapDashboardPage(page));
+  },
+
+  asapListPage: async ({ page }, use) => {
+    await use(new AsapListViewPage(page));
   },
 
   blockedDispatch: async ({ page }, use) => {
@@ -131,7 +136,8 @@ export const test = base.extend<AsapTestFixtures, AsapWorkerFixtures>({
     if (!(await dash.hasAsapUi())) return;
     await dash.expectLoaded();
     await dash.selectTab("new");
-    const prefix = new RegExp(`^${ASAP_RIDER_PREFIX}-(\\d{13})-\\d+$`);
+    // No end anchor: ASAP-DISP-040 pads the name past the worker number.
+    const prefix = new RegExp(`^${ASAP_RIDER_PREFIX}-(\\d{13})-\\d+`);
     const leftovers = new Set(names);
     for (const name of await dash.requestCardsNamed(prefix).getByRole("heading", { level: 4 }).allInnerTexts()) {
       const created = Number(prefix.exec(name.trim())?.[1]);
