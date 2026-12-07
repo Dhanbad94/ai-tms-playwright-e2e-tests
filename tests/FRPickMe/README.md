@@ -755,6 +755,18 @@ Both use route 2500 and its on-demand stop 18617 "Udyog Marg Bridge". The reques
 - **Not checked:** whether the base route line is redrawn (a Google Maps line with no test hook).
 - **Cleanup (TRIP-004):** the rider is answered or cancelled and read back, the skip is undone, the schedule is emptied and deleted, and the route is shown to have no schedule and no trips ("restored" annotation). The helpers are copies from `pickme-booked-guards.spec.ts`.
 
+## A rider's request on a route with no trip today (`pickme-rider-schedule.spec.ts`)
+
+Uses a temporary schedule on route 2500 (the persistent schedule is never touched) and a request from the rider API with no phone at 18617 "Udyog Marg Bridge". No driver is used.
+
+| Test | What | Staging (2026-12-07, 2 runs) |
+|---|---|---|
+| PM-RID-010a | The schedule runs on every weekday except today: the route has trips, none today. The rider's request is refused with "No more trips on this route today" (L16) and nothing is saved | passes |
+| PM-RID-010b | The schedule exists but every row is "No Service" (0 trips). It counts as a route without trips: the request is accepted as pending, then cancelled | passes |
+
+- **Cleanup:** the request is cancelled and read back, the schedule is deleted, and the route is shown to have no schedule and no trips ("restored" annotation).
+- **Shares route 2500:** while it runs, route 2500 has a schedule (closed in 010a). Don't run it at the same time as other specs that use route 2500.
+
 ## Run
 
 ```bash
@@ -764,7 +776,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
