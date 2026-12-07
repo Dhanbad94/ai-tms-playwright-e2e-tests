@@ -830,6 +830,19 @@ PM-E2E-003: an operator creates a request from the dashboard, the rider API text
 - **Finding:** the reason the rider picks is sent (`{"reason": …}`) but isn't on the request or the operator's row (`close_reason` null), so the operator never sees why the rider cancelled. Suggested as an improvement.
 - The link page itself (reload, other routes, cancel sheet) is covered in the rider repo, `pick-me-link-cancel-end.spec.ts`.
 
+## The map card on a 1280×720 screen (`pickme-map-popup-fit.spec.ts`)
+
+Route 2499 (the scheduled route), its first on-demand stop: two no-phone requests, so the stop pin opens the stop's list. No driver is used. The pin is clicked through the marker's own listener (`FrPickmeMap.recordMarkers` / `clickPin`).
+
+| Test | What | Staging (2026-12-07, 2 runs) |
+|---|---|---|
+| PM-MAP-015 | At 1280×720 the card fits the window as the stop list, one request and "View all drivers"; its ✕, REJECT, ASSIGN and rows are on top at their centres. The ‹ toggle doesn't overlap the banner's or the bell's badge, with the panel open or collapsed (the panel is opened again at the end) | passes |
+
+- **"On top":** the element at the control's centre is the control. A disabled ASSIGN ignores the pointer, so its own container there counts as not covered.
+- **The banner** hides itself some seconds after the page loads, so its badge is checked as soon as it shows (skipped with a note if it never shows).
+- **Recorded, not asserted:** what the banner covers while it shows (Watch Tutorial and the route dropdown at 1280: card 924d4a8f) and driver names the card cuts off (3 of 3, no ellipsis or tooltip: card 4e3e7ba7).
+- **Cleanup:** both requests are cancelled by their riders and read back.
+
 ## Run
 
 ```bash
@@ -839,7 +852,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
