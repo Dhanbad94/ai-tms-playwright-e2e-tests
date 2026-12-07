@@ -187,42 +187,48 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       .poll(async () => (at = await map.shuttlePosition(shuttle)) !== null, { timeout: 45_000, message: `${shuttle} drawn on the map` })
       .toBe(true)
       .catch(() => undefined);
-    const why = `${shuttle} is not drawn on the map (no position after 45 s): nothing to ring`;
     if (!at) {
+      // Seen in CI (GitHub runners): the left list has the shuttles but none gets a map position. The ring
+      // can't be checked then; the keyboard part (MAP-007) below doesn't need a position and still runs.
       const cards = await page.evaluate(() =>
         Array.from(document.querySelectorAll('[id^="trackerids"]')).map((el) => {
           const marker = (window as unknown as { markerArray?: Record<string, { getPosition?(): { toUrlValue(): string } | undefined }> }).markerArray?.[el.id.replace("trackerids", "")];
-          return `${el.id} "${(el.querySelector(".shuttlefocus")?.textContent ?? "").trim()}" ${marker?.getPosition?.()?.toUrlValue() ?? "no position"}`;
+          return `"${(el.querySelector(".shuttlefocus")?.textContent ?? "").trim()}" ${marker?.getPosition?.()?.toUrlValue() ?? "no position"}`;
         }),
       );
-      console.log(`PM-MAP-005 skipped: ${why}. Shuttle cards: ${cards.join(" | ") || "none"}`);
+      const note = `${shuttle} has no map position after 45 s. Shuttles: ${cards.join(" | ") || "none"}`;
+      test.info().annotations.push({ type: "PM-MAP-005 not checked", description: note });
+      console.log(`PM-MAP-005 not checked: ${note}`);
+    } else {
+      await openOurRequest(page, map, stop.name, name);
+      await map.card.locator(".pm-see-all").click();
+      const mine = map.card.locator(".pm-panel-row").filter({ hasText: driver.account.name });
+      await expect(mine).toHaveCount(1);
+
+      await test.step(`MAP-005: choosing ${driver.account.name} rings ${shuttle} on the map and labels it; no Pick Me line (no trip)`, async () => {
+        await mine.click();
+        await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION, message: "one ring" }).toBe(1);
+        const [ring] = await map.rings();
+        expect(ring.lat).toBeCloseTo(at!.lat, 5);
+        expect(ring.lng).toBeCloseTo(at!.lng, 5);
+        expect(ring.colour).not.toBe(RING_BLUE_NOT);
+        expect(ring.dashed, "a solid ring for the chosen driver").toBe(false);
+        await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(1, { timeout: TIMEOUTS.ACTION });
+      });
+
+      await test.step("MAP-005: choosing a driver without a shuttle takes the ring away", async () => {
+        const other = map.card.locator(".pm-panel-row").filter({ hasNotText: driver.account.name }).filter({ hasText: "No shuttle" }).first();
+        if (await other.count()) {
+          await other.click();
+          await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION }).toBe(0);
+          await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(0);
+        } else {
+          test.info().annotations.push({ type: "note", description: "No other driver without a shuttle to switch to" });
+        }
+        await page.keyboard.press("Escape");
+        await expect(map.card).toBeHidden();
+      });
     }
-    test.skip(!at, why);
-    await openOurRequest(page, map, stop.name, name);
-    await map.card.locator(".pm-see-all").click();
-    const mine = map.card.locator(".pm-panel-row").filter({ hasText: driver.account.name });
-    await expect(mine).toHaveCount(1);
-
-    await test.step(`choosing ${driver.account.name} rings ${shuttle} on the map and labels it; no Pick Me line (no trip)`, async () => {
-      await mine.click();
-      await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION, message: "one ring" }).toBe(1);
-      const [ring] = await map.rings();
-      expect(ring.lat).toBeCloseTo(at!.lat, 5);
-      expect(ring.lng).toBeCloseTo(at!.lng, 5);
-      expect(ring.colour).not.toBe(RING_BLUE_NOT);
-      expect(ring.dashed, "a solid ring for the chosen driver").toBe(false);
-      await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(1, { timeout: TIMEOUTS.ACTION });
-    });
-
-    await test.step("choosing a driver without a shuttle takes the ring away", async () => {
-      const other = map.card.locator(".pm-panel-row").filter({ hasNotText: driver.account.name }).filter({ hasText: "No shuttle" }).first();
-      test.skip((await other.count()) === 0, "No other driver without a shuttle to switch to");
-      await other.click();
-      await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION }).toBe(0);
-      await expect(page.locator(".pm-chip-preview").filter({ hasText: shuttle })).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(map.card).toBeHidden();
-    });
 
     await test.step("the driver accepts (driver API); the shuttle card's Pick Me line appears", async () => {
       await expect.poll(async () => (await driver.findRequest(ROUTE, uid))?.status, { timeout: 60_000, message: "offered to the driver" }).toBe("pending");
