@@ -742,7 +742,7 @@ Both use route 2500 and its on-demand stop 18617 "Udyog Marg Bridge". The reques
 
 - **Why the last stop:** WILL SKIP shows only while the shuttle's next stop comes before the skipped one. A departure from the origin (seq 0) doesn't count as progress, so the test leaves B-78 and H51 Block A first.
 - **Skip guard:** the trip guards refuse to skip a stop with an open Pick Me request on that trip. That's why 18618 is skipped, not the rider's stop.
-- **Leaving the last served stop:** `driveTo` with a stop that isn't on its list leaves every stop and then throws "is not on the run". The test expects that error. A small "depart" helper in `pickme-driver-api.ts` would be cleaner, but changing that file needs approval.
+- **Leaving the last served stop:** `PickmeDriverApi.leave(run, stopId)` arrives at and leaves every stop up to and including it (`driveTo` stops on arrival).
 - **Not checked:** whether the base route line is redrawn (a Google Maps line with no test hook).
 - **Cleanup (TRIP-004):** the rider is answered or cancelled and read back, the skip is undone, the schedule is emptied and deleted, and the route is shown to have no schedule and no trips ("restored" annotation). The helpers are copies from `pickme-booked-guards.spec.ts`.
 

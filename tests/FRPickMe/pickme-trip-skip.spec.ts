@@ -278,10 +278,7 @@ test.describe("Pick Me — a skipped stop on the shuttle's trip @fr-pickme @mana
       await driver.driveTo(run, PICKUP.id);
       const marked = await driver.markPickup(booking.uid, PICKUP_STATUS.PICKED_UP);
       expect(marked.code, marked.message).toBe(200);
-      // driveTo leaves every stop it is given before stopping at the target; with no target on the list it
-      // leaves them all (Udyog Marg Bridge last: repeats of the earlier stops keep their first value) and throws.
-      const upToPickup = run.stops.slice(0, run.stops.findIndex((s) => s.stop_id === PICKUP.id) + 1);
-      await expect(driver.driveTo({ ...run, stops: upToPickup }, -1)).rejects.toThrow("is not on the run");
+      await driver.leave(run, PICKUP.id);
       const item = shuttleCard.locator(".pm-li").filter({ has: page.locator(".pm-dot-red") });
       await expect(async () => {
         await openShuttleCard();
