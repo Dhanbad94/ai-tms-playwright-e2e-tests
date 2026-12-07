@@ -67,7 +67,7 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 102 · 🟢 3 · 🐞 10 · 🟡 16 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-07), 154 rows:** ✅ 104 · 🟢 3 · 🐞 10 · 🟡 14 · ⛔ 23. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
@@ -144,14 +144,14 @@ What is left, by kind:
 | MAP-012 | E | Same stop on two routes → two pins; label and route identifiable (known UX gap #5) | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-013 | E | > 9 waiting → pin shows "9+" while the popup says 10 (known UX #4) | @crud | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
 | MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | 🟡 now feasible: the driver API starts trips (`pickme-operator-trip.spec.ts`); still needs a check of the drawn line (map visual). Not built |
-| MAP-015 | E | 1280×720 viewport: popup fits, the `<` toggle doesn't cover the badge (UX #17) | @prod | 🟡 partly: the request list fits 1280×720 and the badge is not covered (PM-MAP-015, `pickme-requests-crud.spec.ts`); the map popup part is blocked like MAP-002 |
+| MAP-015 | E | 1280×720 viewport: popup fits, the `<` toggle doesn't cover the badge (UX #17) | @prod | 🟡 partly: the request list fits 1280×720 and the badge is not covered (PM-MAP-015, `pickme-requests-crud.spec.ts`); the map popup part is blocked like MAP-002. 🐞 dc1ed545: the shuttle ⋯ menu doesn't fit 1366×768 with a driver (PM-CRT-003 / MAP-015 `test.fail`, `pickme-shuttle-create.spec.ts`) |
 
 ### 2.5 Assign / reject — PM-ASG (OP)
 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
 | ASG-001 | P | Assign a pending request to the preselected driver → toast, card "Accepted · driver · Waiting for trip start", badge −1, shuttle selected | @crud | ✅ done: PM-ASG-001 (`pickme-requests-crud.spec.ts`), through the "not ready" confirm (the org's drivers have no shuttle); a ready driver without the confirm needs a driver on a shuttle and on duty |
-| ASG-002 | P | Assign from the panel to a non-default driver; from a stop info-window; from a shuttle card | @crud | 🟡 partly: from the request-list panel (PM-ASG-001, `pickme-assign.spec.ts`) and from the map's assign card after Create & Dispatch (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`); from a shuttle card not built |
+| ASG-002 | P | Assign from the panel to a non-default driver; from a stop info-window; from a shuttle card | @crud | ✅ done: from the request-list panel (PM-ASG-001, `pickme-assign.spec.ts`), from the map's assign card after Create & Dispatch (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`) and from a shuttle card: Create & Assign chooses that shuttle's driver, ASSIGN gives it to them (PM-CRT-003 / ASG-002, `pickme-shuttle-create.spec.ts`, at 1920×1080). 🐞 dc1ed545: with a driver on the shuttle, the ⋯ menu's "Create Pick Me request" is below a 1280×720 / 1366×768 screen (`test.fail`) |
 | ASG-003 | P | Reject (Dismiss) → History "Declined"; drivers stop seeing it; the pin disappears | @crud | ✅ done: PM-ASG-003 (`pickme-requests-crud.spec.ts`) |
 | ASG-004 | N | Driver accepted a moment earlier → Assign refused "Already accepted by X"; the open panel closes | @crud | ✅ done: PM-ASG-004 (`pickme-assign.spec.ts`): a driver accepts (driver API, the automation drivers) while the Assign panel is open → the operator cannot assign; the card shows that driver |
 | ASG-005 | N | Reject after a driver accepted → refused, card shows Accepted, no emit | @crud | ✅ done: PM-ASG-005 (`pickme-races.spec.ts`): Reject confirmed after a driver accepted → "Cannot reject" with the reason, the card shows the driver, the rider stays accepted |
@@ -169,7 +169,7 @@ What is left, by kind:
 |---|---|---|---|---|
 | CRT-001 | P | Open the form from each of the five entry points; route list = FR routes; stops = on-demand only | @prod | ✅ |
 | CRT-002 | P | Create → request appears pending, "Created by you"; rider gets the SMS (safe number) | @crud | ✅ done: PM-CRT-002 (`pickme-create.spec.ts`), with the team test phone (+91), so the text only goes to the team |
-| CRT-003 | P | Create & Dispatch → assign card opens; Create & Assign from a shuttle → that driver | @crud | 🟡 partly: Create & Dispatch → the map's assign card → that driver (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`); Create & Assign from a shuttle not built |
+| CRT-003 | P | Create & Dispatch → assign card opens; Create & Assign from a shuttle → that driver | @crud | ✅ done: Create & Dispatch → the map's assign card → that driver (PM-CRT-003 / ASG-002, `pickme-create.spec.ts`); Create & Assign from a shuttle card: the form opens for that shuttle and route ("For <shuttle> · <route>", Clear keeps the route), the assign card opens with that shuttle's driver chosen, ASSIGN → that driver (`pickme-shuttle-create.spec.ts`; the page's create is intercepted and replaced by a no-phone rider-API request, so no SMS) |
 | CRT-004 | P | Map click while the form is open picks the stop | @prod | ✅ |
 | CRT-005 | N | Each field rule: no stop; riders 0 / 5; empty name; name with digits / symbols (cleaned); phone < 6 / > 15 digits; no country code; note 256 chars → the exact messages | @prod (client) / @crud (server) | ✅ |
 | CRT-006 | N | Route closed (Pick Me off / before the first trip / after the last) → rider API message shown, submit blocked | @prod | 🟡 partly: a closed route shows the API's message under the stop field (PM-SCH-022 / 041). The full case (submit blocked, a direct `pickmeCreateRequest` refused with `RIDER_API`) is built as PM-CRT-006 (`pickme-create-closed.spec.ts`, branch `test/fr-pickme-create-limits`, not pushed yet); it runs only after route 2499 closes for the day, first run due 2026-12-07 22:31 IST |

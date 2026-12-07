@@ -121,6 +121,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
 | Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
 | Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 (pending: `test.fail`, bd48d23c; accepted: refused), GRD-005, SCH-047 (pending: `test.fail`; accepted: refused), GRD-007 (pending: `test.fail`; accepted: kept) + control, E2E-006 (`@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API). Run 2026-12-07: all as marked |
+| Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -229,6 +230,14 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   change through (bd48d23c; `test.fail`, each logs the stored value). A
   driver's accept stores it, and then all three hold. After an operator
   reject, a driver's accept answers 400 "This request is no longer available."
+
+- Shuttle card create (`pickme-shuttle-create.spec.ts`, 2026-12-07, passed
+  twice): the create POST always carries a country code, so the test
+  intercepts it, checks what the page sent, makes a no-phone request through
+  the rider API and answers the page with its uid; the assign card, driver
+  choice and ASSIGN are real. With a driver on the shuttle the ⋯ menu is
+  ~890 px tall, fixed and unscrollable: the flow runs at 1920×1080
+  (card dc1ed545).
 
 ## Test data still needed
 
