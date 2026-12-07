@@ -427,6 +427,41 @@ Seen while writing it (staging, 2026-12-05):
 - Validated with the same temporary local switch to route 2500 / stop 18615
   (Saturday after 14:00 IST): 4/4 twice.
 
+## Guards: a driver holding a rider keeps their shuttle (`pickme-guards.spec.ts`)
+
+Plan PM-GRD (phase P8). While a driver holds an accepted request (waiting for
+its trip, or on a running trip), the dashboard refuses to unassign the driver
+from their shuttle or put another driver on it (TMSLive `Pickme_Guard_Model`,
+`Dashboard::unassignDriverShuttle` / `driverShuttleAssignmentFr`). The
+shuttle card's ⋯ menu is read through `FrShuttleDriverMenu`
+(`pages/FRPickMe/fr-shuttle-driver.page.ts`). `@crud`, staging, serial.
+
+| Test | What |
+|---|---|
+| PM-GRD-001 | Accepted, waiting for its trip: Unassign Driver is refused (`PICKME_ASSIGNED`, the exact reason in the error toast); the driver keeps the shuttle, the rider stays accepted |
+| PM-GRD-001 | Change Driver to the other driver: refused ("replace them on this shuttle"); nothing changes |
+| PM-GRD-001 | On a running trip: refused "until that trip ends" |
+| PM-GRD-005 / GRD-006 | After the driver moves the request back to the queue (only pending left): Unassign Driver goes through |
+
+If a guard ever let a change through, the only effect is the shuttle release
+the cleanup does anyway. Not covered on purpose: delete / block a driver
+(GRD-002; the cleanup could not undo it if the guard failed), route stop edits
+(GRD-003) and schedule trip skips (GRD-004 / 007): next guard slice.
+
+Seen while writing it (staging, 2026-12-05), to be filed when the roadmap is
+reachable:
+- Low: the Unassign Driver dialog names the driver without the space between
+  first and last name ("AutomatedAndroid Driver"; the view joins
+  `user_first_name . user_last_name`).
+- Low: after a refusal the "Unassign Driver" confirm dialog stays open behind
+  the toast.
+- Suggestion: driver / shuttle refusals show only a toast that disappears
+  after a few seconds, while route and schedule refusals use the "Riders are
+  waiting here" modal (`pickme-guard-modal.js`) with the stops and what to do.
+  The long reason is easy to miss in a toast; use the modal for both.
+- Validated with the temporary local switch to route 2500 / stop 18615
+  (Saturday after 14:00 IST): 4/4 twice.
+
 ## Run
 
 ```bash
@@ -436,5 +471,5 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts --project=chromium --no-deps
 ```
