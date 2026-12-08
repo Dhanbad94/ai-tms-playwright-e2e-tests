@@ -843,6 +843,19 @@ Route 2499 (the scheduled route), its first on-demand stop: two no-phone request
 - **Recorded, not asserted:** what the banner covers while it shows (Watch Tutorial and the route dropdown at 1280: card 924d4a8f) and driver names the card cuts off (3 of 3, no ellipsis or tooltip: card 4e3e7ba7).
 - **Cleanup:** both requests are cancelled by their riders and read back.
 
+## Pins follow the route dropdown (`pickme-map-route-filter.spec.ts`)
+
+Route 2499 (the scheduled route), its first on-demand stop: one no-phone request. No driver is used. Each route in the dashboard's route dropdown that isn't focused has an eye toggle ("Show/Hide on this view only"); pickme-map.js `applyRouteFilter` re-reads `mapFilterArray.hiddenRoutes` every 2 s and redraws the Pick Me pins.
+
+| Test | What | Staging (2026-12-08, 2 runs) |
+|---|---|---|
+| PM-MAP-001 | Focus route 2500 (the focused route has no eye toggle): 2499's pin stays. Hide 2499: the pin leaves within a filter tick, and the page would save `hiddenRoutes: ["2499"]`. Show it again: the pin comes back | passes (no pins left on the map while 2499 is hidden) |
+
+- **Nothing is saved:** the eye toggle and the focus both write the org's map filter (`update-mapfilter` → `org_data` `c_filter`, shared by every dashboard user of the org). The test answers that call itself (as `text/html`, like the real endpoint: the page JSON.parses the text), records what would have been saved, and reloads at the end to show the hidden routes and the focused route are unchanged ("restored").
+- **The banner** sits over the dropdown button while it shows (card 924d4a8f), so the test waits for it to hide itself (about 10 s; annotated).
+- **Recorded:** other writes to the dashboard while toggling (none) and pins of other routes while 2499 is hidden.
+- **Cleanup:** the request is cancelled by its rider and read back.
+
 ## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
 
 Plan PM-LIFE-004 / 005 / 006 (scenario S4 of TMSLive
@@ -878,7 +891,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
