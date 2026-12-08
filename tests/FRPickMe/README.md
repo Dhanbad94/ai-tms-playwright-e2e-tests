@@ -79,7 +79,9 @@ pending request's Assign panel / Reject, by `pickme-requests-crud.spec.ts`
 - `requireFrPickme` (auto): skips when the Pick Me credentials aren't set for
   the environment, or the org isn't Fixed Route; skips `pickmeRequired` tests
   when Pick Me is off or the org is legacy. **Fails** when the mode can't be
-  read (page error, timeout, flags missing). Same design as the ASAP guard.
+  read (page error, timeout, flags missing) on two attempts: staging's /setting
+  sometimes needs more than one 45 s wait, so one slow load is retried on a fresh
+  context before the tests fail. Same design as the ASAP guard.
 - `appWrites`: read-only tests call `appWrites.reset()` before their actions
   and `appWrites.expectNone()` after. Any non-GET/HEAD request or uncaught page
   error fails the test. Background calls (`BACKGROUND_REQUESTS`), requests sent
