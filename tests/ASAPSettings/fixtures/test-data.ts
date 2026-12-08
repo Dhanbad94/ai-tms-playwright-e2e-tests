@@ -87,10 +87,12 @@ export const SETTINGS_TAB_NAMES = [
 ] as const;
 
 /**
- * Tabs shown only for some logins or orgs (admin logins, orgs that take
- * payments), on top of SETTINGS_TAB_NAMES. Same list ASAP-SET-001 ignores.
+ * Tabs shown only for some logins, orgs or environments, on top of
+ * SETTINGS_TAB_NAMES: Admin / API Access / Pricing (admin logins, orgs that
+ * take payments; the list ASAP-SET-001 ignores) and Tracker Settings (new on
+ * staging by 2026-12-08, between Live Display and Alerts).
  */
-export const SETTINGS_OPTIONAL_TAB_NAMES = ["Admin", "API Access", "Pricing"] as const;
+export const SETTINGS_OPTIONAL_TAB_NAMES = ["Admin", "API Access", "Pricing", "Tracker Settings"] as const;
 
 /**
  * User Roles

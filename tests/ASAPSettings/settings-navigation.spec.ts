@@ -37,7 +37,7 @@ test.describe("ASAP Settings Navigation Tests @asap @settings", () => {
     await settingsPage.verifyAllTabsVisible();
 
     // The 11 core tabs, in order. Admin / API Access / Pricing may also appear
-    // (admin logins, orgs that take payments); any other tab is unexpected.
+    // (admin logins, orgs that take payments), and Tracker Settings on staging; any other tab is unexpected.
     const norm = (n: string) => n.toLowerCase();
     const core = new Set(SETTINGS_TAB_NAMES.map(norm));
     const optional = new Set(SETTINGS_OPTIONAL_TAB_NAMES.map(norm));
