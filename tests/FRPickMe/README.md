@@ -857,6 +857,20 @@ Route 2499 (the scheduled route), its first on-demand stop: one no-phone request
 - **Recorded:** other writes to the dashboard while toggling (none) and pins of other routes while 2499 is hidden.
 - **Cleanup:** the request is cancelled by its rider and read back.
 
+## Choosing a driver by clicking their shuttle (`pickme-map-offduty.spec.ts`)
+
+Route 2499, its first on-demand stop: one no-phone request. Both automation drivers are used, plus route 2500. While "View all drivers" is open, a click on a driver's shuttle marker picks that driver (pickme-map.js `bindShuttleClicks` → `choose`); the test triggers the marker's own click listener (the dashboard's `markerArray`).
+
+| Test | What | Staging (2026-12-08, 2 runs) |
+|---|---|---|
+| PM-MAP-011 | Driver 1 runs a trip on route 2500: listed "Unavailable" with why; its shuttle click warns with the reason and ASSIGN is refused ("Cannot assign", same reason); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: listed "OFF DUTY"; its shuttle click warns "This driver is off duty." and picks it (ASSIGN offered, not pressed) | passes |
+
+- **As built, only one kind of driver is refused:** one out on a trip of another route (tms-driver `pickMeEligibleDrivers`). Off duty, signed out and without a shuttle are assignable by design, with a note. The plan row asked for "off duty → refused", so the test checks the refusal on the driver the app really refuses and the warning on the off-duty one.
+- **Off duty:** `PickmeDriverApi.setOnDuty(false)` (POST /active-status, the driver app's switch). Cleanup always switches the driver back on.
+- **Never assigns to driver 3:** Pick Me Android Driver (TRIP-003's stale run on 2499) is the list's preselected first row. ASSIGN is pressed only once driver 1's row is the chosen one.
+- **Cleanup:** driver 2 back on duty, the rider cancels, driver 1's trip ends, both shuttles are released and checked ("restored").
+- **Shared drivers:** don't run it at the same time as any other driver spec.
+
 ## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
 
 Plan PM-LIFE-004 / 005 / 006 (scenario S4 of TMSLive
@@ -892,7 +906,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps

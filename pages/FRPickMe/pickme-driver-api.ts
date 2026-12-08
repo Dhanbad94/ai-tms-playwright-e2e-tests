@@ -305,6 +305,16 @@ export class PickmeDriverApi {
   }
 
   /**
+   * The driver app's on / off duty switch (POST /active-status). The operator's
+   * driver list marks an off-duty driver "OFF DUTY" (still assignable, with a
+   * note). A test that switches a driver off must switch it back on in cleanup.
+   */
+  async setOnDuty(on: boolean): Promise<void> {
+    const answer = await this.call("post", "active-status", { status: on ? 1 : 0 });
+    if (answer.code !== 200) throw new Error(`active-status ${on ? 1 : 0} refused for ${this.account.label}: ${answer.message}`);
+  }
+
+  /**
    * Cleanup: give back the shuttle this driver holds, if any. The release can
    * take a minute to answer on staging although it takes effect at once, so
    * the call is capped at 15 s and the release is confirmed through
