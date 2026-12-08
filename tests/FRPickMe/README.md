@@ -871,6 +871,20 @@ Route 2499, its first on-demand stop: one no-phone request. Both automation driv
 - **Cleanup:** driver 2 back on duty, the rider cancels, driver 1's trip ends, both shuttles are released and checked ("restored").
 - **Shared drivers:** don't run it at the same time as any other driver spec.
 
+## Rider names the JSON API can't express (`pickme-name-encoding.spec.ts`)
+
+Plan PM-BELL-010 (the accents / apostrophe part is in `pickme-requests-crud.spec.ts`). Route 2499, its first on-demand stop, no phone, no driver. Guards the staging fix in TMSLive `Dashboard::pickmeJson` (`JSON_INVALID_UTF8_SUBSTITUTE`).
+
+| Test | What | Staging (2026-12-08, 2 runs) |
+|---|---|---|
+| PM-BELL-010 | A name with invalid UTF-8 bytes and one with an emoji, each posted as raw bytes by its own guest rider: the rider API answers valid JSON; the operator's pickmeRequests stays valid JSON with status true and holds both; the bell shows both cards | passes. Stored: "QA PM Bad �( Byte �" and "QA PM Emoji ?" |
+
+- **Raw bytes:** a JSON string can't hold invalid UTF-8, so the spec builds the body itself and does its own guest login (PickmeRiderApi.create takes an object).
+- **One rider per case:** a rider's second create returns its open request (same uid, the new name ignored; Rider-Web takes the rider to it), so each case has its own guest rider.
+- **Emoji become "?"** when TMSLive reads them (database.php `char_set` utf8): card 8df8b334, tracked by PM-RID-014 (`test.fail`). Recorded here, not asserted.
+- **Shared list:** if the encoding fix regressed, pickmeRequests would fail for every AUTOFR dashboard while the requests are open, so each lives about a minute. Tell the other sessions before running it.
+- **Cleanup:** each request is cancelled by its rider and read back.
+
 ## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
 
 Plan PM-LIFE-004 / 005 / 006 (scenario S4 of TMSLive
@@ -906,7 +920,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts tests/FRPickMe/pickme-name-encoding.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
