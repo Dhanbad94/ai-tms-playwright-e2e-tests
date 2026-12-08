@@ -67,7 +67,7 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-08), 154 rows:** ✅ 117 · 🟢 3 · 🐞 10 · 🟡 9 · ⛔ 15 (recounted from the rows on `main`: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-08), 154 rows:** ✅ 118 · 🟢 3 · 🐞 10 · 🟡 9 · ⛔ 14 (recounted from the rows on `main`: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86, MAP-011 in #88). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, merged in #61, scheduled evening workflow; first run 2026-12-08 21:40 IST); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
@@ -75,7 +75,8 @@ What is left, by kind:
 - **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
 - **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005 / 010.
 - **Partly done:** none. MAP-001's route dropdown part is done since 2026-12-08 (`pickme-map-route-filter.spec.ts`), and MAP-006's View shuttle (`pickme-map-view-shuttle.spec.ts`).
-- **Blocked:** map case MAP-011 (MAP-001 / 003 / 004 / 006 / 007 / 012 / 013 are now automated by wrapping `google.maps.Marker`; MAP-005 runs in CI since the recorder fix; a read-only hook is requested in card 779f601a); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
+- **Blocked:** the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
+- **Map cases:** MAP-011 is automated since 2026-12-08 (`pickme-map-offduty.spec.ts`); MAP-001 / 003 / 004 / 006 / 007 / 012 / 013 are now automated by wrapping `google.maps.Marker`; MAP-005 runs in CI since the recorder fix; a read-only hook is requested in card 779f601a.
 
 ### 2.1 Settings — PM-SET (OP)
 
@@ -141,7 +142,7 @@ What is left, by kind:
 | MAP-008 | P | Stop info-window shows "PICK ME WAITING AT THIS STOP" with Assign | @prod | ✅ done: PM-MAP-002 / MAP-008 (`pickme-live-alerts.spec.ts`), the stop's map card with Assign (opened from the stop chip, not the pin) |
 | MAP-009 | N | Org or stop without Pick Me: no extra controls; stop info-window HTML unchanged | @prod | ✅ |
 | MAP-010 | N | Google Maps blocked (`page.route`) → module silent, bell still works, no page errors | @prod | ✅ |
-| MAP-011 | N | Clicking an off-duty driver's shuttle while selecting → refused with the reason | @prod | ⛔ blocked: the pins / pin popup are Google Maps markers; not inspectable from the page in a reliable way (needs map hooks from dev or a visual check) |
+| MAP-011 | N | Clicking an off-duty driver's shuttle while selecting → refused with the reason | @prod | ✅ done: PM-MAP-011 (`pickme-map-offduty.spec.ts`, staging 2026-12-08, 2/2). As built, only a driver out on a trip of ANOTHER route is refused (tms-driver `pickMeEligibleDrivers`; off duty, signed out and shuttle-less are assignable by design, with a note). That driver's shuttle click warns with the reason and ASSIGN is refused ("Cannot assign", same reason; request stays pending). An off-duty driver's shuttle click warns "This driver is off duty." and picks them |
 | MAP-012 | E | Same stop on two routes → two pins; label and route identifiable (known UX gap #5) | @prod | ✅ PM-MAP-012 (`pickme-map-shared-stop.spec.ts`, staging, writes). As built, a shared stop is ONE pin (one physical place) whose title and chip say "2 routes"; its stop card lists the requests under one heading per route; a request card pages only through its own route's requests and links back with "All N requests at this stop"; once one route's requests close the pin is a plain one-route pin again. No two routes share a stop in the test org, so each run adds route 2499's stop 18607 to route 2500 on Edit Route (stop library > On-Demand) and saves route 2500 back afterwards |
 | MAP-013 | E | > 9 waiting → pin shows "9+" while the popup says 10 (known UX #4) | @crud | ✅ done: PM-MAP-013 (`pickme-map-pins.spec.ts`): with ten or more open at one stop the bubble says "9+", while the title, the stop card ("N requests need a driver", N rows) and the pager ("Request 1 of N") give the real number |
 | MAP-014 | E | Rider joined mid-trip: the line must reach the Pick Me stop (known BUG 17-Nov #1) | @crud | ✅ done: PM-MAP-014 × 2 (`pickme-midtrip-line.spec.ts`): a rider joins a running trip by operator assign and by driver accept; the run's road is rebuilt (route_version up, `ready`), passes the stop (3 m), the stop's `run_position` lands on it (3 m), and the dashboard's dashed detour for the selected shuttle (a 221-point road line, read from the map's polylines) reaches it. The 17-Nov bug is fixed on staging (2026-12-07) |
