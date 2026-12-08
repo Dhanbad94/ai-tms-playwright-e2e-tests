@@ -238,6 +238,13 @@ export class PickmeDriverApi {
     };
   }
 
+  /** The service date the driver server gave the open run (operation.service_date from /resume-trip). */
+  async runServiceDate(): Promise<string> {
+    const resumed = await this.call("post", "resume-trip", {});
+    if (resumed.code !== 200) throw new Error(`resume-trip refused: ${resumed.message}`);
+    return String((resumed.response.operation as { service_date?: string } | undefined)?.service_date ?? "");
+  }
+
   /** Arrive at and leave every stop before `stopId`, then arrive at it. */
   async driveTo(run: StartedRun, stopId: number): Promise<void> {
     await this.drive(run, stopId, false);
@@ -264,6 +271,11 @@ export class PickmeDriverApi {
       if (stop.stop_id === stopId) return;
     }
     throw new Error(`Stop ${stopId} is not on the run`);
+  }
+
+  /** One run-stop-progress event ("arrived" / "departed") for a stop, answered as is (for refusal checks). */
+  stopProgress(operationId: string, stopId: number, occurrence: number, event: "arrived" | "departed"): Promise<PickmeDriverAnswer> {
+    return this.call("post", "run-stop-progress", { operation_id: operationId, stop_id: stopId, occurrence, event });
   }
 
   markPickup(uid: string, status: (typeof PICKUP_STATUS)[keyof typeof PICKUP_STATUS]): Promise<PickmeDriverAnswer> {
