@@ -67,14 +67,14 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-07), 154 rows:** ✅ 114 · 🟢 3 · 🐞 10 · 🟡 12 · ⛔ 15. This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-08), 154 rows:** ✅ 116 · 🟢 3 · 🐞 10 · 🟡 10 · ⛔ 15 (recounted from the rows). This refresh checked every row against the test titles on `main`. Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, draft PR #61, evening workflow); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
 - **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
 - **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005 / 010, MAP-015.
-- **Partly done:** MAP-001 (the route dropdown part) and MAP-006 ("View shuttle" needs a driver holding a shuttle), in `pickme-map-pins.spec.ts`.
+- **Partly done:** MAP-006 ("View shuttle" needs a driver holding a shuttle), in `pickme-map-pins.spec.ts`. MAP-001's route dropdown part is done since 2026-12-08 (`pickme-map-route-filter.spec.ts`).
 - **Blocked:** map case MAP-011 (MAP-001 / 003 / 004 / 006 / 007 / 012 / 013 are now automated by wrapping `google.maps.Marker`; MAP-005 runs in CI since the recorder fix; a read-only hook is requested in card 779f601a); the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 
 ### 2.1 Settings — PM-SET (OP)
@@ -131,7 +131,7 @@ What is left, by kind:
 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
-| MAP-001 | P | Orange pin per stop with the rider count; purple for accepted ("OD · stop"); pins follow the route dropdown | @prod | 🟡 partly: PM-MAP-001 (`pickme-map-pins.spec.ts`, staging, route 2500): one pin per stop, its bubble count and title match the server's open requests there, orange while all wait, split orange / purple once one is assigned, at the stop's position. The pins are read by wrapping `google.maps.Marker` before the page loads (no dev hook needed). Not covered: the route dropdown hiding a route's pins |
+| MAP-001 | P | Orange pin per stop with the rider count; purple for accepted ("OD · stop"); pins follow the route dropdown | @prod | ✅ done: PM-MAP-001 (`pickme-map-pins.spec.ts`, route 2500): one pin per stop, its bubble count and title match the server's open requests there, orange while all wait, split orange / purple once one is assigned, at the stop's position. The route dropdown: PM-MAP-001 (`pickme-map-route-filter.spec.ts`, route 2499, staging 2026-12-08, 2/2): hiding the route with its eye toggle takes its pin off within a filter tick, showing it brings the pin back, focusing another route alone hides nothing. The org's saved map filter is never written (the test answers `update-mapfilter`) |
 | MAP-002 | P | Pin click → popup (stop, route, N waiting, riders, top-3 drivers, first assignable preselected, button "ASSIGN `<NAME>`") | @prod (open only) | ✅ done: PM-MAP-002 / MAP-008 (`pickme-live-alerts.spec.ts`), opened from the stop chip: stop, route, waiting count, rider, drivers, REJECT and ASSIGN. Clicking the Google Maps pin itself is still not automated |
 | MAP-003 | P | Pager "Request k of K" ‹ › steps oldest first | @prod | ✅ done: PM-MAP-003 (`pickme-map-pins.spec.ts`): the pin opens the stop card (our requests oldest first, rider counts); a request card shows "Request k of K at this stop", › / ‹ step through them in order, ‹ disabled on the first |
 | MAP-004 | P | View all drivers panel: ‹ back keeps the selection, ✕ / Exit Selection / Esc close | @prod | ✅ done: PM-MAP-004 (`pickme-map-selection.spec.ts`): "View all drivers (N)" turns the request card into "All drivers (N)" with N rows; a pick marks only that row (CANCEL / ASSIGN) and is kept through ‹ back; CANCEL returns to the request; ✕ and Esc close the card; nothing assigned. As built there is no "Exit Selection" control |
