@@ -888,6 +888,19 @@ Plan PM-BELL-010 (the accents / apostrophe part is in `pickme-requests-crud.spec
 - **Shared list:** if the encoding fix regressed, pickmeRequests would fail for every AUTOFR dashboard while the requests are open, so each lives about a minute. Tell the other sessions before running it.
 - **Cleanup:** each request is cancelled by its rider and read back.
 
+## A live card before its database row (`pickme-socket-before-row.spec.ts`)
+
+Plan PM-BELL-007. Route 2499, its first on-demand stop, one no-phone request, no driver. How the dashboard takes a new request (TMSLive `pickup-notification.js`): the socket2 handler for `new_fr_pickme_request` adds a card at once (`addPickmeCard` skips an id that already has a card) and re-reads `web/dashboard/pickmeRequests`, which redraws every Pick Me card from the rows (`renderPickmeToday`).
+
+| Test | What | Staging (2026-12-08, 2 runs) |
+|---|---|---|
+| PM-BELL-007 | The page's list reads leave our row out (in the test's browser only) while the real frame arrives: the frame adds the card and the toast; once the row is readable and after a reload there is exactly one card; replaying the same frame (as a socket reconnect does) adds no card, no toast, and doesn't raise the badge | passes. Card while the row is hidden: 0 (dropped by the redraw until the next read) |
+
+- **Nothing faked on the server:** the frame is the real one. `page.route` only strips rows with our unique rider name from the page's own pickmeRequests answers while the test holds it.
+- **Recorded, not asserted:** a read without the row drops the socket card. In real use the row is saved before the frame goes out, so this is a note, not a bug.
+- **Badge:** it counts the whole org's pending requests (and legacy notifications), and other sessions change it. So the replay check only requires it not to rise above both its earlier value and the server's pending count.
+- **Cleanup:** the request is cancelled by its rider and read back.
+
 ## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
 
 Plan PM-LIFE-004 / 005 / 006 (scenario S4 of TMSLive
@@ -923,7 +936,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts tests/FRPickMe/pickme-name-encoding.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts tests/FRPickMe/pickme-name-encoding.spec.ts tests/FRPickMe/pickme-socket-before-row.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps
