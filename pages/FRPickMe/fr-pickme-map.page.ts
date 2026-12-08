@@ -180,6 +180,15 @@ export class FrPickmeMap {
     }, shuttleName);
   }
 
+  /** The dashboard map's centre now (the page's global `map`), or null before the map is up. */
+  async mapCenter(): Promise<{ lat: number; lng: number } | null> {
+    return this.page.evaluate(() => {
+      const m = (window as unknown as { map?: { getCenter?(): { lat(): number; lng(): number } | undefined } }).map;
+      const c = m?.getCenter?.();
+      return c ? { lat: c.lat(), lng: c.lng() } : null;
+    });
+  }
+
   /** The pin of a stop, by stop name (its title starts with it), or undefined. */
   async pin(stopName: string): Promise<PickmeStopPin | undefined> {
     return (await this.pins()).find((p) => p.title.startsWith(`${stopName} · `));
