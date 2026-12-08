@@ -67,16 +67,16 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision) · ➖ no longer applies (removed by design).
 
-**Status (2026-12-08), 154 rows:** ✅ 119 · 🟢 3 · 🐞 9 · 🟡 8 · ⛔ 14 · ➖ 1 (recounted from the rows on `main`: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86, MAP-011 in #88, BELL-010 in #89; DRV-006 no longer applies since Driver Assignment was removed). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-08), 154 rows:** ✅ 123 · 🟢 3 · 🐞 9 · 🟡 11 · ⛔ 7 · ➖ 1 (recounted from the rows: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86, MAP-011 in #88, BELL-010 in #89; DRV-006 no longer applies since Driver Assignment was removed; the blocked DRV rows re-checked on 2026-12-08 against the driver app device tests and the driver API tests in both repos). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, merged in #61, scheduled evening workflow; first run 2026-12-08 21:40 IST); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
-- **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
+- **Feasible now, not built:** DRV-009 (no timezone → America/Chicago, driver API).
 - **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005.
-- **Partly done:** none. MAP-001's route dropdown part is done since 2026-12-08 (`pickme-map-route-filter.spec.ts`), and MAP-006's View shuttle (`pickme-map-view-shuttle.spec.ts`).
+- **Partly done:** DRV-003 (the stop is on the run; its position in `stop_list` isn't checked), DRV-005 (operator-rejected done; accepting an expired request waits for the expiry spec to pass). MAP-001's route dropdown part is done since 2026-12-08 (`pickme-map-route-filter.spec.ts`), and MAP-006's View shuttle (`pickme-map-view-shuttle.spec.ts`).
 - **No longer applies:** DRV-006 and SET-009's `operator` part (Driver Assignment removed by design, 2026-12-07).
-- **Blocked:** the driver mobile app (DRV-001 – 005, 007 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
+- **Blocked:** a looping route on AUTOFR (DRV-007, test data); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 - **Map cases:** MAP-011 is automated since 2026-12-08 (`pickme-map-offduty.spec.ts`); MAP-001 / 003 / 004 / 006 / 007 / 012 / 013 are now automated by wrapping `google.maps.Marker`; MAP-005 runs in CI since the recorder fix; a read-only hook is requested in card 779f601a.
 
 ### 2.1 Settings — PM-SET (OP)
@@ -187,17 +187,17 @@ What is left, by kind:
 
 | ID | Type | Case | Mut | Feas |
 |---|---|---|---|---|
-| DRV-001 | P | On-duty driver sees the pending request (route, stop, riders) | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-002 | P | Accept → operator card Accepted live; rider status accepted | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-003 | P | Start Trip claims waiting requests; the OD stop sits at the right position in the stop list | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-004 | P | Arrive / depart the Pick Me stop → rider picked up; end trip | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-005 | N | Accept a request the operator rejected / that expired → "This request has expired" or refused | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
+| DRV-001 | P | On-duty driver sees the pending request (route, stop, riders) | @crud | ✅ done on a device: [PM-DRV-001] in the driver app repo `tms-driverapp-e2e-tests` (`PickMeRequestsTest.kt`, PR #3, 7/7 on an Android 14 emulator on staging, 2026-12-07): banner, request box and the rider in the review sheet. Weekly CI is that repo's PR #4 (open). |
+| DRV-002 | P | Accept → operator card Accepted live; rider status accepted | @crud | ✅ done: device accept [PM-DRV-005] in the driver app repo `tms-driverapp-e2e-tests`; operator card Accepted live with the driver API accept, PM-ASG-004 / E2E-002 (`pickme-assign.spec.ts`); rider reads accepted, PM_TRIP_API_001 (rider repo). |
+| DRV-003 | P | Start Trip claims waiting requests; the OD stop sits at the right position in the stop list | @crud | 🟡 partly: Start Trip puts the accepted stop on the run (driver API, PM_TRIP_API_001 in the rider repo; PM-E2E-004 here). Not checked yet: the stop's POSITION in `stop_list` (between its scheduled neighbours). Feasible at the API layer, not built. |
+| DRV-004 | P | Arrive / depart the Pick Me stop → rider picked up; end trip | @crud | ✅ done at the API layer: arrive at the stop, rider marked picked up, trip ends (PM_TRIP_API_001 in the rider repo; PM-E2E-004 / TRIP-001 here). The app screens for it are not automated (the driver app repo `tms-driverapp-e2e-tests` covers requests, not the trip). |
+| DRV-005 | N | Accept a request the operator rejected / that expired → "This request has expired" or refused | @crud | 🟡 partly: after the operator rejects, the driver's accept is refused and the rider still reads rejected (PM-E2E-006, `pickme-booked-guards.spec.ts`). Not covered: accepting a request that has EXPIRED (needs the expiry sweep first; feasible after `pickme-expiry.spec.ts` passes). |
 | DRV-006 | N | `pickme_assignment = operator` → no broadcast, accept refused | @crud | ➖ no longer applies: Driver Assignment was removed by design (TMSLive f758d385, 2026-12-07): drivers accept in the Driver App, operators can still assign. The `test.fail` was dropped; a driver accepting stays covered by PM-SET-009 (`pickme-driver-accept.spec.ts`) |
-| DRV-007 | E | Looping route: OD stop placement (known bug: 21 % misplaced) | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-008 | E | End trip with an unvisited Pick Me stop → request released and flagged | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
-| DRV-009 | E | App sends no timezone → America/Chicago default (known) | @crud | ⛔ blocked: needs the driver app (Appium) on a device |
+| DRV-007 | E | Looping route: OD stop placement (known bug: 21 % misplaced) | @crud | ⛔ blocked: needs a looping route on AUTOFR (test data from the user). The driver API can now check the placement, so a device is no longer needed. |
+| DRV-008 | E | End trip with an unvisited Pick Me stop → request released and flagged | @crud | ✅ done, as built: the trip can't end while a Pick Me rider at an unvisited stop is unmarked; end-trip is refused and names the request and its stop (`pending_pick_me`), PM_TRIP_API_004 (rider repo). After marking no-show it ends (PM_TRIP_API_005). The plan's "released and flagged" is not how tms-driver works. |
+| DRV-009 | E | App sends no timezone → America/Chicago default (known) | @crud | 🟡 feasible at the API layer, not built: neither repo's driver API client sends a timezone, so a test can assert the server's dates follow America/Chicago. No device needed. |
 
-*Until Appium is ready, cover DRV-002/003/005 at the API layer: driver login + `pick-me-action` + start trip through the driver API (PM-API), if the user approves driver API credentials.*
+*Device coverage lives in the driver app repo `tms-driverapp-e2e-tests` (`src/test/kotlin/tms/driver/pickme/`, `./gradlew pickMeTest`; its PM-DRV-001 – 007 numbering is its own: requests, reject, accept, move to queue, rider cancel). Trip steps are covered at the driver API layer (rider repo `tests/pick-me/pick-me-trip-api.spec.ts`, and `pickme-operator-trip.spec.ts` here). Re-checked 2026-12-08.*
 
 ### 2.8 Trip / run — PM-TRIP (OP, driven via the driver API)
 
