@@ -87,6 +87,12 @@ export const SETTINGS_TAB_NAMES = [
 ] as const;
 
 /**
+ * Tabs shown only for some logins or orgs (admin logins, orgs that take
+ * payments), on top of SETTINGS_TAB_NAMES. Same list ASAP-SET-001 ignores.
+ */
+export const SETTINGS_OPTIONAL_TAB_NAMES = ["Admin", "API Access", "Pricing"] as const;
+
+/**
  * User Roles
  */
 export const USER_ROLES = {

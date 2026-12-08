@@ -5,6 +5,7 @@ import {
   getCredentials,
   getBaseUrl,
   SETTINGS_TAB_NAMES,
+  SETTINGS_OPTIONAL_TAB_NAMES,
   SETTINGS_TAB_HASHES,
   TIMEOUTS,
   PERFORMANCE_THRESHOLDS,
@@ -32,12 +33,20 @@ test.describe("ASAP Settings Navigation Tests @asap @settings", () => {
     await page.context().clearCookies();
   });
 
-  test("SN-001: Verify all 11 settings left-panel tabs are visible @smoke @manager", async () => {
+  test("SN-001: Verify all 11 settings left-panel tabs are visible @smoke @manager", async ({}, testInfo) => {
     await settingsPage.verifyAllTabsVisible();
 
-    // Verify tab count
-    const tabCount = await settingsPage.getTabCount();
-    expect(tabCount).toBe(11);
+    // The 11 core tabs, in order. Admin / API Access / Pricing may also appear
+    // (admin logins, orgs that take payments); any other tab is unexpected.
+    const norm = (n: string) => n.toLowerCase();
+    const core = new Set(SETTINGS_TAB_NAMES.map(norm));
+    const optional = new Set(SETTINGS_OPTIONAL_TAB_NAMES.map(norm));
+    const names = await settingsPage.getVisibleTabNames();
+    const extras = names.filter((n) => !core.has(norm(n)));
+    if (extras.length) testInfo.annotations.push({ type: "extra tabs", description: extras.join(", ") });
+
+    expect(names.filter((n) => core.has(norm(n))).map(norm), `core tabs in order; visible: ${names.join(" | ")}`).toEqual(SETTINGS_TAB_NAMES.map(norm));
+    expect(extras.filter((n) => !optional.has(norm(n))), `only known optional tabs besides the 11; visible: ${names.join(" | ")}`).toEqual([]);
   });
 
   test("SET-NAV-002: Organization is the active tab by default @regression @manager", async ({ page }) => {
