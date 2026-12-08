@@ -62,7 +62,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 - **Why its own workflow**: the live tests create real Pick Me requests with the team's test phone (the rider API texts it, ~20 messages a run) and log the automation drivers in, so they run alone, one worker, no retries
 - **Secrets**: `STAGING_PICKME_MANAGER_EMAIL/PASSWORD`, `STAGING_PICKME_OPERATOR_EMAIL/PASSWORD`, `STAGING_PICKME_DRIVER1/2_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER/PASS`; skipped when they are missing
 - **Queue**: waits behind other staging runs (`wait_for_env_turn.sh`)
-- **Manual Trigger**: Yes (Actions → Scheduled Tests - Pick Me (Staging) → Run workflow). Optional `spec` input: spec files or a folder under `tests/FRPickMe` (default: the whole folder), e.g. `tests/FRPickMe/pickme-assignment-rules.spec.ts` to run one spec with the CI secrets and no texts. Scheduled runs always run the whole folder.
+- **Manual Trigger**: Yes (Actions → Scheduled Tests - Pick Me (Staging) → Run workflow). Optional `spec` input: spec files or a folder under `tests/FRPickMe` (default: the whole folder), e.g. `tests/FRPickMe/pickme-driver-accept.spec.ts` to run one spec with the CI secrets and no texts. Scheduled runs always run the whole folder.
 
 ---
 

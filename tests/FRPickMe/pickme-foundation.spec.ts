@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/pickme-fixtures";
-import { getBaseUrl, hasPickmeCredentials, PICKME_SETTING_VALUES } from "./fixtures/pickme-test-data";
+import { envName, getBaseUrl, hasPickmeCredentials, PICKME_SETTING_VALUES } from "./fixtures/pickme-test-data";
 import { ensurePickmeAuth } from "./fixtures/pickme-auth";
 import { PickmeApi } from "../../pages/FRPickMe";
 import { TIMEOUTS } from "../../constants";
@@ -24,28 +24,32 @@ test.describe("Pick Me: FR Operation Settings @fr-pickme @manager", () => {
     await frSettingsPage.goto(baseUrl);
   });
 
-  test("PM-SET-001: Manager sees Pick Me Requests, Request availability and Driver Assignment with valid values @smoke @prod", async ({
+  test("PM-SET-001: Manager sees Pick Me Requests and Request availability with valid values; Driver Assignment is gone @smoke @prod", async ({
     frSettingsPage,
     pickmeApi,
     appWrites,
   }) => {
     appWrites.reset();
-    await test.step("the three Pick Me sections are shown", async () => {
+    await test.step("the Pick Me section and its request options are shown", async () => {
       await expect(frSettingsPage.pickmePanel).toBeVisible();
       await expect(frSettingsPage.pickmePanel).toContainText("Let riders request a pickup at an on-demand stop");
-      await expect(frSettingsPage.assignmentPanel).toBeVisible();
       await expect(frSettingsPage.anyTimeRadio).toBeAttached();
       await expect(frSettingsPage.perScheduleRadio).toBeAttached();
-      await expect(frSettingsPage.operatorOnlyRadio).toBeAttached();
-      await expect(frSettingsPage.driverSelfRadio).toBeAttached();
     });
 
+    // Removed by design in TMSLive f758d385 (2026-12-07): drivers accept in the Driver App, operators assign,
+    // no setting. Asserted on staging only until the change reaches the other environments.
+    if (envName() === "staging") {
+      await test.step("the Driver Assignment section is gone (removed by design, 2026-12-07)", async () => {
+        await expect(frSettingsPage.assignmentPanel).toHaveCount(0);
+        await expect(frSettingsPage.frPane.locator('input[name="frPickmeAssignment"]')).toHaveCount(0);
+      });
+    }
+
     const state = await frSettingsPage.readState();
-    await test.step("exactly one value is selected per group, from the allowed set", async () => {
+    await test.step("exactly one availability is selected, from the allowed set", async () => {
       expect(PICKME_SETTING_VALUES.availability).toContain(state.availability);
-      expect(PICKME_SETTING_VALUES.assignment).toContain(state.assignment);
       await expect(frSettingsPage.frPane.locator('input[name="frPickmeAvailability"]:checked')).toHaveCount(1);
-      await expect(frSettingsPage.frPane.locator('input[name="frPickmeAssignment"]:checked')).toHaveCount(1);
     });
 
     await test.step("the switch label and the request options follow the switch", async () => {

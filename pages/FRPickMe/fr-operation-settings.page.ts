@@ -8,8 +8,6 @@ const OPTION = {
   onDemand: /^On-Demand/,
   anyTime: /^Any time/,
   perSchedule: /^As per Route Schedule/,
-  operatorOnly: /^Operator Assignment Only/,
-  driverSelf: /^Driver Self-Assignment/,
 } as const;
 
 export type FrOperationState = {
@@ -19,8 +17,6 @@ export type FrOperationState = {
   pickmeEnabled: boolean;
   /** Request availability: "any" | "schedule" ("" when none is checked). */
   availability: string;
-  /** Driver Assignment: "driver" | "operator" ("" when none is checked). */
-  assignment: string;
 };
 
 /**
@@ -31,6 +27,11 @@ export type FrOperationState = {
  * On-Demand pickup-mode pane (platform-setting.php) when operation_mode is not
  * ONDEMAND. Every radio and the Pick Me switch SAVE ON CHANGE
  * (POST web/Ajax/updateGlobalSettings); read-only tests must never change them.
+ *
+ * The Driver Assignment panel (pickme_assignment) was removed by design in
+ * TMSLive f758d385 (2026-12-07): drivers accept in the Driver App and
+ * operators assign, with no setting. `assignmentPanel` stays only so tests can
+ * prove it is gone; the server still validates the key (Ajax.php).
  *
  * This page object does not extend SettingsBasePage on purpose: its
  * ensureAuthenticated() re-logs in with the ASAP org's Manager, which would
@@ -64,9 +65,8 @@ export class FrOperationSettingsPage {
   readonly noScheduleTag: Locator;
   readonly noScheduleWarning: Locator;
 
+  /** Removed by design (2026-12-07); kept to assert it stays gone. */
   readonly assignmentPanel: Locator;
-  readonly operatorOnlyRadio: Locator;
-  readonly driverSelfRadio: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -99,8 +99,6 @@ export class FrOperationSettingsPage {
     this.noScheduleWarning = this.pickmePanel.locator("#frPickmeNoSchedule");
 
     this.assignmentPanel = this.panel("Driver Assignment");
-    this.operatorOnlyRadio = this.assignmentPanel.getByRole("radio", { name: OPTION.operatorOnly });
-    this.driverSelfRadio = this.assignmentPanel.getByRole("radio", { name: OPTION.driverSelf });
   }
 
   /** One accordion panel of the FR pane, found by its heading. */
@@ -155,14 +153,6 @@ export class FrOperationSettingsPage {
     await expect(radio).toBeChecked();
   }
 
-  /** WRITES: Driver Assignment (pickme_assignment). */
-  async setAssignment(value: "driver" | "operator"): Promise<void> {
-    const radio = value === "driver" ? this.driverSelfRadio : this.operatorOnlyRadio;
-    if (await radio.isChecked()) return;
-    await this.saveVia("pickme_assignment", () => radio.check({ force: true }));
-    await expect(radio).toBeChecked();
-  }
-
   /** WRITES: the Pick Me Requests switch (pickme_enabled). */
   async setPickmeEnabled(on: boolean): Promise<void> {
     if ((await this.pickmeSwitch.isChecked()) === on) return;
@@ -179,7 +169,7 @@ export class FrOperationSettingsPage {
   /** The values the pane shows. Call after goto(). */
   async readState(): Promise<FrOperationState> {
     if (!(await this.hasFixedRoutePane())) {
-      return { isFixedRoute: false, pickmeEnabled: false, availability: "", assignment: "" };
+      return { isFixedRoute: false, pickmeEnabled: false, availability: "" };
     }
     const checkedValue = (name: string) =>
       this.frPane.locator(`input[name="${name}"]:checked`).evaluateAll((els) => (els[0] as HTMLInputElement | undefined)?.value ?? "");
@@ -187,7 +177,6 @@ export class FrOperationSettingsPage {
       isFixedRoute: await this.fixedRouteRadio.isChecked(),
       pickmeEnabled: await this.pickmeSwitch.isChecked(),
       availability: await checkedValue("frPickmeAvailability"),
-      assignment: await checkedValue("frPickmeAssignment"),
     };
   }
 
