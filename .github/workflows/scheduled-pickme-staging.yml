@@ -70,6 +70,8 @@ jobs:
       pass_rate: ${{ steps.test-result.outputs.passRate }}
       duration: ${{ steps.test-result.outputs.duration }}
       report_url: ${{ steps.report-url.outputs.url }}
+      areas: ${{ steps.areas.outputs.areas }}
+      flaky: ${{ steps.test-result.outputs.flaky }}
 
     steps:
       - name: Checkout repository
@@ -132,11 +134,17 @@ jobs:
         if: always()
         run: npx tsx helpers/generate-report.ts || true
 
+      # Per-area passed / failed / flaky for the Slack report (as the rider repo's ASAP vs Future Booking split).
+      - name: Per-area counts for Slack
+        id: areas
+        if: always()
+        run: python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
+
       - name: Parse test results
         id: test-result
         if: always()
         run: |
-          for k in total passed failed skipped passRate duration; do
+          for k in total passed failed skipped flaky passRate duration; do
             if [ -f report-summary.json ]; then v=$(jq -r ".$k" report-summary.json); else v=N/A; fi
             echo "$k=$v" >> "$GITHUB_OUTPUT"
           done
@@ -156,6 +164,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -194,28 +204,27 @@ jobs:
     needs: [check-secrets, pickme-tests]
     if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
     steps:
+      - name: Check out the report script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: helpers
+
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area.
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TITLE: Pick Me (Staging)
+          ENVIRONMENT: Staging
+          TEST_TYPE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
           RESULT: ${{ needs.pickme-tests.result }}
-          REPORT_URL: ${{ needs.pickme-tests.outputs.report_url }}
           TOTAL: ${{ needs.pickme-tests.outputs.total_tests }}
           PASSED: ${{ needs.pickme-tests.outputs.passed_tests }}
           FAILED: ${{ needs.pickme-tests.outputs.failed_tests }}
-          SKIPPED: ${{ needs.pickme-tests.outputs.skipped_tests }}
-          PASS_RATE: ${{ needs.pickme-tests.outputs.pass_rate }}
+          FLAKY: ${{ needs.pickme-tests.outputs.flaky }}
           DURATION: ${{ needs.pickme-tests.outputs.duration }}
+          AREAS: ${{ needs.pickme-tests.outputs.areas }}
+          REPORT_URL: ${{ needs.pickme-tests.outputs.report_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          [ -z "$REPORT_URL" ] && REPORT_URL="$RUN_URL"
-          if [ "$RESULT" == "success" ]; then COLOR="#36a64f"; HEADER="✅ Pick Me Tests Passed (Staging)"; else COLOR="#dc3545"; HEADER="❌ Pick Me Tests Failed (Staging)"; fi
-          FIELDS=$(printf '*Total:* %s   *Passed:* %s   *Failed:* %s   *Skipped:* %s\n*Pass rate:* %s%%   *Duration:* %s' \
-            "$TOTAL" "$PASSED" "$FAILED" "$SKIPPED" "$PASS_RATE" "$DURATION")
-          jq -n --arg color "$COLOR" --arg header "$HEADER" --arg url "$REPORT_URL" --arg fields "$FIELDS" \
-            '{attachments: [{color: $color, blocks: [
-               {type: "header", text: {type: "plain_text", text: $header, emoji: true}},
-               {type: "section", text: {type: "mrkdwn", text: $fields}},
-               {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View Report Results", emoji: true}, url: $url}]}
-             ]}]}' \
-          | curl -sS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+        run: python3 helpers/slack-notify.py
         continue-on-error: true

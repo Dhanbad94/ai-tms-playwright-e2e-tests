@@ -8,26 +8,34 @@ button that opens the full HTML dashboard.
 | File | Role |
 |---|---|
 | [`helpers/generate-report.ts`](../helpers/generate-report.ts) | Reads `test-results.json` → writes `dashboard-report.html` (the dashboard) + `report-summary.json` (metrics, the single source of truth). |
-| [`helpers/notify-slack.ts`](../helpers/notify-slack.ts) | Reads `report-summary.json` → posts a Block Kit message with the metrics + the **View Report Results** CTA. |
+| [`helpers/parse-stats.py`](../helpers/parse-stats.py) | Reads `test-results.json` → one `areas=Area:passed:failed:flaky;…` line (areas = the folders under `tests/`). |
+| [`helpers/slack-notify.py`](../helpers/slack-notify.py) | Posts the Slack message in the **rider repo's design** (every workflow uses it; plain Python, no npm install). |
+
+## The message (rider repo design, since 2026-12-08)
+
+Same rules as `ai-tms-riderapp-playwright-e2e-tests` (`rider-staging.yml`, "Send Slack notification"):
+
+- **Passed / failed comes from the failed-test count, not the job result.** Passed only when `FAILED` is a whole number equal to 0 and the run wasn't cancelled. A non-test step failing (e.g. the Pages publish losing a push race) can't turn an all-passed run red; missing results, a crash or cancellation always show as failed.
+- **One attachment:** header `✅ <Title> Tests Passed` / `❌ <Title> Tests Failed` (green `#36a64f` / red `#dc3545`); fields *Environment*, *Test Type*, *Total*, *Duration*, *Passed \| Failed*, *Flaky*, then one per area (`*Pick Me:* 100 ✅  15 ❌  0 ⚠️`; the rider repo splits ASAP vs Future Booking); the **View Report Results** button.
+- **The button never dead-links:** the per-run Pages URL is polled (18 × 10 s) before posting; if it isn't live yet the button links the Actions run page.
+- **The Pages publish step is `continue-on-error`:** the report is a side artifact, not the verdict.
 
 ## Local usage
 
 ```bash
 npm run report:dashboard   # build dashboard-report.html + report-summary.json
-npm run notify:slack       # post to Slack (DRY-RUN prints the payload if no webhook)
-npm run report:notify      # both, in order
+npm run notify:slack       # post to Slack (DRY-RUN prints the payload if no webhook; pass the counts as env)
+npm run report:notify      # dashboard, area counts, then the post from report-summary.json
 ```
 
-Environment variables:
+Environment variables (see the script's header for all of them):
 
 | Var | Purpose |
 |---|---|
-| `SLACK_WEBHOOK_URL` | Incoming-webhook URL. **Unset → dry-run** (writes `slack-payload.json`, prints it). |
-| `REPORT_URL` | Public URL of the published `dashboard-report.html` (the CTA target). |
-| `RUN_URL` | CI run URL. Used as the CTA fallback when `REPORT_URL` is unset, and as a secondary "CI Run" button. |
-| `REPORT_TITLE` | Branding for the dashboard header + Slack header (default `TMS Operator`). |
-
-The CTA degrades gracefully: `REPORT_URL` → else `RUN_URL` → else the button is omitted (with a warning).
+| `SLACK_WEBHOOK_URL` | Incoming-webhook URL. **Unset → dry-run** (prints the payload). |
+| `TITLE`, `ENVIRONMENT`, `TEST_TYPE`, `RESULT` | Header subject, fields, and the job result (only `cancelled` matters for the verdict). |
+| `TOTAL`, `PASSED`, `FAILED`, `FLAKY`, `DURATION`, `AREAS` | The counts; or `SUMMARY_FILE` (report-summary.json) and `AREAS_FILE`. |
+| `REPORT_URL`, `RUN_URL` | Per-run dashboard (polled) and the Actions run page (fallback). |
 
 ## CI wiring
 
@@ -50,10 +58,8 @@ Why `peaceiris/actions-gh-pages` (and not `actions/deploy-pages`):
 
 | Workflow | Slack body |
 |---|---|
-| `playwright.yml`, `scheduled-preprod/staging/production` | self-contained **inline curl**, rich 10-field card |
-| `scheduled-full.yml` | `helpers/notify-slack.ts` (multi-browser; reads chromium's `report-summary.json`) |
-
-Both render the same metrics + the per-run **View Report Results** CTA.
+| `playwright.yml`, `scheduled-staging/preprod/production`, `scheduled-pickme-staging/expiry` | `helpers/slack-notify.py`; the test job adds the `areas` output (`helpers/parse-stats.py`), the notify job checks out `helpers/` only |
+| `scheduled-full.yml` | `helpers/slack-notify.py` with `SUMMARY_FILE` / `AREAS_FILE` from the chromium job's artifact (`report-areas.txt` holds counts only) |
 
 ### One-time setup
 **Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`.**
@@ -61,4 +67,4 @@ The `peaceiris` action creates/pushes the `gh-pages` branch on the first run.
 Until Pages is enabled the CTA falls back to the Actions run page (never
 dead-links). If your org restricts Actions, allowlist `peaceiris/actions-gh-pages`.
 
-`helpers/notify-slack.ts` is retained for local `npm run notify:slack` dry-runs.
+`helpers/notify-slack.ts` (the earlier TypeScript notifier) was removed on 2026-12-08: `slack-notify.py` replaces it everywhere, including `npm run notify:slack`.

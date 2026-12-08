@@ -194,6 +194,11 @@ jobs:
           ENV: ${{ needs.setup.outputs.environment }}
           REPORT_TITLE: TMS Operator
 
+      # Per-area counts for the Slack report (counts only, nothing from the tests' output).
+      - name: Per-area counts for Slack
+        if: always()
+        run: python3 helpers/parse-stats.py > report-areas.txt
+
       # Raw Playwright reports, traces and failure snapshots are NOT published or uploaded:
       # they capture typed form values, so they exposed the test accounts' passwords on the
       # public Pages site (2026-11-28). Only the custom dashboard and summaries are kept.
@@ -205,6 +210,7 @@ jobs:
           path: |
             dashboard-report.html
             report-summary.json
+            report-areas.txt
           retention-days: 30
 
   # Summary job
@@ -286,6 +292,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -307,28 +315,21 @@ jobs:
             echo "url=$RUN_URL" >> "$GITHUB_OUTPUT"
           fi
 
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area. Counts come from the
+      # chromium job's report-summary.json and report-areas.txt; with neither, the post says failed (N/A counts).
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TITLE: Full Suite (${{ needs.setup.outputs.environment }})
+          ENVIRONMENT: ${{ needs.setup.outputs.environment }}
+          TEST_TYPE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
+          RESULT: ${{ needs.full-suite-tests.result }}
+          SUMMARY_FILE: report-summary.json
+          AREAS_FILE: report-areas.txt
           REPORT_URL: ${{ steps.report-url.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          REPORT_TITLE: TMS Operator
-          ENV: ${{ needs.setup.outputs.environment }}
-        run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "SLACK_WEBHOOK_URL not set — skipping Slack notification."
-            exit 0
-          fi
-          if [ -f report-summary.json ]; then
-            npx tsx helpers/notify-slack.ts
-          else
-            echo "report-summary.json missing — sending minimal fallback."
-            RESULT="${{ needs.full-suite-tests.result }}"
-            [ "$RESULT" == "success" ] && EMOJI="✅" && TEXT="Full Suite Tests Passed" || EMOJI="❌" && TEXT="Full Suite Tests Failed"
-            curl -X POST -H 'Content-type: application/json' \
-              --data "{\"text\":\"$EMOJI $TEXT — <${RUN_URL}|View Report Results>\"}" \
-              "$SLACK_WEBHOOK_URL"
-          fi
+        run: python3 helpers/slack-notify.py
         continue-on-error: true
 
   # Skip notification

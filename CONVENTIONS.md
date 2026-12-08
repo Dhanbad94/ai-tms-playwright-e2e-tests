@@ -243,8 +243,9 @@ fail with no obvious cause.
   suite), `scheduled-preprod.yml` / `scheduled-production.yml` (**`@prod`
   only — read-only**), `scheduled-full.yml` (weekly, chromium-only). Every
   workflow publishes a custom dashboard (`helpers/generate-report.ts`) and a
-  Slack summary (`helpers/notify-slack.ts` or an inline rich block) with a
-  "View Report Results" CTA — see `docs/slack-report.md`.
+  Slack summary (`helpers/slack-notify.py`, the rider repo's design: verdict from
+  the failed count, per-area counts, a "View Report Results" CTA that never
+  dead-links) — see `docs/slack-report.md`.
 - **Staging can't take much parallel load.** CI runs against staging use 2 workers
   (`playwright.config.ts`; `PW_WORKERS` overrides), and every test job first runs
   `.github/scripts/wait_for_env_turn.sh`, which waits until no earlier run is
