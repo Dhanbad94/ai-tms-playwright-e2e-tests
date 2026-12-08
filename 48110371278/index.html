@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#0d9e0d}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#0d9e0d;border-radius:3px}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 8, 2026, 4:48 PM | Environment: staging | Duration: 6m 22s</div>
+  </div>
+  <div class="summary">
+    <div class="card total"><div class="number">57</div><div class="label">Total Tests</div></div>
+    <div class="card passed"><div class="number">45</div><div class="label">Passed</div></div>
+    <div class="card failed"><div class="number">0</div><div class="label">Failed</div></div>
+    <div class="card skipped"><div class="number">12</div><div class="label">Skipped</div></div>
+    <div class="card flaky"><div class="number">0</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried"><div class="number">0</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">100%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">6m 22s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:100%"></div></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-assign.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 4S / 0⚠ — 16.8s</span></td></tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-001 / LIFE-002: the operator assigns a pending request to a driver with a shuttle → toast, card "Waiting for trip start" with the driver, the rider and the driver see the assignment @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>6.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-003 / LIFE-001: Dismiss Request asks first (Keep request sends nothing); Reject request → toast, History "Declined", the rider reads it rejected, drivers stop seeing it @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-007: a driver without a shuttle shows NO SHUTTLE; ASSIGN asks "Assign without a shuttle?" in the page's dialog, and Choose another assigns nothing @regression @negative</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-004: a driver accepts while the operator has the Assign panel open → the operator cannot assign it again; the card shows the driver who took it @regression @negative</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-create.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 4S / 0⚠ — 20.0s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-CRT-001: the form lists the org's Fixed Route routes and, for a route, only its on-demand stops @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-005: field rules show the form's messages after a submit attempt; Clear empties the form; nothing is sent @regression @negative</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-002: Create Dispatch creates a pending request: toast, card "Created by you" with riders and stop, drivers are offered it @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>4.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-003 / ASG-002: after Create Dispatch the map's assign card opens for the new request; assigning from it gives the request to that driver @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>4.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-011 / CRT-009: a double-click on Create Dispatch sends one request; the same phone again while it is open makes a second, separate request (operators are not limited) @regression @edge</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-failures.spec.ts</strong>
+        <span class="file-stats">9P / 0F / 0S / 0⚠ — 43.0s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-006: first load fails (HTTP 500) → "Could not load Pick Me requests." with Ref: REQUESTS_HTTP_500, no false "empty" list, History says so; Retry recovers @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-006: a server refusal {status:false, code} → "Could not load Pick Me requests." with Ref: REQUESTS_SCHEMA_MISMATCH @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-006: an expired session → "Your session has expired. Please sign in again." with Ref: SESSION_REQUIRED @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-006: a non-JSON answer (proxy error page) → "Could not load Pick Me requests." with Ref: REQUESTS_BAD_RESPONSE @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-006: a REFRESH fails after a good load → "Could not refresh … may be out of date" and the last cards stay @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-ASG-006: pickme-drivers fails (HTTP 500) → "Could not load drivers. Please try again."; ASSIGN stays disabled and nothing is sent @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-ASG-006: pickme-drivers answers code 500 → "Could not load drivers. Please try again."; ASSIGN stays disabled and nothing is sent @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-010: Google Maps does not load → the Pick Me map stays silent (no errors), the bell still lists requests and opens Assign @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-010: the routing provider is down (GraphHopper /maps/* or Google Directions/Distance Matrix) → Pick Me works: bell, stop chip, map card; the Pick Me UI makes no routing call @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-foundation.spec.ts</strong>
+        <span class="file-stats">14P / 0F / 0S / 0⚠ — 49.7s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-SET-001: Manager sees Pick Me Requests and Request availability with valid values; Driver Assignment is gone @smoke @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-SET-004: Manager can't change Mode of Operation; Fixed Route stays selected @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-SET-010: 'Pick Me stops' summary matches its count, wording and stop chips @regression @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-SET-011: Settings show the same values after visiting another page @regression @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RBAC-001: Manager has Stops, Routes and Manage; the dashboard carries the Pick Me flags @smoke @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-005: bell, Pick Me scripts and Create button are present exactly when Pick Me is on @regression @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-012: the bell opens the request list with Active and History tabs @smoke @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RBAC-002: Operator gets the FR dashboard without Settings; /setting sends them back to the dashboard @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-008: Operator reads the same Pick Me requests and create options as the Manager @regression @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-001: pickmeRequests returns Active / History from the session's org @smoke @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>609ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-003: pickmeShuttle returns an empty state for an unknown shuttle and refuses a missing vin @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>473ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-005: pickmeCreateOptions lists FR routes with on-demand stops only @regression @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>296ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-009: Pick Me endpoints refuse non-AJAX calls and invalid input @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>480ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RBAC-003: signed out, Settings and the dashboard go to login and every Pick Me endpoint redirects @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-map-offduty.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 1S / 0⚠ — 614ms</span></td></tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-MAP-011: the card's rows say why a driver isn't ready; a driver on another route's trip is refused on ASSIGN, an off-duty driver needs the page's warning dialog @regression @edge</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>614ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-map-pins.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 48.0s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-001 / MAP-003 / MAP-006: one pin per stop with the open-request count, orange → split once one is assigned; the stop card pages through its requests oldest first; an assigned request's card shows its driver @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-013: ten or more open requests at one stop: the bubble shows "9+" while the title, stop card and pager give the real number @regression @edge</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-map-popup-fit.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 1S / 0⚠ — 1.3s</span></td></tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-MAP-015: at 1280×720 the stop pin's card fits the window (stop list, request, all drivers) with its buttons uncovered, and the ‹ toggle doesn't cover the banner or bell badge @regression @edge</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>1.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-map-selection.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 38.2s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-004: View all drivers opens the rest of the list in the card; a pick is kept through Show fewer; ✕ and Esc close it; nothing is assigned @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-MAP-005 / MAP-007: choosing a driver who holds a shuttle rings that shuttle with a preview label (no line without a trip); once the driver accepts, Enter and Space on the shuttle card's Pick Me line open the request @regression @e2e</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-operator-trip.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 2S / 0⚠ — 5.9s</span></td></tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002: assigned → trip starts (Heading to pickup) → picked up (Picked up · time) → trip ends (History "Trip completed", with the driver) @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>3.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped">
+        <td>⏭️</td>
+        <td>PM-E2E-007: the driver marks the rider no-show → card No-show; after the trip ends History shows "No-show", the driver and why @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>2.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-requests-crud.spec.ts</strong>
+        <span class="file-stats">5P / 0F / 0S / 0⚠ — 52.4s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-001 / 003 / 009: a rider's request on an on-demand stop is saved pending; asking again returns the same request; a regular stop, 0 or 16 riders and a second live request are refused @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-001 / 002 / 003 / 004 / 010 / MAP-015: a new request shows up live (toast, badge, banner, card) at 1280×720; counts match the server; a reload shows it once; View Requests opens the list @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-ASG-003 / LIFE-001 / E2E-006: Reject asks first (Keep request sends nothing); Reject request declines it: card to History "Declined", the rider sees rejected @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-ASG-001 / 007 / 008 / LIFE-002 / RID-013: Assign lists the org's drivers; a not-ready driver needs the page's warning dialog (Choose another sends nothing); assigned → Accepted with the driver; a stale second tab can't assign again; the rider's cancel removes it @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-005 / 007: on the persistent route, when it is closed right now (after the day's last trip, or before the first with "As per Route Schedule"), a rider's request is refused with the same message and nothing is saved (time-dependent) @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header"><td colspan="5"><strong>📄 pickme-validation.spec.ts</strong>
+        <span class="file-stats">12P / 0F / 0S / 0⚠ — 1m 31s</span></td></tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-004 / RID-008: every field rule refuses with the field's own message and saves nothing @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-004 / RID-008: the limits themselves are accepted: 15 riders, a 100-character name, a 20-character phone, a 255-character note; and 1 / 1 / 6 / empty @regression @edge</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-004: a regular stop of the route, or another route's on-demand stop, is refused: 'This stop is not available for pick up requests' @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>865ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-010: a rider can't pose as an operator, and a request without a valid rider token is refused @regression @negative @security</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>752ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-011: HTML and accents in the name and note are stored as sent and shown as text on the operator's card, live and after a reload @regression @edge @security</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-014: an emoji in the rider's name and note reaches the operator unchanged @regression @edge</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-RID-015: a name of only spaces is refused like an empty one @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-CRT-012: the server checks each field on its own: riders 1 to the org's maximum, a name with letters, an on-demand stop of the route, a note up to 255 @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-API-006: a create without the page's CSRF token is refused before any field check @regression @negative @security</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-CRT-010: the form caps the name at 50 and the note at 255 characters and keeps digits only in the phone; nothing is sent @regression @edge</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-CRT-008: when the session has ended, Create Dispatch says so ('Your session has expired. Please sign in again.') @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>51.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed">
+        <td>✅</td>
+        <td>PM-BELL-009: a pending card says how long it has waited (Just now, min, h, h min; the time after a day) and turns late at 10 min @regression @edge @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.9s</td>
+        <td>—</td>
+      </tr></tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+</body></html>
