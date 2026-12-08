@@ -196,7 +196,7 @@ test.describe("Pick Me stop pins on the map (writes, staging only) @fr-pickme @o
     });
 
     let driverName = "";
-    await test.step("the operator assigns the oldest of ours (a driver without a shuttle, through the \"not ready\" confirm)", async () => {
+    await test.step("the operator assigns the oldest of ours (a driver without a shuttle, through the page's \"not ready\" warning dialog)", async () => {
       await popup.openAndFind(uids[0]);
       await popup.openAssign(uids[0]);
       // Only our automation drivers: other drivers in the list can be on someone else's long-running trip.
@@ -205,9 +205,10 @@ test.describe("Pick Me stop pins on the map (writes, staging only) @fr-pickme @o
       await expect(row, `one of our drivers (${ours.join(", ")}) is offered`).toBeVisible();
       driverName = ((await row.locator(".driver-name").textContent()) ?? "").trim();
       await row.locator(".driver-name").click();
-      page.once("dialog", (d) => d.accept());
       const action = page.waitForResponse((r) => r.request().method() === "POST" && /\/driver\/api\/v1\/pickme-action\b/.test(r.url()), { timeout: TIMEOUTS.NAVIGATION });
       await popup.assignConfirmButton.click();
+      // Not ready (e.g. no shuttle): the page's own dialog asks first (since 2026-12-08; it replaced window.confirm).
+      if (await popup.assignAnywayButton.isVisible({ timeout: 5_000 }).catch(() => false)) await popup.assignAnywayButton.click();
       const answer = await (await action).json();
       expect(answer.code, JSON.stringify(answer)).toBe(200);
       await expect(popup.card(uids[0])).toHaveAttribute("data-status", "accepted", { timeout: TIMEOUTS.NAVIGATION });

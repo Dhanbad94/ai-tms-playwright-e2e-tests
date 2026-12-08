@@ -129,7 +129,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Map pins | `pickme-map-pins.spec.ts` | PM-MAP-001 / 003 / 006 (pin count, colour and title per stop against the server; split once one is assigned; the stop card and its "Request k of K" pager; the assigned card's driver), PM-MAP-013 ("9+" with ten or more). `@crud`, staging only, serial, no phone, every request cancelled by its rider; the operator assigns a driver without a shuttle |
 | Map shared stop | `pickme-map-shared-stop.spec.ts` | PM-MAP-012 (a stop on two routes: one pin with "2 routes" in its title and chip, the stop card grouped by route, each request's pager within its own route, "All N requests at this stop", back to a one-route pin when one route's requests close). `@crud`, staging only, manager, no phone; changes route 2500 for the run (book it with the rider-app session) and saves it back |
 | Map View shuttle | `pickme-map-view-shuttle.spec.ts` | PM-MAP-006 "View shuttle" (driver 1 holds a shuttle and accepts: the accepted card names driver and shuttle; View shuttle centres the map on the shuttle and opens its card with the request and pickup stop; with the shuttle given back, no shuttle and no button). `@crud`, staging only, operator, driver API, no phone; every operator pickme-action is aborted |
-| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers: list, pick kept through ‹ back, CANCEL / ✕ / Esc; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
+| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers opens the rest of the list in the card, above three drivers; a pick is kept through Show fewer; ✕ / Esc close; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -468,7 +468,7 @@ afterEach restores all three Operation Settings values and proves them.
 | PM-RID-001 / 003 / 009 | create pending (4 riders); same rider + stop again → same request; 0 / 16 riders, a non on-demand stop and a second live request refused; an unscheduled route takes requests with "As per Route Schedule" |
 | PM-BELL-001 / 002 / 003 / 004 / 010, MAP-015 | live toast, badge, card (name with accents / apostrophe); counts match the server; reload shows it once; View Requests; list fits 1280×720 |
 | PM-ASG-003 / LIFE-001 / E2E-006 | Reject asks first (Keep sends nothing), then declines: History "Declined", rider reads rejected |
-| PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs confirm(); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
+| PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs the page's warning dialog ("Assign …?", Choose another / Assign anyway); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
 | PM-RID-005 / 007 | time-dependent: on the persistent route while it is closed, a create is refused with the same message |
 | PM-SET-002 / 003 | availability saves, survives a reload, can be set back; "As per Route Schedule" shows the no-schedule warning |
 | PM-SET-005 / SCH-048 / RID-006 / E2E-005 / BELL-005 | Pick Me off hides the request options, closes every route for riders ("Pick Me requests are not available right now"), refuses a create; on again reopens |
@@ -563,7 +563,7 @@ Plan PM-ASG and LIFE-001/002 (phase P6). Staging only, `@crud`, serial.
 |---|---|
 | PM-ASG-001 / LIFE-002 | Assign to a driver with a shuttle → "Driver Assigned" toast, card "Waiting for trip start" + driver, badge −1, rider reads `accepted`, the driver sees it `accepted_by_me`, the other driver no longer sees it pending |
 | PM-ASG-003 / LIFE-001 | Dismiss Request → "Reject this request?"; Keep request sends nothing; Reject request → toast, History "Declined", rider reads `rejected`, drivers stop seeing it |
-| PM-ASG-007 | Driver without a shuttle: NO SHUTTLE row, "Driver warning" toast, ASSIGN asks `confirm()`; dismissing sends nothing |
+| PM-ASG-007 | Driver without a shuttle: NO SHUTTLE row; ASSIGN disabled until a driver is picked, then named; ASSIGN asks "Assign without a shuttle?" in the page's own dialog (no toast, no `confirm()` since 2026-12-08); Choose another sends nothing |
 | PM-ASG-004 | A driver accepts while the panel is open → the operator sends no assign, the panel closes, the card shows the driver who took it |
 
 Secrets (`.env.local` locally; repository secrets for CI, none set yet):
@@ -695,7 +695,7 @@ the server, and pickme-action (assign / decline) is always aborted.
 | PM-BELL-006 | pickmeRequests HTTP 500 on first load | "Could not load Pick Me requests." + "Ref: REQUESTS_HTTP_500" (role=alert), no "empty" list, History "Could not load history"; Retry recovers |
 | PM-BELL-006 ×3 | server refusal, expired session, non-JSON page | the message and Ref code for each (REQUESTS_SCHEMA_MISMATCH, SESSION_REQUIRED + the server's text, REQUESTS_BAD_RESPONSE) |
 | PM-BELL-006 | a refresh fails after a good load | "Could not refresh Pick Me requests. The list below may be out of date."; the last cards stay |
-| PM-ASG-006 ×2 | pickme-drivers HTTP 500 / code 500 | "Could not load drivers. Please try again."; ASSIGN → "Choose a driver first.", nothing sent |
+| PM-ASG-006 ×2 | pickme-drivers HTTP 500 / code 500 | "Could not load drivers. Please try again."; ASSIGN stays disabled (since 2026-12-08; it used to toast "Choose a driver first."), nothing sent |
 | PM-MAP-010 | Google Maps SDK + tiles blocked | the Pick Me map stays silent (no Pick Me script errors); bell and Assign work |
 | PM-MAP-010 | routing provider down | GraphHopper orgs (AUTOFR): POST /maps/directions and /maps/distance-matrix answer 503; Google orgs: Directions / Distance Matrix aborted. Bell, stop chip and map card work, and the Pick Me UI makes **no** routing call |
 
@@ -866,7 +866,7 @@ Route 2499, its first on-demand stop: one no-phone request. Both automation driv
 
 | Test | What | Staging (2026-12-08, 2 runs) |
 |---|---|---|
-| PM-MAP-011 | Driver 1 runs a trip on route 2500: listed "Unavailable" with why; its shuttle click warns with the reason and ASSIGN is refused ("Cannot assign", same reason); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: listed "OFF DUTY"; its shuttle click warns "This driver is off duty." and picks it (ASSIGN offered, not pressed) | passes |
+| PM-MAP-011 | Driver 1 runs a trip on route 2500: its card row says "Unavailable" (reason in the title) and "On a trip · <route>"; picked, a ring on its shuttle; ASSIGN is refused ("Cannot assign" in the page's red toaster); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: its row says "Off duty"; ASSIGN asks "Assign an off-duty driver?", Choose another sends nothing. Every pickme-action is aborted. Since 2026-12-08 a shuttle click on the map no longer picks a driver (the "All drivers" panel that allowed it is unreachable) | updated 2026-12-08, not yet run |
 
 - **As built, only one kind of driver is refused:** one out on a trip of another route (tms-driver `pickMeEligibleDrivers`). Off duty, signed out and without a shuttle are assignable by design, with a note. The plan row asked for "off duty → refused", so the test checks the refusal on the driver the app really refuses and the warning on the off-duty one.
 - **Off duty:** `PickmeDriverApi.setOnDuty(false)` (POST /active-status, the driver app's switch). Cleanup always switches the driver back on.

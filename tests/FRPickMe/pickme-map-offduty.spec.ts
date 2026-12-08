@@ -1,25 +1,31 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { test, expect } from "./fixtures/pickme-live-fixtures";
 import { envName, getBaseUrl, PICKME_ORG, PICKME_PERSISTENT_SCHEDULE, PICKME_RIDER_HOSTS, PICKME_TEMP_SCHEDULE_ROUTE } from "./fixtures/pickme-test-data";
 import { noPhonePlaceholder, PickmeRiderApi, type PickmeCreateRoute } from "../../pages/FRPickMe";
 import { FrPickmeMap } from "../../pages/FRPickMe/fr-pickme-map.page";
 
 /**
- * Pick Me, choosing a driver by clicking their shuttle on the map (plan
- * PM-MAP-011). While "View all drivers" is open, a click on a driver's shuttle
- * picks that driver (pickme-map.js bindShuttleClicks → choose). A driver who
- * isn't ready gets a "Driver warning" with the reason.
+ * Pick Me, choosing a driver who isn't ready from the map card (plan
+ * PM-MAP-011). Since TMSLive 27fe4c630e (2026-12-08):
+ * - "View all drivers" opens the rest of the list inside the request card; the
+ *   separate "All drivers" panel, and with it picking a driver by clicking
+ *   their shuttle on the map (bindShuttleClicks, only while that panel was
+ *   open), is no longer reachable. A row of the card picks the driver.
+ * - Picking a driver who isn't ready shows no toast: the row's pill says why
+ *   ("Unavailable" / "Off duty", the reason in its title), and ASSIGN asks in
+ *   the page's own dialog (e.g. "Assign an off-duty driver?").
  *
  * As built (tms-driver pickme_operator.js pickMeEligibleDrivers), only ONE kind
  * of driver is refused: one out on a trip of ANOTHER route. Off duty, signed
  * out and without a shuttle are all assignable by design, with a note.
  * - Driver 1 starts a trip on route 2500 (no requests on it). For a request on
- *   route 2499 it is "Unavailable": its shuttle click warns with the reason, and
- *   ASSIGN is refused ("Cannot assign", the same reason). The request stays
+ *   route 2499 it is "Unavailable", its route line says "On a trip · <route>",
+ *   and ASSIGN is refused ("Cannot assign", with the reason). The request stays
  *   pending with nobody on it.
  * - Driver 2 holds a free shuttle and goes off duty (the driver app's switch,
- *   POST /active-status). Its shuttle click warns "This driver is off duty." and
- *   picks it. ASSIGN isn't pressed: off duty is assignable by design.
+ *   POST /active-status). Its row says "Off duty"; ASSIGN asks "Assign an
+ *   off-duty driver?" and Choose another sends nothing (off duty is assignable
+ *   by design, after that dialog). Every pickme-action call is aborted anyway.
  *
  * - Route 2499, its first on-demand stop: one no-phone request (nobody is
  *   texted), cancelled by its rider and read back.
@@ -35,21 +41,7 @@ const baseUrl = getBaseUrl();
 const ROUTE = PICKME_PERSISTENT_SCHEDULE.routeId;
 const OTHER = PICKME_TEMP_SCHEDULE_ROUTE;
 const NAME = "QA PM Offduty";
-const NOTE = "QA-PM shuttle click test (no phone), cancelled by the test";
-
-/** Click a shuttle's map marker (the dashboard's markerArray), the way a mouse click on the map would. */
-async function clickShuttle(page: Page, shuttleName: string): Promise<void> {
-  const result = await page.evaluate((name) => {
-    const card = Array.from(document.querySelectorAll('[id^="trackerids"]')).find((el) => (el.querySelector(".shuttlefocus")?.textContent ?? "").trim() === name);
-    if (!card) return "not in the left list";
-    const w = window as unknown as { markerArray?: Record<string, unknown>; google: { maps: { event: { trigger(target: unknown, name: string): void } } } };
-    const marker = w.markerArray?.[card.id.replace("trackerids", "")];
-    if (!marker) return "not on the map";
-    w.google.maps.event.trigger(marker, "click");
-    return "";
-  }, shuttleName);
-  if (result) throw new Error(`Shuttle "${shuttleName}" ${result}`);
-}
+const NOTE = "QA-PM map driver choice test (no phone), cancelled by the test";
 
 test.use({ pickmeRequired: true, pickmeRole: "operator" });
 test.describe.configure({ mode: "serial", retries: 0, timeout: 7 * 60 * 1000 });
@@ -71,7 +63,7 @@ test.describe("Pick Me — choosing a driver from the map @fr-pickme @operator @
     await new FrPickmeMap(page).recordMarkers();
   });
 
-  test("PM-MAP-011: a shuttle click while choosing warns with the reason; a driver on another route's trip is refused on ASSIGN, an off-duty driver is picked (assignable by design) @regression @edge", async ({
+  test("PM-MAP-011: the card's rows say why a driver isn't ready; a driver on another route's trip is refused on ASSIGN, an off-duty driver needs the page's warning dialog @regression @edge", async ({
     page,
     playwright,
     frDashboardPage,
@@ -82,9 +74,17 @@ test.describe("Pick Me — choosing a driver from the map @fr-pickme @operator @
     const map = new FrPickmeMap(page);
     const stop = route!.stops[0];
     const toastTitle = page.locator(".toast-title:visible");
-    const toastMessage = page.locator(".toast-message:visible");
-    const chosenRow = page.locator(".pm-card .pm-panel-row-on");
+    const card = page.locator(".pm-card");
+    const chosenRow = card.locator(".pm-cand-on");
+    const assign = card.locator(".pm-assign");
+    const dialog = page.getByRole("alertdialog");
     let offDutySet = false;
+    // Nothing may be assigned here: abort every assign / decline the page sends.
+    const actions: string[] = [];
+    await page.route(/\/driver\/api\/v1\/pickme-action\b/, (r) => {
+      actions.push(r.request().postData() ?? "");
+      return r.abort();
+    });
 
     try {
       const run = await test.step(`driver 1 starts a trip on ${OTHER.routeName} (route ${OTHER.routeId})`, () => busy.startTrip(OTHER.routeId, null, null));
@@ -107,30 +107,36 @@ test.describe("Pick Me — choosing a driver from the map @fr-pickme @operator @
       await expect.poll(async () => (await map.pin(stop.name))?.title ?? "", { timeout: 60_000, message: "our request's pin is on the map" }).toContain("1 request");
       await expect(map.banner, "the banner hides itself").toBeHidden({ timeout: 60_000 });
       await map.clickPin(stop.name);
-      await page.locator(".pm-card .pm-see-all").click();
-      await expect(page.locator(".pm-card .pm-panel-title")).toContainText("All drivers");
-      const busyRow = page.locator(".pm-card .pm-panel-row").filter({ hasText: busy.account.name });
-      const offRow = page.locator(".pm-card .pm-panel-row").filter({ hasText: offDuty.account.name });
-      await expect(busyRow, "driver 1 is listed as unavailable, with why").toContainText(/unavailable/i);
-      await expect(busyRow).toContainText(`running trip on ${OTHER.routeName}`);
-      await expect(offRow, "driver 2 is listed off duty").toContainText(/off duty/i);
+      if (await card.locator(".pm-see-all").count()) await card.locator(".pm-see-all").click();
+      const busyRow = card.locator(".pm-cand").filter({ hasText: busy.account.name });
+      const offRow = card.locator(".pm-cand").filter({ hasText: offDuty.account.name });
+      await expect(busyRow.locator(".pm-pill-off"), "driver 1 is listed as unavailable").toHaveText("Unavailable");
+      await expect(busyRow.locator(".pm-pill-off"), "with why, in its title").toHaveAttribute("title", new RegExp(`running trip on ${OTHER.routeName}`));
+      await expect(busyRow.locator(".pm-cand-route")).toHaveText(`On a trip · ${OTHER.routeName}`);
+      await expect(offRow.locator(".pm-pill-off"), "driver 2 is listed off duty").toHaveText("Off duty");
 
-      await test.step(`click driver 2's shuttle (${offShuttle}): "Driver warning · This driver is off duty.", and driver 2 is picked`, async () => {
-        await clickShuttle(page, offShuttle);
-        await expect(toastTitle.last()).toHaveText("Driver warning");
-        await expect(toastMessage.last()).toHaveText("This driver is off duty.");
+      await test.step(`pick driver 2 (${offShuttle}, off duty): no toast; ASSIGN asks "Assign an off-duty driver?"; Choose another sends nothing`, async () => {
+        await offRow.click();
         await expect(chosenRow, "driver 2's row is the chosen one").toContainText(offDuty.account.name);
-        await expect(chosenRow.locator(".pm-assign"), "ASSIGN is offered: off duty is assignable by design").toBeVisible();
+        await expect(toastTitle.filter({ hasText: "Driver warning" }), "no warning toast on picking").toHaveCount(0);
+        await expect(assign).toHaveText(`ASSIGN ${offDuty.account.name.split(/\s+/)[0].toUpperCase()}`);
+        await assign.click();
+        await expect(dialog.locator(".pm-confirm-title")).toHaveText("Assign an off-duty driver?");
+        await expect(dialog.locator(".pm-confirm-text")).toHaveText("This driver is off duty, so they may not see the request.");
+        await dialog.getByRole("button", { name: "Choose another" }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(actions, "nothing sent").toEqual([]);
       });
 
-      await test.step(`click driver 1's shuttle (${run.shuttleName}): a warning with the reason, and ASSIGN is refused with it`, async () => {
-        await clickShuttle(page, run.shuttleName);
-        await expect(toastMessage.last()).toContainText(`${busy.account.name} is on a running trip on ${OTHER.routeName}`);
+      await test.step(`pick driver 1 (${run.shuttleName}, on a trip elsewhere): a ring on its shuttle, and ASSIGN is refused ("Cannot assign"; the row says why)`, async () => {
+        await busyRow.click();
         await expect(chosenRow, "driver 1's row is the chosen one").toContainText(busy.account.name);
         expect(await map.rings(), "a selection ring is drawn").not.toEqual([]);
-        await chosenRow.locator(".pm-assign").click();
-        await expect(toastTitle.last()).toHaveText("Cannot assign");
-        await expect(toastMessage.last()).toContainText(`on a running trip on ${OTHER.routeName}`);
+        await assign.click();
+        // Since 2026-12-08 the refusal is the heading only, in the page's red toaster (it clears after ~3 s).
+        await expect(page.locator(".toaster.notification_error .tmsg")).toHaveText("Cannot assign");
+        await expect(dialog, "refused before any dialog").toHaveCount(0);
+        expect(actions, "nothing sent").toEqual([]);
       });
 
       await test.step("the request is still pending, with nobody on it", async () => {

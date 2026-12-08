@@ -89,8 +89,9 @@ export class FrOperationSettingsPage {
     this.pickmeSwitch = this.pickmePanel.locator("#frPickmeEnabled");
     this.pickmeSwitchText = this.pickmePanel.locator(".fr-ops-toggle-text");
     this.pickmeBody = this.pickmePanel.locator(".fr-ops-pickme-body");
-    this.pickmeStopsPill = this.pickmePanel.locator(".fr-ops-stop .fr-ops-pill");
-    this.pickmeStopsHelp = this.pickmePanel.locator(".fr-ops-stop .help-block");
+    // Not the "Maximum riders per request" row (.fr-ops-stop.fr-ops-riders, TMSLive 3fa34edf60, 2026-12-08), which shares the classes.
+    this.pickmeStopsPill = this.pickmePanel.locator(".fr-ops-stop:not(.fr-ops-riders) .fr-ops-pill");
+    this.pickmeStopsHelp = this.pickmePanel.locator(".fr-ops-stop:not(.fr-ops-riders) .help-block");
     this.pickmeStopChips = this.pickmePanel.locator(".fr-ops-stop-names li");
     this.manageOnRoutesLink = this.pickmePanel.getByRole("link", { name: /Manage on routes/ });
     this.anyTimeRadio = this.pickmePanel.getByRole("radio", { name: OPTION.anyTime });

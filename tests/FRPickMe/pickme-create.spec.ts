@@ -79,10 +79,16 @@ test.describe("Pick Me — Create Pick Me Request form (nothing saved) @fr-pickm
       await expect(form.stopError).toHaveText("Please select an on-demand stop");
     });
 
-    await test.step("a name without letters", async () => {
+    await test.step("digits are dropped as typed (since 2026-12-08), so a name of digits leaves the field empty", async () => {
       await form.stopSelect.selectOption(String(pickmeLive.onDemandStop.id));
       await expect(form.stopError).toHaveText("");
-      await form.nameInput.fill("1234");
+      await form.nameInput.pressSequentially("1234");
+      await expect(form.nameInput).toHaveValue("");
+      await expect(form.riderError).toHaveText("Please enter rider information");
+    });
+
+    await test.step("a name with one letter", async () => {
+      await form.nameInput.fill("A");
       await expect(form.riderError).toHaveText("Please enter a valid name");
     });
 
