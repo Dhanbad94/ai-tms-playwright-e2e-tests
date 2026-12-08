@@ -16,16 +16,18 @@ import type { FrOperationState } from "../../pages/FRPickMe";
  * pickme_enabled 0 / 1, pickme_availability any / schedule, pickme_assignment
  * driver / operator; anything else "Please select a valid option." BEFORE any
  * write. value is trimmed and required, inherit 0 / 1, else "Invalid
- * request". Only a Manager (or an admin login) may save.
+ * request". Only a Manager (or an admin login) may save. pickme_assignment is
+ * still validated although its panel was removed by design (f758d385,
+ * 2026-12-07), so the forged posts below still cover it.
  *
  * - Staging only, @crud, serial, one worker. Forged posts use invalid values
  *   (refused before any write) or the CURRENT value (no change even if taken).
  *   The tests that really change a setting restore it.
- * - beforeEach records the three values; afterEach puts every one back and
+ * - beforeEach records the values; afterEach puts every one back and
  *   proves it after a fresh load ("restored" annotation), like
  *   pickme-settings-crud.spec.ts.
- * - Pick Me on this org can be "As per Route Schedule" or "Operator only" for
- *   up to a minute: don't run the rider-app Pick Me suite at the same time.
+ * - Pick Me on this org can be "As per Route Schedule" or off for up to a
+ *   minute: don't run the rider-app Pick Me suite at the same time.
  */
 
 const baseUrl = getBaseUrl();
@@ -78,7 +80,7 @@ test.describe("Pick Me settings: server rules, roles and parallel saves (writes,
     await frSettingsPage.goto(baseUrl);
     const state = await frSettingsPage.readState();
     test.skip(!state.isFixedRoute, "The org is not in Fixed Route mode");
-    test.skip(!state.pickmeEnabled, "Pick Me Requests is off: the availability and assignment radios are hidden");
+    test.skip(!state.pickmeEnabled, "Pick Me Requests is off: the availability radios are hidden");
     baseline = state;
     testInfo.annotations.push({ type: "baseline", description: JSON.stringify(state) });
   });
@@ -98,7 +100,6 @@ test.describe("Pick Me settings: server rules, roles and parallel saves (writes,
     await restore("reload", () => frSettingsPage.goto(baseUrl));
     await restore("Pick Me Requests", () => frSettingsPage.setPickmeEnabled(before.pickmeEnabled));
     await restore("Request availability", () => frSettingsPage.setAvailability(before.availability as "any" | "schedule"));
-    await restore("Driver Assignment", () => frSettingsPage.setAssignment(before.assignment as "driver" | "operator"));
     await test.step("proof: the values before the test are back (fresh load)", async () => {
       await frSettingsPage.goto(baseUrl);
       const now = await frSettingsPage.readState();
@@ -155,7 +156,8 @@ test.describe("Pick Me settings: server rules, roles and parallel saves (writes,
       );
       const changes: [string, string][] = [
         ["pickme_availability", baseline!.availability === "any" ? "schedule" : "any"],
-        ["pickme_assignment", baseline!.assignment === "driver" ? "operator" : "driver"],
+        // No panel any more, but the server still takes the key from a Manager: an Operator must be refused too
+        ["pickme_assignment", "operator"],
         ["pickme_enabled", "0"],
       ];
       for (const [key, value] of changes) {
@@ -210,7 +212,6 @@ test.describe("Pick Me settings: server rules, roles and parallel saves (writes,
     frSettingsPage,
   }) => {
     const otherAvailability = baseline!.availability === "any" ? "schedule" : "any";
-    const otherAssignment = baseline!.assignment === "driver" ? "operator" : "driver";
     const tabB = await secondPage(browser, "manager");
     try {
       const settingsB = new FrOperationSettingsPage(tabB.page);
@@ -220,14 +221,14 @@ test.describe("Pick Me settings: server rules, roles and parallel saves (writes,
       await test.step("tab A changes Request availability", async () => {
         await frSettingsPage.setAvailability(otherAvailability);
       });
-      await test.step("tab B, still showing the old availability, changes Driver Assignment", async () => {
+      await test.step("tab B, still showing the old availability, switches Pick Me Requests off", async () => {
         expect((await settingsB.readState()).availability, "tab B is stale").toBe(baseline!.availability);
-        await settingsB.setAssignment(otherAssignment);
+        await settingsB.setPickmeEnabled(false);
       });
       await test.step("both changes stay: a fresh load in either tab shows both", async () => {
         for (const settings of [frSettingsPage, settingsB]) {
           await settings.goto(baseUrl);
-          expect(await settings.readState()).toMatchObject({ availability: otherAvailability, assignment: otherAssignment });
+          expect(await settings.readState()).toMatchObject({ availability: otherAvailability, pickmeEnabled: false });
         }
       });
     } finally {

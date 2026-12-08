@@ -54,7 +54,7 @@ only pick them from the Assign panel and never change them.
 | Standard stops | Lt. Vijyant Thapar Marg: H51, Block A · Sector 15A · Noida Sector-15. E Block Sector 55 Market: not read yet |
 | Route Schedules | Since 2026-12-05: **one, on E Block Sector 55 Market** (the persistent schedule below). Lt. Vijyant Thapar Marg stays **unscheduled** (and is the only route the @crud spec puts temporary schedules on) |
 | Shuttles | Digital Shuttle- 1 (15 seats) and Digital Shuttle- 2 (12 seats), both on E Block Sector 55 Market, no driver. None on Lt. Vijyant Thapar Marg |
-| Pick Me settings | Pick Me Requests on · Request availability "Any time" · Driver Assignment "Driver Self-Assignment" · "2 routes have no schedule" |
+| Pick Me settings | Pick Me Requests on · Request availability "Any time" · "2 routes have no schedule" (Driver Assignment was removed by design on 2026-12-07) |
 | Dashboard Pick Me UI | On (`metaData.pickme_create = true`): bell, Active / History, Create Pick Me Request |
 | Availability | `pickmeAvailability`: Lt. Vijyant Thapar Marg always open (no schedule = never refused); E Block Sector 55 Market follows its schedule (PM-SCH-021) |
 | Requests | 0 today, 0 in history |
@@ -118,7 +118,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Settings (data) | `pickme-settings-crud.spec.ts` | PM-SET-002/003, SET-005/SCH-048/RID-006/E2E-005/BELL-005 (`@crud`, staging only, serial, settings restored and proven) |
 | Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
-| Driver Assignment | `pickme-assignment-rules.spec.ts` | PM-SET-009 (Driver Self-Assignment: a driver can accept), PM-SET-009 / DRV-006 (`test.fail`: Operator Assignment Only doesn't stop drivers) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
+| Driver accept | `pickme-driver-accept.spec.ts` | PM-SET-009 (no Driver Assignment setting: a driver can accept) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
 | Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
 | Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 (pending: `test.fail`, bd48d23c; accepted: refused), GRD-005, SCH-047 (pending: `test.fail`; accepted: refused), GRD-007 (pending: `test.fail`; accepted: kept) + control, E2E-006 (`@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API). Run 2026-12-07: all as marked |
 | Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
@@ -207,18 +207,18 @@ Known bugs (`test.fail`, roadmap cards for Bhoopendra):
   taken changes nothing; every test still restores and proves the baseline.
 - Known bug: the save is taken without a `csrf_token` (PM-API-011 `test.fail`,
   same gap as PM-API-006, roadmap card f306d5b7).
-- Driver Assignment (`pickme-assignment-rules.spec.ts`): with "Driver
-  Self-Assignment" a driver is offered a new request and accepts it; with
-  "Operator Assignment Only" the driver server still offers it and takes the
-  accept ("Request accepted", rider status accepted; CI run 2026-12-07). It
-  never reads `pickme_assignment` (tms-driver route_pick_me and staging-ecs).
-  PM-SET-009 / DRV-006 is `test.fail` and logs what the server answered.
-  Requests are no-phone; cleanup puts an accepted one back in the queue,
-  cancels it as the rider and restores the setting.
+- Driver Assignment was removed by design (TMSLive f758d385, 2026-12-07):
+  drivers accept in the Driver App and operators can still assign, with no
+  setting. PM-SET-001 proves the panel is gone (staging only for now);
+  `pickme_assignment` is still validated by the server, so PM-SET-006 and
+  PM-RBAC-004 still post it. `pickme-driver-accept.spec.ts` (PM-SET-009)
+  keeps the positive check: a driver is offered a new request and accepts it.
+  Requests are no-phone; cleanup puts an accepted one back in the queue and
+  cancels it as the rider. PM-SET-009 operator / DRV-006 no longer apply.
 - Driver API secrets (`STAGING_PICKME_DRIVER{1,2}_PASSCODE`,
   `STAGING_DRIVER_API_BASIC_USER/PASS`) are GitHub secrets. To run one Pick Me
   spec with them: Actions → "Scheduled Tests - Pick Me (Staging)" → Run
-  workflow, with `spec` set (e.g. `tests/FRPickMe/pickme-assignment-rules.spec.ts`).
+  workflow, with `spec` set (e.g. `tests/FRPickMe/pickme-driver-accept.spec.ts`).
 
 - Scale and seats (`pickme-scale.spec.ts`, 2026-12-07): the two dashboard
   Pick Me calls overlap (no session lock) and answer in about 2–3 s. Ten
@@ -467,7 +467,7 @@ afterEach restores all three Operation Settings values and proves them.
 | PM-ASG-003 / LIFE-001 / E2E-006 | Reject asks first (Keep sends nothing), then declines: History "Declined", rider reads rejected |
 | PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs confirm(); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
 | PM-RID-005 / 007 | time-dependent: on the persistent route while it is closed, a create is refused with the same message |
-| PM-SET-002 / 003 | availability and assignment save, survive a reload, can be set back; "As per Route Schedule" shows the no-schedule warning |
+| PM-SET-002 / 003 | availability saves, survives a reload, can be set back; "As per Route Schedule" shows the no-schedule warning |
 | PM-SET-005 / SCH-048 / RID-006 / E2E-005 / BELL-005 | Pick Me off hides the request options, closes every route for riders ("Pick Me requests are not available right now"), refuses a create; on again reopens |
 
 ## Findings to confirm with the developers (2026-12-04, staging)

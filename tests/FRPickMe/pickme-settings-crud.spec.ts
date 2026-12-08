@@ -11,7 +11,7 @@ import { FrOperationState, noPhonePlaceholder, PickmeRiderApi } from "../../page
  *   texts, mail or push on that path (Ajax::updateGlobalSettings only writes
  *   org_data). The effect checks read availability only; the one rider create
  *   they try must be refused, and anything it did create is cancelled.
- * - beforeEach records the three values; afterEach puts every one back and
+ * - beforeEach records the values; afterEach puts every one back and
  *   proves it after a fresh load ("restored" annotation).
  * - While a test runs, Pick Me on this org can be off or "As per Route
  *   Schedule" for up to a minute: don't run the rider-app Pick Me suite at the
@@ -53,7 +53,6 @@ test.describe("Pick Me: Operation Settings changes (writes, staging only) @fr-pi
     // Pick Me first: the availability radios are hidden while it is off.
     await restore("Pick Me Requests", () => frSettingsPage.setPickmeEnabled(before.pickmeEnabled));
     await restore("Request availability", () => frSettingsPage.setAvailability(before.availability as "any" | "schedule"));
-    await restore("Driver Assignment", () => frSettingsPage.setAssignment(before.assignment as "driver" | "operator"));
 
     await test.step("proof: the values before the test are back (fresh load)", async () => {
       await frSettingsPage.goto(baseUrl);
@@ -68,14 +67,13 @@ test.describe("Pick Me: Operation Settings changes (writes, staging only) @fr-pi
     if (errors.length) throw new Error(`Restore failed: ${errors.join("; ")}`);
   });
 
-  test("PM-SET-002 / 003: Request availability and Driver Assignment save, survive a reload and can be set back; \"As per Route Schedule\" shows the no-schedule warning @regression", async ({
+  test("PM-SET-002 / 003: Request availability saves, survives a reload and can be set back; \"As per Route Schedule\" shows the no-schedule warning @regression", async ({
     frSettingsPage,
     pickmeApi,
   }) => {
     const before = baseline!;
     test.skip(!before.pickmeEnabled, "Pick Me Requests is off: the availability radios are hidden");
     const otherAvailability = before.availability === "schedule" ? "any" : "schedule";
-    const otherAssignment = before.assignment === "operator" ? "driver" : "operator";
 
     const options = await pickmeApi.createOptions();
     const scheduled = await frSettingsPage.readScheduledRouteIds();
@@ -102,24 +100,18 @@ test.describe("Pick Me: Operation Settings changes (writes, staging only) @fr-pi
       await frSettingsPage.setAvailability(otherAvailability);
       await expectWarning(otherAvailability);
     });
-    await test.step(`Driver Assignment → "${otherAssignment}": saved at once`, async () => {
-      await frSettingsPage.setAssignment(otherAssignment);
-    });
-    await test.step("both survive a reload", async () => {
+    await test.step("it survives a reload", async () => {
       await frSettingsPage.goto(baseUrl);
       const state = await frSettingsPage.readState();
       expect(state.availability).toBe(otherAvailability);
-      expect(state.assignment).toBe(otherAssignment);
       await expectWarning(otherAvailability);
     });
-    await test.step("set back to the values before, and they survive a reload too", async () => {
+    await test.step("set back to the value before, and it survives a reload too", async () => {
       await frSettingsPage.setAvailability(before.availability as "any" | "schedule");
-      await frSettingsPage.setAssignment(before.assignment as "driver" | "operator");
       await expectWarning(before.availability);
       await frSettingsPage.goto(baseUrl);
       const state = await frSettingsPage.readState();
       expect(state.availability).toBe(before.availability);
-      expect(state.assignment).toBe(before.assignment);
     });
   });
 
@@ -134,11 +126,10 @@ test.describe("Pick Me: Operation Settings changes (writes, staging only) @fr-pi
     const routes = (await pickmeApi.createOptions()).data?.routes ?? [];
     test.skip(routes.length === 0, "No Pick Me route (FR route with an on-demand stop)");
 
-    await test.step("switch off: the request options hide, Driver Assignment stays (as built)", async () => {
+    await test.step("switch off: the request options hide", async () => {
       await frSettingsPage.setPickmeEnabled(false);
       await expect(frSettingsPage.pickmeBody).toBeHidden();
       await expect(frSettingsPage.anyTimeRadio).toBeHidden();
-      await expect(frSettingsPage.assignmentPanel).toBeVisible();
     });
     await test.step("it survives a reload", async () => {
       await frSettingsPage.goto(baseUrl);

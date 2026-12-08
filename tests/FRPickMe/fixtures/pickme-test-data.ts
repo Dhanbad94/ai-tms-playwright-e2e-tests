@@ -65,7 +65,6 @@ export const PICKME_ORG = {
 /** Values the FR Operation Settings page can show (TMSLive fr-operation-setting.php). */
 export const PICKME_SETTING_VALUES = {
   availability: ["any", "schedule"],
-  assignment: ["driver", "operator"],
 } as const;
 
 /**
