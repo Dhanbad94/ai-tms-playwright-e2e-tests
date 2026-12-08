@@ -17,6 +17,7 @@ Same rules as `ai-tms-riderapp-playwright-e2e-tests` (`rider-staging.yml`, "Send
 
 - **Passed / failed comes from the failed-test count, not the job result.** Passed only when `FAILED` is a whole number equal to 0 and the run wasn't cancelled. A non-test step failing (e.g. the Pages publish losing a push race) can't turn an all-passed run red; missing results, a crash or cancellation always show as failed.
 - **One attachment:** header `✅ <Title> Tests Passed` / `❌ <Title> Tests Failed` (green `#36a64f` / red `#dc3545`); fields *Environment*, *Test Type*, *Total*, *Duration*, *Passed \| Failed*, *Flaky*, then one per area (`*Pick Me:* 100 ✅  15 ❌  0 ⚠️`; the rider repo splits ASAP vs Future Booking); the **View Report Results** button.
+- **The dashboard's count cards are clickable** (as in the rider repo): Total / Passed / Failed / Skipped / Passed on Retry / Retried filter the test table, matching filter chips sit above it, and a search box filters by test name. The Slack fields themselves are plain text, as in the rider repo's message; the button is the one link.
 - **The button never dead-links:** the per-run Pages URL is polled (18 × 10 s) before posting; if it isn't live yet the button links the Actions run page.
 - **The Pages publish step is `continue-on-error`:** the report is a side artifact, not the verdict.
 

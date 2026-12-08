@@ -4,7 +4,9 @@
  *
  * Reads Playwright's test-results.json and produces:
  *   1. dashboard-report.html  - styled HTML dashboard (Total / Passed / Failed /
- *      Skipped / Passed-on-retry (flaky) / Retried / Pass Rate / Duration + per-file table)
+ *      Skipped / Passed-on-retry (flaky) / Retried / Pass Rate / Duration + per-file table).
+ *      As in the rider repo's dashboard: the count cards and the filter chips filter
+ *      the table by status, and a search box filters it by test name.
  *   2. report-summary.json    - the computed metrics (single source of truth for CI/Slack)
  *   3. A console summary line
  *   4. (CI) a markdown summary appended to $GITHUB_STEP_SUMMARY when that env var is set
@@ -153,31 +155,39 @@ function generateHTML(s: Summary, rows: TestRow[]): string {
 
   const icon = (st: string) =>
     st === "passed" ? "✅" : st === "failed" ? "❌" : st === "skipped" ? "⏭️" : st === "flaky" ? "⚠️" : "❓";
+  // Escape for an HTML text node / a double-quoted attribute.
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const escAttr = (t: string) => esc(t).replace(/"/g, "&quot;");
+  // Ties a file's header row to its test / error rows, so a header hides when none of its tests show.
+  const fileId = (f: string) => f.replace(/[^a-z0-9]+/gi, "-");
 
   let testRows = "";
+  let fileIndex = 0;
   for (const [file, fileRows] of byFile) {
     const p = fileRows.filter((r) => r.status === "passed").length;
     const f = fileRows.filter((r) => r.status === "failed").length;
     const sk = fileRows.filter((r) => r.status === "skipped").length;
     const fl = fileRows.filter((r) => r.status === "flaky").length;
     const dur = fileRows.reduce((acc, r) => acc + r.duration, 0);
+    const fid = `${fileId(file)}-${fileIndex++}`;
     testRows += `
-      <tr class="file-header"><td colspan="5"><strong>📄 ${file}</strong>
+      <tr class="file-header" data-file="${fid}"><td colspan="5"><strong>📄 ${esc(file)}</strong>
         <span class="file-stats">${p}P / ${f}F / ${sk}S / ${fl}⚠ — ${formatDuration(dur)}</span></td></tr>`;
     for (const row of fileRows) {
+      // Lowercased haystack for the search box (test name + status).
+      const search = escAttr(`${row.name} ${row.status}`.toLowerCase());
+      const retried = row.retries > 0 ? "1" : "0";
       testRows += `
-      <tr class="${row.status}">
+      <tr class="${row.status}" data-file="${fid}" data-row="test" data-status="${row.status}" data-retried="${retried}" data-search="${search}">
         <td>${icon(row.status)}</td>
-        <td>${row.name}</td>
+        <td>${esc(row.name)}</td>
         <td><span class="status-cell ${row.status}">${row.status.toUpperCase()}</span></td>
         <td>${formatDuration(row.duration)}</td>
         <td>${row.retries > 0 ? `🔄 ${row.retries}` : "—"}</td>
       </tr>`;
       if (row.error) {
         testRows += `
-      <tr class="error-row"><td></td><td colspan="4" class="error-msg">${row.error
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")}</td></tr>`;
+      <tr class="error-row" data-file="${fid}" data-row="error" data-status="${row.status}" data-retried="${retried}" data-search="${search}"><td></td><td colspan="4" class="error-msg">${esc(row.error)}</td></tr>`;
       }
     }
   }
@@ -206,6 +216,19 @@ function generateHTML(s: Summary, rows: TestRow[]): string {
   .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:${rateColor}}
   .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
   .progress-bar .fill{height:100%;background:${rateColor};border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
   table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
   th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
   td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
@@ -222,21 +245,80 @@ function generateHTML(s: Summary, rows: TestRow[]): string {
     <div class="subtitle">Run: ${s.runDate} | Environment: ${s.environment} | Duration: ${s.duration}</div>
   </div>
   <div class="summary">
-    <div class="card total"><div class="number">${s.total}</div><div class="label">Total Tests</div></div>
-    <div class="card passed"><div class="number">${s.passed}</div><div class="label">Passed</div></div>
-    <div class="card failed"><div class="number">${s.failed}</div><div class="label">Failed</div></div>
-    <div class="card skipped"><div class="number">${s.skipped}</div><div class="label">Skipped</div></div>
-    <div class="card flaky"><div class="number">${s.flaky}</div><div class="label">Passed on Retry</div></div>
-    <div class="card retried"><div class="number">${s.retried}</div><div class="label">Retried</div></div>
+    <div class="card total clickable active" data-filter="all"><div class="number">${s.total}</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">${s.passed}</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">${s.failed}</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">${s.skipped}</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">${s.flaky}</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">${s.retried}</div><div class="label">Retried</div></div>
     <div class="card rate"><div class="number">${s.passRate}%</div><div class="label">Pass Rate</div></div>
     <div class="card duration"><div class="number">${s.duration}</div><div class="label">Duration</div></div>
   </div>
   <div class="progress-bar"><div class="fill" style="width:${s.passRate}%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">${s.total}</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">${s.passed}</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">${s.failed}</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">${s.skipped}</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">${s.flaky}</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">${s.retried}</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
   <table>
     <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
-    <tbody>${testRows}</tbody>
+    <tbody>${testRows}
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
   </table>
   <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
 </body></html>`;
 }
 
