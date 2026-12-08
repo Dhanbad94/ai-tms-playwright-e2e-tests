@@ -141,7 +141,7 @@ test.describe("Pick Me — the bell's list when pickmeRequests fails @fr-pickme 
 
 test.describe("Pick Me — the Assign panel when the driver list fails @fr-pickme @operator", () => {
   for (const refuse of [false, true]) {
-    test(`PM-ASG-006: pickme-drivers ${refuse ? "answers code 500" : "fails (HTTP 500)"} → "Could not load drivers. Please try again."; ASSIGN asks to choose a driver and sends nothing @regression @negative @prod`, async ({
+    test(`PM-ASG-006: pickme-drivers ${refuse ? "answers code 500" : "fails (HTTP 500)"} → "Could not load drivers. Please try again."; ASSIGN stays disabled and nothing is sent @regression @negative @prod`, async ({
       page,
       frDashboardPage,
       appWrites,
@@ -163,9 +163,11 @@ test.describe("Pick Me — the Assign panel when the driver list fails @fr-pickm
         expect(driverApi.driverLists()).toBeGreaterThan(0);
       });
 
-      await test.step("ASSIGN without a driver: \"Choose a driver first.\", nothing sent", async () => {
-        await popup.assignConfirmButton.click();
-        await expect.poll(toasts).toContain("Assign Driver | Choose a driver first.");
+      await test.step("with no driver to pick, ASSIGN stays disabled (since 2026-12-08; it used to toast \"Choose a driver first.\"); nothing sent", async () => {
+        await expect(popup.assignConfirmButton).toBeDisabled();
+        await expect(popup.assignConfirmButton).toHaveText("ASSIGN DRIVER");
+        await popup.assignConfirmButton.click({ force: true });
+        expect(await toasts(), "no toast for a disabled button").not.toContain("Assign Driver | Choose a driver first.");
         expect(driverApi.actions(), "pickme-action calls").toBe(0);
       });
 

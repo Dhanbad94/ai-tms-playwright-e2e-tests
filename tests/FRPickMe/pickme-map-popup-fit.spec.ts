@@ -196,15 +196,21 @@ test.describe("Pick Me — the map card on a 1280×720 screen @fr-pickme @operat
       testInfo.annotations.push({ type: "driver names cut off", description: cut.length ? cut.join("; ") : "none" });
     });
 
-    await test.step("View all drivers: the longer list fits, ✕ and the last driver row are on top", async () => {
+    await test.step("View all drivers: the longer list fits; ✕, the last driver row, Show fewer and ASSIGN are on top", async () => {
+      // Since TMSLive 27fe4c630e (2026-12-08) the rest of the drivers open under the first three, in the same
+      // card (the card body scrolls; the link and the buttons stay at its bottom).
       await map.openCard.locator(".pm-see-all").click();
-      await expect(map.openCard).toContainText("All drivers");
-      // One row per driver, each with its radio button (the rows here are not .pm-cand).
-      const rows = map.openCard.locator("label").filter({ has: page.locator("input[type=radio]") });
+      await expect(map.openCard.locator(".pm-see-all")).toHaveText(/^Show fewer/, { timeout: TIMEOUTS.ACTION });
+      const rows = map.openCard.locator(".pm-cand");
       await expect(rows.first()).toBeVisible();
       testInfo.annotations.push({ type: "all drivers", description: `${await rows.count()} rows` });
       await rows.last().scrollIntoViewIfNeeded();
-      await fits("all drivers", [map.openCard.locator(".pm-x").first(), rows.last()]);
+      await fits("all drivers", [
+        map.openCard.locator(".pm-x").first(),
+        rows.last(),
+        map.openCard.locator(".pm-see-all"),
+        map.openCard.getByRole("button", { name: /^ASSIGN/ }),
+      ]);
     });
 
     await test.step("panel collapsed with ‹: the toggle still doesn't cover the bell badge (or the banner's); the card still fits", async () => {

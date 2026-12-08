@@ -339,7 +339,7 @@ test.describe("Pick Me requests: rider API (no phone) → operator dashboard (wr
     });
   });
 
-  test("PM-ASG-001 / 007 / 008 / LIFE-002 / RID-013: Assign lists the org's drivers; a not-ready driver needs confirm (cancel sends nothing); assigned → Accepted with the driver; a stale second tab can't assign again; the rider's cancel removes it @regression", async ({
+  test("PM-ASG-001 / 007 / 008 / LIFE-002 / RID-013: Assign lists the org's drivers; a not-ready driver needs the page's warning dialog (Choose another sends nothing); assigned → Accepted with the driver; a stale second tab can't assign again; the rider's cancel removes it @regression", async ({
     playwright,
     page,
     context,
@@ -382,22 +382,22 @@ test.describe("Pick Me requests: rider API (no phone) → operator dashboard (wr
     await expect(confirmButton).toHaveText(`ASSIGN ${driverName.split(/\s+/)[0].toUpperCase()}`);
 
     if (!assignable) {
-      await test.step("ASG-007: a not-ready driver asks \"Assign this driver anyway?\"; Cancel sends nothing", async () => {
-        const dialog = page.waitForEvent("dialog");
-        const click = confirmButton.click();
-        const shown = await dialog;
-        expect(shown.message()).toContain("Assign this driver anyway?");
-        await shown.dismiss();
-        await click;
+      await test.step("ASG-007: a not-ready driver: ASSIGN asks in the page's own dialog (\"Assign …?\"); Choose another sends nothing", async () => {
+        await confirmButton.click();
+        await expect(frDashboardPage.confirmBox).toBeVisible();
+        await expect(frDashboardPage.confirmBox.locator(".pm-confirm-title")).toHaveText(/^Assign .+\?$/);
+        await expect(frDashboardPage.confirmBox.locator(".pm-confirm-yes")).toHaveText("Assign anyway");
+        await frDashboardPage.confirmBox.locator(".pm-confirm-no").click();
+        await expect(frDashboardPage.confirmBox).toBeHidden();
         await expect(frDashboardPage.assignPanel).toBeVisible();
         expect(assigns).toEqual([]);
       });
     }
 
     await test.step("ASG-001 / LIFE-002: assigned → the card reads Accepted with the driver and loses its Assign button; the server row is accepted, not on a run", async () => {
-      if (!assignable) page.once("dialog", (d) => d.accept());
       const done = page.waitForResponse((r) => /pickme-action/.test(r.url()), { timeout: TIMEOUTS.NAVIGATION });
       await confirmButton.click();
+      if (!assignable) await frDashboardPage.confirmBox.locator(".pm-confirm-yes").click();
       const result = await (await done).json();
       expect(result.code, JSON.stringify(result)).toBe(200);
       expect(new URLSearchParams(assigns[0]).get("action")).toBe("assign");
@@ -430,8 +430,10 @@ test.describe("Pick Me requests: rider API (no phone) → operator dashboard (wr
       if ((await card.getAttribute("data-status")) === "pending" && (await card.locator(".assign-btn").isVisible())) {
         const staleRows = await stale.openAssign(uid);
         await staleRows.first().locator(".driver-name").click();
-        stalePage.once("dialog", (d) => d.accept());
         await stale.assignPanel.locator(".btn-confirm-assign").click();
+        // A not-ready driver: the page's warning dialog comes first; going ahead must still not assign again.
+        const warning = stale.confirmBox.locator(".pm-confirm-yes");
+        if (await warning.isVisible({ timeout: 3_000 }).catch(() => false)) await warning.click();
       }
       await expect(card).toHaveAttribute("data-status", "accepted", { timeout: TIMEOUTS.NAVIGATION });
       expect(staleActions.filter((a) => new URLSearchParams(a).get("action") === "assign"), "no second assign").toEqual([]);

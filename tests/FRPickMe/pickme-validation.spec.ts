@@ -270,7 +270,7 @@ test.describe("Pick Me validation: operator create (always refused, staging) @fr
     await frDashboardPage.goto(baseUrl);
   });
 
-  test("PM-CRT-012: the server checks each field on its own: riders 1-4, a name with letters, an on-demand stop of the route, a note up to 255 @regression @negative", async ({
+  test("PM-CRT-012: the server checks each field on its own: riders 1 to the org's maximum, a name with letters, an on-demand stop of the route, a note up to 255 @regression @negative", async ({
     page,
     playwright,
     pickmeApi,
@@ -290,10 +290,14 @@ test.describe("Pick Me validation: operator create (always refused, staging) @fr
 
     const stopError = { stop: "Please select a route and an on-demand stop" };
     const ridersError = { riders: "Select how many riders" };
+    // Operation Settings "Maximum riders per request" (TMSLive 3fa34edf60, 2026-12-08): default 4, at most 15.
+    const maxRiders = Number((await pickmeApi.createOptions()).data?.max_riders ?? 4);
+    testInfo.annotations.push({ type: "max riders", description: String(maxRiders) });
+    const tooManyError = { riders: `A request can have up to ${maxRiders} rider${maxRiders === 1 ? "" : "s"}. Make another request for the rest.` };
     const nameError = { rider_name: "Please enter the rider name" };
     const cases: [string, Partial<OperatorCreateFields> | undefined, Record<string, string>][] = [
       ["0 riders", { riders: 0 }, ridersError],
-      ["5 riders", { riders: 5 }, ridersError],
+      [`${maxRiders + 1} riders (one above the org's maximum)`, { riders: maxRiders + 1 }, tooManyError],
       ["riders as text", { riders: "x" }, ridersError],
       ["a name with no letters (symbols and digits are removed)", { rider_name: "@@ 123 ##" }, nameError],
       ["a name that is only HTML tags", { rider_name: "<b></b><i></i>" }, nameError],
