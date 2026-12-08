@@ -26,6 +26,7 @@ test-results-*.json
 # Generated report artifacts
 dashboard-report.html
 report-summary.json
+report-areas.txt
 slack-payload.json
 
 # IDE
