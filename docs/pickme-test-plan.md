@@ -67,13 +67,13 @@ Layer key:
 
 Feasibility key: ✅ automatable now ("✅ done" = a test on `main`) · 🟢 built, not merged yet · 🐞 known bug (a `test.fail` or a filed card) · 🟡 needs data or setup · ⛔ blocked (missing service or decision).
 
-**Status (2026-12-08), 154 rows:** ✅ 118 · 🟢 3 · 🐞 10 · 🟡 9 · ⛔ 14 (recounted from the rows on `main`: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86, MAP-011 in #88). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
+**Status (2026-12-08), 154 rows:** ✅ 119 · 🟢 3 · 🐞 10 · 🟡 8 · ⛔ 14 (recounted from the rows on `main`: MAP-015 done in #81, MAP-001 in #87, MAP-006 in #86, MAP-011 in #88, BELL-010 in this PR). Since the driver API runs trips (PM-E2E-004), rows that said "needs a driver to start a real trip" are now done or feasible.
 
 What is left, by kind:
 - **Built, waiting for a merge or a run:** LIFE-004 / 005 / 006 (expiry, merged in #61, scheduled evening workflow; first run 2026-12-08 21:40 IST); CRT-006 (closed-route create, local branch, runs after 22:15 IST); RID-005 / 007 and SCH-045 (built, skip outside their time window, not yet run inside it).
 - **Bugs:** GRD-004 (pending), SCH-047 (skip) and GRD-007 (re-save) wait for bd48d23c (`test.fail`); ASG-010 is `test.fail` until d7c35b87 is fixed, SET-009 / DRV-006 until 2a25cd4b; RID-014 / 015, CRT-008, API-006 and API-011 are `test.fail` until their cards are fixed.
 - **Feasible now, not built:** none; what is left needs data, a time window or the driver app on a device.
-- **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005 / 010.
+- **Needs data or a time window:** RID-012, LIFE-007, TRIP-003, BELL-005.
 - **Partly done:** none. MAP-001's route dropdown part is done since 2026-12-08 (`pickme-map-route-filter.spec.ts`), and MAP-006's View shuttle (`pickme-map-view-shuttle.spec.ts`).
 - **Blocked:** the driver mobile app (DRV-001 – 009, Appium); legacy orgs (BELL-011, ASG-012); fault injection (BELL-007); an environment without the operator secret (CRT-007); deleting or blocking a driver (GRD-002, not allowed); accept racing the expiry sweep (LIFE-008).
 - **Map cases:** MAP-011 is automated since 2026-12-08 (`pickme-map-offduty.spec.ts`); MAP-001 / 003 / 004 / 006 / 007 / 012 / 013 are now automated by wrapping `google.maps.Marker`; MAP-005 runs in CI since the recorder fix; a read-only hook is requested in card 779f601a.
@@ -125,7 +125,7 @@ What is left, by kind:
 | BELL-007 | E | Socket card arrives before the DB row → one card after the reload (dedupe by id) | @crud | ⛔ blocked: needs fault injection (socket frame before the database row) |
 | BELL-008 | E | Many requests (≥ 10 at one stop): list rows, counts, scroll; order is newest first (UX note: popup is oldest first) | @crud | ✅ done: PM-BELL-008 (`pickme-scale.spec.ts`): ten no-phone requests → ten live cards, no duplicates; badge and Active count = the server's active count; newest first after a reload; the list scrolls to the oldest. Pushes a notification per request to the org's (automation) drivers |
 | BELL-009 | E | Waiting-time formatting: m → "h m" → "d h"; amber from 5 min (Playwright `clock` for browser time) | @prod | ✅ done: PM-BELL-009 (`pickme-validation.spec.ts`, mocked list). As built: "Just now" / "Waiting N min" / "Waiting H h [M min]", the request time from 24 h; late (`pmn-late`) from **10** min, not 5 |
-| BELL-010 | E | Invalid UTF-8 / special characters in a name don't break the JSON (regression of the staging fix) | @crud | 🟡 partly: accents / apostrophe / hyphen / dot in the name (PM-BELL-010, `pickme-requests-crud.spec.ts`); invalid UTF-8 can't be sent through the JSON rider API |
+| BELL-010 | E | Invalid UTF-8 / special characters in a name don't break the JSON (regression of the staging fix) | @crud | ✅ done: accents / apostrophe / hyphen / dot in the name (PM-BELL-010, `pickme-requests-crud.spec.ts`); invalid UTF-8 bytes and a 4-byte character sent as raw bytes (PM-BELL-010, `pickme-name-encoding.spec.ts`, staging 2026-12-08, 2/2): the operator's list stays valid JSON (bad bytes stored as "�") and every card shows. Emoji read back as "?" on the operator side: card 8df8b334 (PM-RID-014 `test.fail`) |
 | BELL-011 | E | Legacy org (`PICKME_LEGACY_ORG_KEYS`): Dismiss only, no POST, no emit | @prod | ⛔ blocked: needs access to a legacy org (`PICKME_LEGACY_ORG_KEYS`) |
 
 ### 2.4 Operator map — PM-MAP (OP)
