@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#d93025}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#d93025;border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 11, 2026, 8:17 AM | Environment: staging | Duration: 15.1s</div>
+  </div>
+  <div class="summary">
+    <div class="card total clickable active" data-filter="all"><div class="number">2</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">0</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">1</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">1</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">0</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">0</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">0%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">15.1s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:0%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">2</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">0</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">1</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">1</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">0</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">0</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header" data-file="pickme-expiry-spec-ts-0"><td colspan="5"><strong>📄 pickme-expiry.spec.ts</strong>
+        <span class="file-stats">0P / 1F / 1S / 0⚠ — 5.6s</span></td></tr>
+      <tr class="failed" data-file="pickme-expiry-spec-ts-0" data-row="test" data-status="failed" data-retried="0" data-search="pm-life-006 / life-004: a request no driver answers stays pending until the last trip + 15 min, then the sweep closes it: rider &quot;expired&quot;, history &quot;expired · the last shuttle of the day has gone.&quot; @regression failed">
+        <td>❌</td>
+        <td>PM-LIFE-006 / LIFE-004: a request no driver answers stays Pending until the last trip + 15 min, then the sweep closes it: rider "expired", History "Expired · The last shuttle of the day has gone." @regression</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>5.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="error-row" data-file="pickme-expiry-spec-ts-0" data-row="error" data-status="failed" data-retried="0" data-search="pm-life-006 / life-004: a request no driver answers stays pending until the last trip + 15 min, then the sweep closes it: rider &quot;expired&quot;, history &quot;expired · the last shuttle of the day has gone.&quot; @regression failed"><td></td><td colspan="4" class="error-msg">Error: Pick Me request was not created: code 400 "An active Pick Me request already exists for this phone number. Please check your text messages for </td></tr>
+      <tr class="skipped" data-file="pickme-expiry-spec-ts-0" data-row="test" data-status="skipped" data-retried="0" data-search="pm-life-005: a request a driver accepted but never drove a trip for is closed after the last trip + 15 min: rider &quot;expired&quot;, history &quot;expired · the shuttle that accepted this request did not run.&quot;, the driver no longer holds it @regression skipped">
+        <td>⏭️</td>
+        <td>PM-LIFE-005: a request a driver accepted but never drove a trip for is closed after the last trip + 15 min: rider "expired", History "Expired · The shuttle that accepted this request did not run.", the driver no longer holds it @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
+</body></html>
