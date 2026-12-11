@@ -45,7 +45,7 @@ POLL_SECONDS="${POLL_SECONDS:-60}"
 : "${GH_TOKEN:?GH_TOKEN is required}" "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_ID:?}"
 QUEUE_SCOPE="${QUEUE_SCOPE:-all}"
 OTHER_REPOS="${OTHER_REPOS-Dhanbad94/ai-tms-riderapp-playwright-e2e-tests Dhanbad94/tms-driverapp-e2e-tests}"
-OTHER_TEST_WORKFLOWS="${OTHER_TEST_WORKFLOWS:-^(Rider Tests|Driver App|QA Agent)}"
+OTHER_TEST_WORKFLOWS="${OTHER_TEST_WORKFLOWS:-^(Rider Tests|Driver App|QA Agent|CI$)}"  # "CI" = the driver repo's PR/push emulator smoke on staging
 [ "$QUEUE_SCOPE" = "env" ] && OTHER_REPOS=""
 
 api() { # retry transient API errors a few times
