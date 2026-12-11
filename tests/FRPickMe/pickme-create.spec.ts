@@ -211,10 +211,12 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
     pickmeDrivers,
     pickmeRouteOpen,
     operatorRequests,
+    frDashboardPage,
   }) => {
     void pickmeRouteOpen;
     const [driver] = pickmeDrivers;
-    await driver.holdShuttle();
+    // A shuttle on the request's route: another route's shuttle makes ASSIGN ask to change its route.
+    await driver.holdShuttle(await frDashboardPage.shuttleVinsOnRoute(pickmeLive.route.id));
     await form.open();
     await fillForTestPhone(form, pickmeLive);
     const response = page.waitForResponse((r) => /\/web\/dashboard\/pickmeCreateRequest\b/.test(r.url()), { timeout: TIMEOUTS.NAVIGATION });
