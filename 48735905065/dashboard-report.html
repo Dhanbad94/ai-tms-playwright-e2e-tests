@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#0d9e0d}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#0d9e0d;border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 11, 2026, 7:27 AM | Environment: staging | Duration: 1m 54s</div>
+  </div>
+  <div class="summary">
+    <div class="card total clickable active" data-filter="all"><div class="number">61</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">48</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">0</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">13</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">0</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">0</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">100%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">1m 54s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:100%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">61</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">48</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">0</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">13</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">0</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">0</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header" data-file="auth-teardown-ts-0"><td colspan="5"><strong>📄 auth.teardown.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 2ms</span></td></tr>
+      <tr class="passed" data-file="auth-teardown-ts-0" data-row="test" data-status="passed" data-retried="0" data-search="cleanup auth state passed">
+        <td>✅</td>
+        <td>cleanup auth state</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="auth-setup-ts-1"><td colspan="5"><strong>📄 auth.setup.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3.6s</span></td></tr>
+      <tr class="passed" data-file="auth-setup-ts-1" data-row="test" data-status="passed" data-retried="0" data-search="authenticate passed">
+        <td>✅</td>
+        <td>authenticate</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-create-form-spec-ts-2"><td colspan="5"><strong>📄 asap-create-form.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 4.0s</span></td></tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-001: create opens an empty form in assign now mode @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-001: Create opens an empty form in Assign now mode @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dashboard-spec-ts-3"><td colspan="5"><strong>📄 asap-dashboard.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 4.3s</span></td></tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-001: dispatch page opens in the asap ui @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-001: Dispatch page opens in the ASAP UI @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dispatch-log-spec-ts-4"><td colspan="5"><strong>📄 asap-dispatch-log.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3.9s</span></td></tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-001: completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-001: Completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dispatch-queue-spec-ts-5"><td colspan="5"><strong>📄 asap-dispatch-queue.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 14.6s</span></td></tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-007: reject with a reason moves the request from new requests to completed @smoke @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-007: Reject with a reason moves the request from New Requests to Completed @smoke @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-list-view-spec-ts-6"><td colspan="5"><strong>📄 asap-list-view.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 13.7s</span></td></tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-001: each tab shows its columns, toolbar and default sort; export only on completed @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-001: Each tab shows its columns, toolbar and default sort; Export only on Completed @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-010: export csv writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-010: Export CSV writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-settings-spec-ts-7"><td colspan="5"><strong>📄 asap-settings.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3.0s</span></td></tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-001: the menu shows the asap tabs in order, operation hours / service area schedule / escalations included @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-001: The menu shows the ASAP tabs in order, Operation Hours / Service Area Schedule / Escalations included @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="operation-mode-spec-ts-8"><td colspan="5"><strong>📄 operation-mode.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 5.2s</span></td></tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-001: operation settings has asap pickup selected @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-001: Operation Settings has ASAP Pickup selected @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="escalations-settings-spec-ts-9"><td colspan="5"><strong>📄 escalations-settings.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 5.2s</span></td></tr>
+      <tr class="passed" data-file="escalations-settings-spec-ts-9" data-row="test" data-status="passed" data-retried="0" data-search="esc-nav-001: escalations tab loads with both notification sections @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ESC-NAV-001: Escalations tab loads with both notification sections @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="organization-settings-spec-ts-10"><td colspan="5"><strong>📄 organization-settings.spec.ts</strong>
+        <span class="file-stats">6P / 0F / 0S / 0⚠ — 35.1s</span></td></tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="os-001: verify organization settings page loads @smoke @manager passed">
+        <td>✅</td>
+        <td>OS-001: Verify Organization Settings page loads @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="os-002: verify organization name display @smoke @manager passed">
+        <td>✅</td>
+        <td>OS-002: Verify organization name display @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="os-004: verify tracking id display @smoke @manager passed">
+        <td>✅</td>
+        <td>OS-004: Verify tracking ID display @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="os-007: verify map is visible @smoke @manager passed">
+        <td>✅</td>
+        <td>OS-007: Verify map is visible @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="org-edit-001: edit opens the edit organization modal pre-filled @smoke @manager passed">
+        <td>✅</td>
+        <td>ORG-EDIT-001: Edit opens the Edit Organization modal pre-filled @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="organization-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="nav-manage-001: manage cta opens settings with organization active @smoke @manager passed">
+        <td>✅</td>
+        <td>NAV-MANAGE-001: Manage CTA opens Settings with Organization active @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="settings-navigation-spec-ts-11"><td colspan="5"><strong>📄 settings-navigation.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 7.1s</span></td></tr>
+      <tr class="passed" data-file="settings-navigation-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="sn-001: verify all 11 settings left-panel tabs are visible @smoke @manager passed">
+        <td>✅</td>
+        <td>SN-001: Verify all 11 settings left-panel tabs are visible @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="settings-rbac-spec-ts-12"><td colspan="5"><strong>📄 settings-rbac.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 7.5s</span></td></tr>
+      <tr class="passed" data-file="settings-rbac-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="rbac-006: manager sees manage link in sidebar @smoke passed">
+        <td>✅</td>
+        <td>RBAC-006: Manager sees Manage link in sidebar @smoke</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="settings-rbac-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="rbac-010: operator cannot see manage/settings link @smoke passed">
+        <td>✅</td>
+        <td>RBAC-010: Operator cannot see Manage/Settings link @smoke</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="user-management-spec-ts-13"><td colspan="5"><strong>📄 user-management.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 6S / 0⚠ — 0ms</span></td></tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-r001: verify user management page loads @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-R001: Verify User Management page loads @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-r003: verify existing users displayed @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-R003: Verify existing users displayed @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-c001: verify add user button is visible @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-C001: Verify Add User button is visible @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-c002: verify add user dialog opens @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-C002: Verify Add User dialog opens @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-u001: verify action menu opens on click @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-U001: Verify action menu opens on click @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="user-management-spec-ts-13" data-row="test" data-status="skipped" data-retried="0" data-search="um-u002: verify edit dialog opens @smoke @manager skipped">
+        <td>⏭️</td>
+        <td>UM-U002: Verify Edit dialog opens @smoke @manager</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="whatsapp-settings-spec-ts-14"><td colspan="5"><strong>📄 whatsapp-settings.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 4.5s</span></td></tr>
+      <tr class="passed" data-file="whatsapp-settings-spec-ts-14" data-row="test" data-status="passed" data-retried="0" data-search="wa-nav-001: whatsapp tab loads with all three toggles @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>WA-NAV-001: WhatsApp tab loads with all three toggles @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-foundation-spec-ts-15"><td colspan="5"><strong>📄 pickme-foundation.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 4S / 0⚠ — 9ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-set-001: manager sees pick me requests and request availability with valid values; driver assignment is gone @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SET-001: Manager sees Pick Me Requests and Request availability with valid values; Driver Assignment is gone @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>6ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-rbac-001: manager has stops, routes and manage; the dashboard carries the pick me flags @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-RBAC-001: Manager has Stops, Routes and Manage; the dashboard carries the Pick Me flags @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>1ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-012: the bell opens the request list with active and history tabs @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-012: the bell opens the request list with Active and History tabs @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>2ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-001: pickmerequests returns active / history from the session's org @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-001: pickmeRequests returns Active / History from the session's org @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-route-schedule-spec-ts-16"><td colspan="5"><strong>📄 pickme-route-schedule.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 2S / 0⚠ — 0ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-001: the list shows one card per live schedule, or the empty state when there are none @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-001: the list shows one card per live schedule, or the empty state when there are none @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-020: a pick me route without a route schedule takes requests now, whatever the availability setting @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-020: a Pick Me route without a Route Schedule takes requests now, whatever the availability setting @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="dashboard-spec-ts-17"><td colspan="5"><strong>📄 dashboard.spec.ts</strong>
+        <span class="file-stats">6P / 0F / 0S / 0⚠ — 42.2s</span></td></tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="operator: login, verify menus, and logout @smoke @operator passed">
+        <td>✅</td>
+        <td>Operator: Login, verify menus, and logout @smoke @operator</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="manager: login, verify menus, and logout @smoke @manager passed">
+        <td>✅</td>
+        <td>Manager: Login, verify menus, and logout @smoke @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="compare operator vs manager role-based access @smoke @rbac passed">
+        <td>✅</td>
+        <td>Compare operator vs manager role-based access @smoke @rbac</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="operator: profile access and functionality @smoke @operator @profile passed">
+        <td>✅</td>
+        <td>Operator: Profile access and functionality @smoke @operator @profile</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="manager: profile access and functionality @smoke @manager @profile passed">
+        <td>✅</td>
+        <td>Manager: Profile access and functionality @smoke @manager @profile</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="dashboard-spec-ts-17" data-row="test" data-status="passed" data-retried="0" data-search="profile: role comparison test @smoke @profile @rbac passed">
+        <td>✅</td>
+        <td>Profile: Role comparison test @smoke @profile @rbac</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="login-spec-ts-18"><td colspan="5"><strong>📄 login.spec.ts</strong>
+        <span class="file-stats">8P / 0F / 0S / 0⚠ — 24.9s</span></td></tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should display all login page elements @smoke @system passed">
+        <td>✅</td>
+        <td>should display all login page elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>594ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should handle empty credentials @smoke @regression passed">
+        <td>✅</td>
+        <td>should handle empty credentials @smoke @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should navigate to activate account page and verify elements @smoke @system passed">
+        <td>✅</td>
+        <td>should navigate to activate account page and verify elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should navigate to forgot password page @smoke @system passed">
+        <td>✅</td>
+        <td>should navigate to forgot password page @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should login with valid credentials @smoke @system @regression passed">
+        <td>✅</td>
+        <td>should login with valid credentials @smoke @system @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should login as operator and manager @smoke @system passed">
+        <td>✅</td>
+        <td>should login as operator and manager @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should display all activate account page elements @smoke @system passed">
+        <td>✅</td>
+        <td>should display all activate account page elements @smoke @system</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="login-spec-ts-18" data-row="test" data-status="passed" data-retried="0" data-search="should handle empty form submission @smoke @regression passed">
+        <td>✅</td>
+        <td>should handle empty form submission @smoke @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="profile-spec-ts-19"><td colspan="5"><strong>📄 profile.spec.ts</strong>
+        <span class="file-stats">9P / 0F / 0S / 0⚠ — 10.7s</span></td></tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-001: profile page loads at /profile @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-001: Profile page loads at /profile @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-002: profile page displays the profile heading @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-002: Profile page displays the Profile heading @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-003: profile page has profile details and change password tabs @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-003: Profile page has Profile Details and Change Password tabs @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-001: profile details tab is active by default @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-001: Profile Details tab is active by default @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-002: profile details shows a non-empty name @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-002: Profile Details shows a non-empty Name @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>897ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-003: profile details shows a valid email address @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-003: Profile Details shows a valid email address @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-tabs-001: clicking change password tab shows the password form @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-TABS-001: Clicking Change Password tab shows the password form @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-pwd-001: change password tab shows all three password fields @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-PWD-001: Change Password tab shows all three password fields @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-pwd-002: change password tab shows the update button @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-PWD-002: Change Password tab shows the Update button @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="reports-spec-ts-20"><td colspan="5"><strong>📄 reports.spec.ts</strong>
+        <span class="file-stats">4P / 0F / 1S / 0⚠ — 12.2s</span></td></tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-001: reports menu is shown and analytics menu is gone @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-001: Reports menu is shown and Analytics menu is gone @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>2.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-002: reports menu opens /insights and is marked active @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-002: Reports menu opens /insights and is marked active @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-003: /insights embeds the analytics app for this environment @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-003: /insights embeds the analytics app for this environment @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="reports-spec-ts-20" data-row="test" data-status="skipped" data-retried="0" data-search="rep-tab-000: tab bar lists all six tabs @smoke @manager @prod skipped">
+        <td>⏭️</td>
+        <td>REP-TAB-000: tab bar lists all six tabs @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>960ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-007: operator sees reports and it opens analytics for their org @smoke @operator @prod passed">
+        <td>✅</td>
+        <td>REP-007: Operator sees Reports and it opens analytics for their org @smoke @operator @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
+</body></html>
