@@ -1,12 +1,12 @@
 name: Scheduled Tests - Preproduction
 
 # Schedule:
-# - Full suite nightly Mon-Fri at 07:00 UTC (overnight ET: 3 AM EDT / 2 AM EST)
+# - Full suite nightly Mon-Fri at 07:52 UTC = 13:22 IST (overnight ET)
 
 on:
   schedule:
-    # Mon-Fri at 07:00 UTC (overnight ET) - full pre-release validation suite
-    - cron: '0 7 * * 1-5'
+    # Mon-Fri at 07:52 UTC = 13:22 IST (overnight ET) - full pre-release validation suite
+    - cron: '52 7 * * 1-5'
 
   # Allow manual trigger
   workflow_dispatch:

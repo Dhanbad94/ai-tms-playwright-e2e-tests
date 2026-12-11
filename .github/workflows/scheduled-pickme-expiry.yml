@@ -11,7 +11,7 @@ name: Scheduled Tests - Pick Me Expiry (Staging)
 #   answers, Tue/Thu one a driver accepted and never drove for.
 # - Run by hand (Actions → this workflow → Run workflow) only between about
 #   21:20 and 21:55 IST; outside that window the test skips.
-# - Queues behind any other staging run (wait_for_env_turn.sh lists this file).
+# - Queues behind any earlier operator, rider or driver app test run (wait_for_env_turn.sh lists this file).
 
 on:
   schedule:

@@ -7,13 +7,13 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 | Workflow | Trigger | Purpose | Schedule |
 |----------|---------|---------|----------|
 | [playwright.yml](#playwrightyml) | Push to main, PR, Manual | Tests what a PR changed (smoke on push to main) | On push/PR to main |
-| [scheduled-staging.yml](#scheduled-stagingyml) | Scheduled, Manual | Automated testing on staging environment | Daily smoke (6 AM UTC), Regression (Tue/Thu 8 AM UTC) |
-| [scheduled-pickme-staging.yml](#scheduled-pickme-stagingyml) | Scheduled, Manual | Pick Me (Fixed Route) on staging, one worker, no retries | Tue/Thu 11:30 AM UTC (17:00 IST) |
-| [scheduled-full.yml](#scheduled-fullyml) | Scheduled, Manual | Full multi-browser test suite | Saturday 5 AM UTC |
-| [scheduled-production.yml](#scheduled-productionyml) | Scheduled, Manual | Production health checks (read-only @prod only) | Daily 5 AM UTC (overnight ET) |
-| [scheduled-preprod.yml](#scheduled-prepprepd.ymlyml) | Scheduled, Manual | Pre-production validation | Nightly Mon–Fri 7 AM UTC (overnight ET) |
+| [scheduled-staging.yml](#scheduled-stagingyml) | Scheduled, Manual | Automated testing on staging environment | Smoke Mon–Fri 06:07 UTC (11:37 IST), Regression Tue/Thu 08:37 UTC (14:07 IST) |
+| [scheduled-pickme-staging.yml](#scheduled-pickme-stagingyml) | Scheduled, Manual | Pick Me (Fixed Route) on staging, one worker, no retries | Tue/Thu 11:37 UTC (17:07 IST) |
+| [scheduled-full.yml](#scheduled-fullyml) | Scheduled, Manual | Full multi-browser test suite | Saturday 06:07 UTC (11:37 IST) |
+| [scheduled-production.yml](#scheduled-productionyml) | Scheduled, Manual | Production health checks (read-only @prod only) | Daily 05:07 UTC (10:37 IST) |
+| [scheduled-preprod.yml](#scheduled-prepprepd.ymlyml) | Scheduled, Manual | Pre-production validation | Mon–Fri 07:52 UTC (13:22 IST) |
 | [update-version.yml](#update-versionyml) | Manual dispatch | Automates version bumping in package files | On demand |
-| [qa-agent.yml](#qa-agentyml) | Scheduled, Manual | AI QA agent (report-only): runs impacted tests, triages failures, posts to Slack | Mon/Wed/Fri 09:30 UTC (staging) |
+| [qa-agent.yml](#qa-agentyml) | Scheduled, Manual | AI QA agent (report-only): runs impacted tests, triages failures, posts to Slack | Mon/Wed/Fri 10:37 UTC (16:07 IST, staging) |
 | [typecheck.yml](#typecheckyml) | PR, push to main, Manual | `tsc --noEmit` gate (Playwright's esbuild doesn't type-check) | On every PR |
 | [prune-gh-pages.yml](#prune-gh-pagesyml) | Scheduled, Manual | Keeps only the newest N per-run dashboards on gh-pages (default 60) | Sunday 03:00 UTC |
 
@@ -42,8 +42,8 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 ### scheduled-staging.yml
 **Purpose**: Automated testing on staging environment
 - **Schedule**:
-  - **Smoke tests**: Monday-Friday at 6:00 AM UTC
-  - **Regression tests**: Tuesday & Thursday at 8:00 AM UTC
+  - **Smoke tests**: Monday-Friday at 06:07 UTC (11:37 IST)
+  - **Regression tests**: Tuesday & Thursday at 08:37 UTC (14:07 IST), chosen by which cron fired
 - **Features**:
   - Secret verification before running tests
   - Slack notifications on failure
@@ -58,17 +58,17 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ### scheduled-pickme-staging.yml
 **Purpose**: Pick Me (Fixed Route mode) tests on staging, org AUTOFR (`tests/FRPickMe`)
-- **Schedule**: Tuesday & Thursday at 11:30 AM UTC (17:00 IST, inside route 2499's Pick Me hours); outside them the live tests skip with the API's reason
+- **Schedule**: Tuesday & Thursday at 11:37 UTC (17:07 IST, inside route 2499's Pick Me hours); outside them the live tests skip with the API's reason
 - **Why its own workflow**: the live tests create real Pick Me requests with the team's test phone (the rider API texts it, ~20 messages a run) and log the automation drivers in, so they run alone, one worker, no retries
 - **Secrets**: `STAGING_PICKME_MANAGER_EMAIL/PASSWORD`, `STAGING_PICKME_OPERATOR_EMAIL/PASSWORD`, `STAGING_PICKME_DRIVER1/2_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER/PASS`; skipped when they are missing
-- **Queue**: waits behind other staging runs (`wait_for_env_turn.sh`)
+- **Queue**: waits behind earlier operator, rider and driver app test runs (`wait_for_env_turn.sh`)
 - **Manual Trigger**: Yes (Actions → Scheduled Tests - Pick Me (Staging) → Run workflow). Optional `spec` input: spec files or a folder under `tests/FRPickMe` (default: the whole folder), e.g. `tests/FRPickMe/pickme-driver-accept.spec.ts` to run one spec with the CI secrets and no texts. Scheduled runs always run the whole folder.
 
 ---
 
 ### scheduled-full.yml
 **Purpose**: Comprehensive multi-browser testing on staging
-- **Schedule**: Saturday at 5:00 AM UTC
+- **Schedule**: Saturday at 06:07 UTC (11:37 IST)
 - **Browsers**: Chromium, Firefox, WebKit (parallel execution)
 - **What it does**:
   - Full cross-browser validation
@@ -84,7 +84,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 ### scheduled-production.yml
 **Purpose**: Production health checks (read-only, non-destructive tests only)
 - **Schedule**:
-  - **Daily** at 05:00 UTC (overnight ET: 1 AM EDT / 12 AM EST) — read-only `@prod` health check
+  - **Daily** at 05:07 UTC (10:37 IST; overnight ET) — read-only `@prod` health check
 - **⚠️ Safety Features**:
   - Manual runs require confirmation (`CONFIRM` string)
   - Execution is always restricted to read-only `@prod`-tagged tests (`--grep @prod`)
@@ -100,7 +100,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ### scheduled-preprod.yml
 **Purpose**: Pre-production environment validation
-- **Schedule**: Nightly Monday–Friday at 07:00 UTC (overnight ET: 3 AM EDT / 2 AM EST) — full suite
+- **Schedule**: Monday–Friday at 07:52 UTC (13:22 IST; overnight ET) — full suite
 - **Supports**: All test types and suites
 - **Use case**: Validate changes before production deployment
 
@@ -123,7 +123,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ### qa-agent.yml
 **Purpose**: Runs the AI QA agent from `docs/QA_AGENT_PROMPT.md` with Claude Code in headless mode
-- **Trigger**: Mon/Wed/Fri 09:30 UTC (staging), or manual dispatch — choose `staging` or `preproduction` (production is refused)
+- **Trigger**: Mon/Wed/Fri 10:37 UTC (16:07 IST, staging), or manual dispatch — choose `staging` or `preproduction` (production is refused)
 - **Across runs**: reads the previous successful run's saved result to compare build stamps, and (with the app source) diffs the deployed branch since that run
 - **Report-only**: read-only job token; the agent can only read files and run `npx playwright test`. It opens no PRs or issues and edits nothing.
 - **What it does**: runs `@smoke` (plus impacted tags when a diff is available; `@prod` only on preproduction), classifies every failure, posts a Slack summary, and uploads the result JSON, the final answer, a tool-call timeline (`.tools.md`, incl. refused calls) and the full redacted transcript (`.jsonl`) as an artifact. The run goes red if the agent returns no result.
@@ -145,16 +145,39 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ---
 
-### Staging load
-Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10–24s with two overlapping runs), so CI runs against staging use **2 workers** and runs against the same environment never overlap.
+### No overlapping test runs (operator, rider, driver app)
+Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 workers, 6.4s with 4, 10–24s with two overlapping runs), and the three suites share the staging orgs, routes 2499/2500 and drivers 3656/3657. Since 2026-12-11, **no two test runs of the operator, rider and driver app suites overlap, on any environment**. Two things keep them apart:
 
-Every test job (`playwright.yml`, `scheduled-staging.yml`, `scheduled-pickme-staging.yml`, `scheduled-full.yml`, `scheduled-preprod.yml`, `scheduled-production.yml`, `qa-agent.yml`) starts its test step with **`.github/scripts/wait_for_env_turn.sh <env>`**. It lists the repo's unfinished runs and waits while any run that started earlier targets the same environment: a first-come-first-served queue. The wait shows in the job log as "waiting for earlier run(s) on staging" with links to them.
+**1. One timetable** for the three repos (each repo sets its own crons to it). Minutes are off :00 / :30, where GitHub's scheduler is busiest. Each slot leaves the longest recent run plus about 15 minutes.
+
+| IST | UTC cron | Days | Run (longest recent) |
+|---|---|---|---|
+| 10:37 | `7 5` | daily | Operator Production (45m) |
+| 11:37 | `7 6` | Mon–Fri | Operator Staging smoke (15m) |
+| 12:07 | `37 6` | Mon/Wed/Fri | Rider Staging (62m) |
+| 12:07 | `37 6` | Tue/Thu | Driver Staging (25m) |
+| 13:22 | `52 7` | Mon–Fri | Operator Preprod (30m) |
+| 14:07 | `37 8` | Mon/Wed/Fri | Rider Preprod (35m) |
+| 14:07 | `37 8` | Tue/Thu | Operator Staging regression (15m) |
+| 14:52 | `22 9` | Mon/Wed/Fri | Rider Production (16m) |
+| 15:22 | `52 9` | Wed / Fri | Driver Preprod (Wed) / Driver Production (Fri) |
+| 15:37 | `7 10` | Tue/Thu | Driver Pick Me Staging (10m) |
+| 16:07 | `37 10` | Mon/Wed/Fri | Operator QA agent |
+| 16:37 | `7 11` | Mon/Wed/Fri | Rider QA agent |
+| 17:07 | `37 11` | Tue/Thu | Operator Pick Me Staging (45m), inside Pick Me hours |
+| 17:07 | `37 11` | Wed | Rider Staging, 2nd run |
+| 18:22 | `52 12` | Wed | Rider Preprod, 2nd run |
+| 21:40 | `10 16` | Mon–Fri | Operator Pick Me Expiry (5m), needs the evening |
+| Sat 11:37 | `7 6` | Sat | Operator Full multi-browser suite (180m) |
+
+**2. A shared queue**, because GitHub starts scheduled runs on these repos 10–17 hours late (measured 2026-12-11), so the cron times alone can't keep runs apart. Every test job (`playwright.yml`, `scheduled-staging.yml`, `scheduled-pickme-staging.yml`, `scheduled-pickme-expiry.yml`, `scheduled-full.yml`, `scheduled-preprod.yml`, `scheduled-production.yml`, `qa-agent.yml`) starts its test step with **`.github/scripts/wait_for_env_turn.sh <env>`**. It waits while any earlier unfinished test run exists, in this repo or in the rider (`Rider Tests …`, `QA Agent`) and driver (`Driver App …`) repos: a first-come-first-served queue. Those repos are public, so the job's own `GITHUB_TOKEN` can list their runs. The job log shows "waiting for earlier test runs" with links.
 
 - **Nothing is cancelled.** This replaced the shared `e2e-staging` concurrency group (PR #34), which kept only one pending run and cancelled the rest.
-- **Environment of a run:** fixed by the workflow file, or, for `playwright.yml` (manual runs), `scheduled-full.yml` and `qa-agent.yml`, the `[<env>]` at the end of the run name.
+- **The other repos** run their own copy of the queue, so a run there also waits for ours.
 - **Matrix legs** of one `scheduled-full.yml` run don't wait for each other.
 - **A re-run** queues behind the runs already waiting.
-- **Limits:** the wait gives up after 90 minutes and starts anyway, with a warning; if the API fails, it doesn't wait at all. Job timeouts include those 90 minutes.
+- **Limits:** the wait gives up after 90 minutes and starts anyway, with a warning. If the API fails for this repo, it doesn't wait at all; if it fails for another repo, that repo counts as idle for that check. Job timeouts include those 90 minutes.
+- **Old rule:** `QUEUE_SCOPE=env` waits only for this repo's runs on the same environment.
 - **Stale PR runs:** a new push to a PR cancels that PR's older `playwright.yml` run.
 
 ---

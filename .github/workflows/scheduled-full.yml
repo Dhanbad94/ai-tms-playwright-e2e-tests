@@ -3,12 +3,13 @@ name: Scheduled Tests - Full Suite (Multi-Browser)
 run-name: Full Suite [${{ inputs.environment || 'staging' }}]
 
 # Schedule:
-# - Saturday at 5:00 AM UTC - Comprehensive multi-browser run on staging
+# - Saturday at 06:07 UTC = 11:37 IST - Comprehensive multi-browser run on staging
+#   (after Saturday's 05:07 production check)
 
 on:
   schedule:
-    # Saturday at 5:00 AM UTC
-    - cron: '0 5 * * 6'
+    # Saturday at 06:07 UTC = 11:37 IST
+    - cron: '7 6 * * 6'
 
   # Allow manual trigger
   workflow_dispatch:

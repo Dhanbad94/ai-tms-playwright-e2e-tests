@@ -6,16 +6,16 @@ name: Scheduled Tests - Pick Me (Staging)
 #   (one worker): they create real Pick Me requests with the team's test phone
 #   (the rider API texts it, ~20 messages a run) and log the two automation
 #   drivers in through the driver API.
-# - 11:30 UTC = 17:00 IST, inside route 2499's Pick Me hours (Mon-Fri
+# - 11:37 UTC = 17:07 IST, inside route 2499's Pick Me hours (Mon-Fri
 #   16:00-22:00 IST). Outside them the live tests skip with the API's reason.
 # - Tuesday and Thursday only, to keep the text messages down; run it by hand
 #   (Actions → this workflow → Run workflow) any other time.
 # - No retries: a live test that fails once is reported as failed.
-# - Queues behind any other staging run (wait_for_env_turn.sh lists this file).
+# - Queues behind any earlier operator, rider or driver app test run (wait_for_env_turn.sh lists this file).
 
 on:
   schedule:
-    - cron: '30 11 * * 2,4'
+    - cron: '37 11 * * 2,4'
   workflow_dispatch:
     inputs:
       spec:
