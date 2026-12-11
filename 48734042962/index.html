@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#f9a825}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#f9a825;border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 11, 2026, 7:10 AM | Environment: staging | Duration: 7m 21s</div>
+  </div>
+  <div class="summary">
+    <div class="card total clickable active" data-filter="all"><div class="number">15</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">9</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">3</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">3</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">0</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">0</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">75%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">7m 21s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:75%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">15</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">9</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">3</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">3</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">0</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">0</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header" data-file="pickme-create-spec-ts-0"><td colspan="5"><strong>📄 pickme-create.spec.ts</strong>
+        <span class="file-stats">2P / 1F / 2S / 0⚠ — 1m 24s</span></td></tr>
+      <tr class="passed" data-file="pickme-create-spec-ts-0" data-row="test" data-status="passed" data-retried="0" data-search="pm-crt-001: the form lists the org's fixed route routes and, for a route, only its on-demand stops @regression passed">
+        <td>✅</td>
+        <td>PM-CRT-001: the form lists the org's Fixed Route routes and, for a route, only its on-demand stops @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="pickme-create-spec-ts-0" data-row="test" data-status="passed" data-retried="0" data-search="pm-crt-005: field rules show the form's messages after a submit attempt; clear empties the form; nothing is sent @regression @negative passed">
+        <td>✅</td>
+        <td>PM-CRT-005: field rules show the form's messages after a submit attempt; Clear empties the form; nothing is sent @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="failed" data-file="pickme-create-spec-ts-0" data-row="test" data-status="failed" data-retried="0" data-search="pm-crt-002: create dispatch creates a pending request: toast, card &quot;created by you&quot; with riders and stop, drivers are offered it @regression failed">
+        <td>❌</td>
+        <td>PM-CRT-002: Create Dispatch creates a pending request: toast, card "Created by you" with riders and stop, drivers are offered it @regression</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="error-row" data-file="pickme-create-spec-ts-0" data-row="error" data-status="failed" data-retried="0" data-search="pm-crt-002: create dispatch creates a pending request: toast, card &quot;created by you&quot; with riders and stop, drivers are offered it @regression failed"><td></td><td colspan="4" class="error-msg">Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoContain[2m([22m[32mexpected[39m[2m) // indexOf[22m
+
+Expected value: [32m"Pick Me request </td></tr>
+      <tr class="skipped" data-file="pickme-create-spec-ts-0" data-row="test" data-status="skipped" data-retried="0" data-search="pm-crt-003 / asg-002: after create dispatch the map's assign card opens for the new request; assigning from it gives the request to that driver @regression skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-003 / ASG-002: after Create Dispatch the map's assign card opens for the new request; assigning from it gives the request to that driver @regression</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-create-spec-ts-0" data-row="test" data-status="skipped" data-retried="0" data-search="pm-crt-011 / crt-009: a double-click on create dispatch sends one request; the same phone again while it is open makes a second, separate request (operators are not limited) @regression @edge skipped">
+        <td>⏭️</td>
+        <td>PM-CRT-011 / CRT-009: a double-click on Create Dispatch sends one request; the same phone again while it is open makes a second, separate request (operators are not limited) @regression @edge</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-guards-route-spec-ts-1"><td colspan="5"><strong>📄 pickme-guards-route.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 24.3s</span></td></tr>
+      <tr class="passed" data-file="pickme-guards-route-spec-ts-1" data-row="test" data-status="passed" data-retried="0" data-search="pm-grd-003: edit route — removing the on-demand stop a rider waits at (pending) is refused: &quot;riders are waiting here&quot; (1 needs a driver), the stop stays on the route @regression @negative passed">
+        <td>✅</td>
+        <td>PM-GRD-003: Edit Route — removing the on-demand stop a rider waits at (pending) is refused: "Riders are waiting here" (1 needs a driver), the stop stays on the route @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="pickme-guards-route-spec-ts-1" data-row="test" data-status="passed" data-retried="0" data-search="pm-grd-003: stops page — moving the on-demand stop a rider waits at (accepted, waiting for its trip) is refused with the reason; the stop does not move @regression @negative passed">
+        <td>✅</td>
+        <td>PM-GRD-003: Stops page — moving the on-demand stop a rider waits at (accepted, waiting for its trip) is refused with the reason; the stop does not move @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-map-offduty-spec-ts-2"><td colspan="5"><strong>📄 pickme-map-offduty.spec.ts</strong>
+        <span class="file-stats">0P / 1F / 0S / 0⚠ — 1m 8s</span></td></tr>
+      <tr class="failed" data-file="pickme-map-offduty-spec-ts-2" data-row="test" data-status="failed" data-retried="0" data-search="pm-map-011: the card's rows say why a driver isn't ready; a driver on another route's trip is refused on assign, an off-duty driver needs the page's warning dialog @regression @edge failed">
+        <td>❌</td>
+        <td>PM-MAP-011: the card's rows say why a driver isn't ready; a driver on another route's trip is refused on ASSIGN, an off-duty driver needs the page's warning dialog @regression @edge</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="error-row" data-file="pickme-map-offduty-spec-ts-2" data-row="error" data-status="failed" data-retried="0" data-search="pm-map-011: the card's rows say why a driver isn't ready; a driver on another route's trip is refused on assign, an off-duty driver needs the page's warning dialog @regression @edge failed"><td></td><td colspan="4" class="error-msg">Error: driver 2's row is listed
+
+[31mTimed out 10000ms waiting for [39m[2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m
+
+Locator: </td></tr>
+      <tr class="file-header" data-file="pickme-map-view-shuttle-spec-ts-3"><td colspan="5"><strong>📄 pickme-map-view-shuttle.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 27.5s</span></td></tr>
+      <tr class="passed" data-file="pickme-map-view-shuttle-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="pm-map-006: an accepted request's card names the driver's shuttle and &quot;view shuttle&quot; brings the map to it and opens its card with the request; with the shuttle given back, neither shows @regression @e2e passed">
+        <td>✅</td>
+        <td>PM-MAP-006: an accepted request's card names the driver's shuttle and "View shuttle" brings the map to it and opens its card with the request; with the shuttle given back, neither shows @regression @e2e</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-midtrip-spec-ts-4"><td colspan="5"><strong>📄 pickme-midtrip.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 58.6s</span></td></tr>
+      <tr class="passed" data-file="pickme-midtrip-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="pm-asg-009: the operator assigns a driver who is mid-trip on the route → the request joins the running trip (heading to pickup at once, the stop is added to the run); the driver serves it → trip completed @regression passed">
+        <td>✅</td>
+        <td>PM-ASG-009: the operator assigns a driver who is mid-trip on the route → the request joins the running trip (Heading to pickup at once, the stop is added to the run); the driver serves it → Trip completed @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>31.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="pickme-midtrip-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="pm-asg-010: assigning a driver whose running trip has already driven past the on-demand stop must not answer &quot;driver assigned&quot; while the stop stays off their trip @regression @negative passed">
+        <td>✅</td>
+        <td>PM-ASG-010: assigning a driver whose running trip has already driven past the on-demand stop must not answer "Driver assigned" while the stop stays off their trip @regression @negative</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-operator-trip-spec-ts-5"><td colspan="5"><strong>📄 pickme-operator-trip.spec.ts</strong>
+        <span class="file-stats">2P / 0F / 0S / 0⚠ — 1m 1s</span></td></tr>
+      <tr class="passed" data-file="pickme-operator-trip-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="pm-e2e-004 / life-003 / trip-001 / trip-002: assigned → trip starts (heading to pickup) → picked up (picked up · time) → trip ends (history &quot;trip completed&quot;, with the driver) @regression passed">
+        <td>✅</td>
+        <td>PM-E2E-004 / LIFE-003 / TRIP-001 / TRIP-002: assigned → trip starts (Heading to pickup) → picked up (Picked up · time) → trip ends (History "Trip completed", with the driver) @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>34.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="pickme-operator-trip-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="pm-e2e-007: the driver marks the rider no-show → card no-show; after the trip ends history shows &quot;no-show&quot;, the driver and why @regression passed">
+        <td>✅</td>
+        <td>PM-E2E-007: the driver marks the rider no-show → card No-show; after the trip ends History shows "No-show", the driver and why @regression</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-races-spec-ts-6"><td colspan="5"><strong>📄 pickme-races.spec.ts</strong>
+        <span class="file-stats">0P / 1F / 1S / 0⚠ — 1m 8s</span></td></tr>
+      <tr class="failed" data-file="pickme-races-spec-ts-6" data-row="test" data-status="failed" data-retried="0" data-search="pm-asg-008: the operator and the manager assign the same request to different drivers at the same moment → exactly one assign wins; the other screen shows &quot;cannot assign&quot; with the reason; both end on the winner @regression @negative failed">
+        <td>❌</td>
+        <td>PM-ASG-008: the Operator and the Manager assign the same request to different drivers at the same moment → exactly one assign wins; the other screen shows "Cannot assign" with the reason; both end on the winner @regression @negative</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="error-row" data-file="pickme-races-spec-ts-6" data-row="error" data-status="failed" data-retried="0" data-search="pm-asg-008: the operator and the manager assign the same request to different drivers at the same moment → exactly one assign wins; the other screen shows &quot;cannot assign&quot; with the reason; both end on the winner @regression @negative failed"><td></td><td colspan="4" class="error-msg">Error: page.goto: Navigation to "https://php-staging.trackmyshuttle.com/dashboard" is interrupted by another navigation to "https://php-staging.trackm</td></tr>
+      <tr class="skipped" data-file="pickme-races-spec-ts-6" data-row="test" data-status="skipped" data-retried="0" data-search="pm-asg-005: the operator confirms &quot;reject request&quot; after a driver already accepted → the decline is refused (&quot;cannot reject&quot; with the reason); the card shows the driver; the rider stays accepted @regression @negative skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-005: the operator confirms "Reject request" after a driver already accepted → the decline is refused ("Cannot reject" with the reason); the card shows the driver; the rider stays accepted @regression @negative</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
+</body></html>
