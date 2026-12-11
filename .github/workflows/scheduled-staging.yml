@@ -1,15 +1,15 @@
 name: Scheduled Tests - Staging
 
 # Schedule:
-# - Daily smoke tests Mon-Fri at 6:00 AM UTC
-# - Regression tests Tue, Thu at 8:00 AM UTC
+# - Daily smoke tests Mon-Fri at 06:07 UTC = 11:37 IST
+# - Regression tests Tue, Thu at 08:37 UTC = 14:07 IST
 
 on:
   schedule:
-    # Daily smoke tests Monday-Friday at 6:00 AM UTC
-    - cron: '0 6 * * 1-5'
-    # Regression tests Tuesday and Thursday at 8:00 AM UTC
-    - cron: '0 8 * * 2,4'
+    # Daily smoke tests Monday-Friday at 06:07 UTC = 11:37 IST
+    - cron: '7 6 * * 1-5'
+    # Regression tests Tuesday and Thursday at 08:37 UTC = 14:07 IST
+    - cron: '37 8 * * 2,4'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -122,11 +122,9 @@ jobs:
             TEST_TYPE="${{ github.event.inputs.test_type }}"
             TEST_SUITE="${{ github.event.inputs.test_suite }}"
           else
-            # Determine based on cron schedule
-            HOUR=$(date -u +%H)
-            DAY=$(date -u +%u)
-
-            if [ "$HOUR" == "08" ] && ([ "$DAY" == "2" ] || [ "$DAY" == "4" ]); then
+            # Determine by WHICH cron fired, not the clock: GitHub starts scheduled
+            # runs hours late here, so a clock check turned regression runs into smoke.
+            if [ "${{ github.event.schedule }}" == "37 8 * * 2,4" ]; then
               TEST_TYPE="regression"
             else
               TEST_TYPE="smoke"

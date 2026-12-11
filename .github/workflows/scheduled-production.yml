@@ -1,7 +1,8 @@
 name: Scheduled Tests - Production
 
 # Schedule:
-# - Daily read-only @prod health check at 05:00 UTC (overnight ET: 1 AM EDT / 12 AM EST)
+# - Daily read-only @prod health check at 05:07 UTC = 10:37 IST (overnight ET); first slot of
+#   the shared no-overlap timetable (operator / rider / driver suites, docs in workflows README)
 
 # ⚠️ PRODUCTION SAFETY NOTES:
 # - Only read-only @prod-tagged tests run (enforced via --grep @prod below)
@@ -11,8 +12,8 @@ name: Scheduled Tests - Production
 
 on:
   schedule:
-    # Daily at 05:00 UTC (overnight ET) - read-only @prod health check
-    - cron: '0 5 * * *'
+    # Daily at 05:07 UTC = 10:37 IST (overnight ET) - read-only @prod health check
+    - cron: '7 5 * * *'
 
   # Allow manual trigger
   workflow_dispatch:

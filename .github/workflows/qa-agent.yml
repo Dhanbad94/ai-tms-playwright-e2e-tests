@@ -44,10 +44,10 @@ run-name: QA Agent [${{ inputs.environment || 'staging' }}]
 # warns and falls back to NO-DIFF mode instead of failing.
 
 on:
-  # Mon/Wed/Fri 09:30 UTC, after the scheduled production (05:00), staging
-  # smoke (06:00), preprod (07:00) and Tue/Thu regression (08:00) runs.
+  # Mon/Wed/Fri 10:37 UTC = 16:07 IST, after the morning production, staging,
+  # rider and preprod runs of the shared no-overlap timetable (workflows README).
   schedule:
-    - cron: '30 9 * * 1,3,5'
+    - cron: '37 10 * * 1,3,5'
   workflow_dispatch:
     inputs:
       environment:
