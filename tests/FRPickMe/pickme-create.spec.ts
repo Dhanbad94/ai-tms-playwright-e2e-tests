@@ -44,7 +44,7 @@ test.describe("Pick Me — Create Pick Me Request form (nothing saved) @fr-pickm
 
     await test.step("routes = the server's Fixed Route routes", async () => {
       expect((await form.optionValues(form.routeSelect)).sort()).toEqual(routes.map((r) => String(r.route_id)).sort());
-      await expect(form.stopSelect).toBeDisabled();
+      await expect(form.stopPicker).toBeDisabled();
     });
 
     await test.step("stops = that route's on-demand stops only", async () => {
@@ -80,7 +80,7 @@ test.describe("Pick Me — Create Pick Me Request form (nothing saved) @fr-pickm
     });
 
     await test.step("digits are dropped as typed (since 2026-12-08), so a name of digits leaves the field empty", async () => {
-      await form.stopSelect.selectOption(String(pickmeLive.onDemandStop.id));
+      await form.chooseStop(pickmeLive.onDemandStop.id);
       await expect(form.stopError).toHaveText("");
       await form.nameInput.pressSequentially("1234");
       await expect(form.nameInput).toHaveValue("");
@@ -129,7 +129,7 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
   /** Fill the form for the team's test phone; asserts +91 before anything can be sent. */
   async function fillForTestPhone(form: import("../../pages/FRPickMe/fr-pickme-create.page").FrPickmeCreatePanel, live: import("./fixtures/pickme-live-fixtures").PickmeLiveSetup) {
     await form.chooseRoute(live.route.id);
-    await form.stopSelect.selectOption(String(live.onDemandStop.id));
+    await form.chooseStop(live.onDemandStop.id);
     await form.nameInput.fill(NAME);
     await form.ridersSelect.selectOption("2");
     await form.setPhoneCountry("in");

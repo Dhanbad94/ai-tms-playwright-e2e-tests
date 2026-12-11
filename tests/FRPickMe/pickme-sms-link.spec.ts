@@ -51,7 +51,7 @@ test.describe("Pick Me — the rider's text message link @fr-pickme @operator @c
     await frDashboardPage.goto(getBaseUrl());
     await form.open();
     await form.chooseRoute(pickmeLive.route.id);
-    await form.stopSelect.selectOption(String(pickmeLive.onDemandStop.id));
+    await form.chooseStop(pickmeLive.onDemandStop.id);
     await form.nameInput.fill(NAME);
     await form.ridersSelect.selectOption("1");
     const which = (process.env.PICKME_E2E003_PHONE ?? "team") as keyof typeof PHONES;

@@ -19,13 +19,23 @@ import { TIMEOUTS } from "../../constants";
  *   request (`.pm-card[data-kind="request"]`).
  *
  * Form tests block pickmeCreateRequest (the `blockedWrites` fixture).
+ *
+ * Route and On-demand stop (staging since 2026-12-11): each is a button
+ * (aria-haspopup="listbox") that opens a `role="listbox"` of `role="option"`
+ * rows (`data-i` = position among the real options). The original <select>
+ * stays in the DOM, display:none and aria-hidden, and holds the value and the
+ * options: read from the select, pick through the button with pickFromList().
  */
 export class FrPickmeCreatePanel {
   readonly page: Page;
   readonly openButton: Locator;
   readonly panel: Locator;
+  /** The hidden <select>s: value, options, disabled. */
   readonly routeSelect: Locator;
   readonly stopSelect: Locator;
+  /** The visible pickers (open the listbox). */
+  readonly routePicker: Locator;
+  readonly stopPicker: Locator;
   readonly nameInput: Locator;
   readonly ridersSelect: Locator;
   readonly phoneInput: Locator;
@@ -43,8 +53,10 @@ export class FrPickmeCreatePanel {
     this.page = page;
     this.openButton = page.getByRole("button", { name: "Pick Me request" });
     this.panel = page.getByRole("dialog", { name: "Create Pick Me Request" });
-    this.routeSelect = this.panel.getByLabel("Route", { exact: true });
-    this.stopSelect = this.panel.getByLabel("On-demand stop");
+    this.routeSelect = this.panel.locator("select.pmc-route");
+    this.stopSelect = this.panel.locator("select.pmc-stop");
+    this.routePicker = this.panel.getByRole("button", { name: "Route", exact: true });
+    this.stopPicker = this.panel.getByRole("button", { name: "On-demand stop", exact: true });
     this.nameInput = this.panel.getByLabel("Rider name");
     this.ridersSelect = this.panel.getByLabel("Riders", { exact: true });
     this.phoneInput = this.panel.getByLabel("Rider phone");
@@ -76,8 +88,13 @@ export class FrPickmeCreatePanel {
    * response).
    */
   async chooseRoute(routeId: number): Promise<void> {
-    await this.routeSelect.selectOption(String(routeId));
+    await pickFromList(this.routePicker, this.routeSelect, String(routeId));
     await expect(this.panel.locator(".pmc-avail")).toHaveText("", { timeout: TIMEOUTS.NAVIGATION });
+  }
+
+  /** Pick an on-demand stop through its picker, as a user does. */
+  async chooseStop(stopId: number | string): Promise<void> {
+    await pickFromList(this.stopPicker, this.stopSelect, String(stopId));
   }
 
   /** Values of a select's real options (the empty placeholder left out). */
@@ -109,4 +126,18 @@ export class FrPickmeCreatePanel {
   mapCandidate(driverName: string): Locator {
     return this.mapCard.locator("label.pm-cand").filter({ has: this.page.locator(".pm-cand-driver", { hasText: driverName }) });
   }
+}
+
+/**
+ * Pick `value` in one of the Create form's listbox pickers: open the picker,
+ * click the row at that option's position, and wait until the hidden <select>
+ * holds the value (the form's change handlers run off the select).
+ */
+export async function pickFromList(picker: Locator, select: Locator, value: string): Promise<void> {
+  const values = (await select.locator("option").evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))).filter(Boolean);
+  const index = values.indexOf(value);
+  if (index < 0) throw new Error(`"${value}" is not offered (options: ${values.join(", ")})`);
+  await picker.click();
+  await picker.page().locator('[role="listbox"]:visible').locator(`[role="option"][data-i="${index}"]`).click();
+  await expect(select).toHaveValue(value);
 }

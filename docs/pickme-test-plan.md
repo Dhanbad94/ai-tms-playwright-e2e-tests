@@ -86,7 +86,7 @@ What is left, by kind:
 | SET-001 | P | Manager sees Pick Me Requests / Request availability with the current values; a missing key shows the defaults (Enabled / Any time). Driver Assignment is gone (removed by design 2026-12-07, TMSLive f758d385) | @prod | ✅ (panel absent asserted on staging only) |
 | SET-002 | P | Toggle each setting, save, reload: the value persists (restore afterwards) | @crud | ✅ done: PM-SET-002 / 003 (`pickme-settings-crud.spec.ts`; Request availability only since Driver Assignment was removed 2026-12-07) |
 | SET-003 | P | "As per Route Schedule" lists routes without a schedule as a warning | @prod | ✅ done: PM-SET-002 / 003 (`pickme-settings-crud.spec.ts`) |
-| SET-004 | N | Manager: Mode of Operation On-Demand is disabled with "contact TrackMyShuttle Support" | @prod | ✅ |
+| SET-004 | N | Manager can't change Mode of Operation: since staging's 2026-12-11 Settings redesign the panel is gone (no Fixed Route / On-Demand radios); the Fixed Route pane is shown (before: On-Demand disabled with "contact TrackMyShuttle Support") | @prod | ✅ |
 | SET-005 | N | Disabling Pick Me hides or disables the dependent options (as the UI defines it) | @crud | ✅ done: PM-SET-005 (`pickme-settings-crud.spec.ts`) |
 | SET-006 | N | Server rejects values outside {0,1} / {any,schedule} / {driver,operator} (forged `updateGlobalSettings` post on staging) | @crud | ✅ done: PM-SET-006 (`pickme-settings-rules.spec.ts`): 9 invalid values → "Please select a valid option.", missing value / inherit 2 → "Invalid request", nothing changed |
 | SET-007 | N | Operator role: no Settings access (RBAC) | @prod | ✅ done: PM-RBAC-002 (`pickme-foundation.spec.ts`) |

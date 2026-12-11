@@ -147,7 +147,7 @@ and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
 
 | Area | Positive | Negative | Edge |
 |---|---|---|---|
-| Settings | sections + values, "N routes have no schedule" tag / warning from the data (SET-001) | mode locked, click changes nothing (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
+| Settings | sections + values, "N routes have no schedule" tag / warning from the data (SET-001) | no Mode of Operation control at all since 2026-12-11 (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
 | Roles | Manager menu + flags (RBAC-001), Operator sees the same data (API-008) | Operator: no Settings (RBAC-002), signed out (RBAC-003) | — |
 | Dashboard | bell opens Active / History (BELL-012) | the Pick Me UI matches `pickme_create` (BELL-005) | — |
 | Endpoints | requests shape (API-001), create options (API-005) | unknown / missing vin (API-003), non-AJAX, route 0 (API-009) | `org_key` query ignored (API-001) |
