@@ -174,4 +174,21 @@ export class FrDashboardPage {
     await this.createPickmeButton.click({ timeout: TIMEOUTS.NAVIGATION });
     await expect(this.createPanel).toBeVisible();
   }
+
+  /**
+   * VINs of the shuttles the dashboard puts on a route (markerArray[].data.route).
+   * Pass them to `holdShuttle(prefer)` so a driver holds a shuttle already on the
+   * request's route: another route's shuttle makes ASSIGN ask "Change <shuttle>'s route?".
+   */
+  async shuttleVinsOnRoute(routeId: number | string): Promise<string[]> {
+    await expect
+      .poll(() => this.page.evaluate(() => Object.keys((window as unknown as { markerArray?: object }).markerArray ?? {}).length), { timeout: TIMEOUTS.NAVIGATION })
+      .toBeGreaterThan(0);
+    return this.page.evaluate((route) => {
+      const markers = (window as unknown as { markerArray?: Record<string, { data?: { route?: unknown; vin?: unknown } }> }).markerArray ?? {};
+      return Object.values(markers)
+        .filter((m) => String(m.data?.route ?? "") === route && m.data?.vin)
+        .map((m) => String(m.data?.vin));
+    }, String(routeId));
+  }
 }

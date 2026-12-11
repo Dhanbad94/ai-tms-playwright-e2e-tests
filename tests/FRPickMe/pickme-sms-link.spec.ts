@@ -53,7 +53,7 @@ test.describe("Pick Me — the rider's text message link @fr-pickme @operator @c
     await form.chooseRoute(pickmeLive.route.id);
     await form.chooseStop(pickmeLive.onDemandStop.id);
     await form.nameInput.fill(NAME);
-    await form.ridersSelect.selectOption("1");
+    await form.chooseRiders(1);
     const which = (process.env.PICKME_E2E003_PHONE ?? "team") as keyof typeof PHONES;
     if (!(which in PHONES)) throw new Error(`PICKME_E2E003_PHONE must be "team" or "second", not "${which}"`);
     const phone = PHONES[which] ?? pickmeLive.riderPhone;

@@ -70,9 +70,14 @@ export class FrRouteEditPage {
 
   /** Update Route (and UPDATE on "Confirm Update Route" when the route has a schedule). */
   private async pressUpdate(): Promise<void> {
-    await this.updateRouteButton.click();
-    const confirm = this.page.getByRole("button", { name: /^update$/i }).locator("visible=true");
-    if (await confirm.first().isVisible({ timeout: 3_000 }).catch(() => false)) await confirm.first().click();
+    // "Confirm Update Route" fades in, so wait for its UPDATE (isVisible does not wait). A modal
+    // still open from an earlier press covers Update Route: answer it instead of pressing again.
+    const confirm = this.page.locator(".update-confirm-modal").getByRole("button", { name: /^update$/i });
+    if (!(await confirm.isVisible())) {
+      await this.updateRouteButton.click();
+      await confirm.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    }
+    if (await confirm.isVisible()) await confirm.click();
   }
 
   /**

@@ -363,7 +363,7 @@ test.describe("Pick Me validation: operator create (always refused, staging) @fr
     await form.chooseRoute(live.route.id);
     await form.chooseStop(live.onDemandStop.id);
     await form.nameInput.fill("QA PM Session Ended");
-    await form.ridersSelect.selectOption("1");
+    await form.chooseRiders(1);
     // The team's test phone (as PM-CRT-002), so even a create could only text the team
     await form.setPhoneCountry("in");
     await form.phoneInput.fill(live.riderPhone.number);

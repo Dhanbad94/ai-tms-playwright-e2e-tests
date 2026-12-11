@@ -38,6 +38,8 @@ export class FrPickmeCreatePanel {
   readonly stopPicker: Locator;
   readonly nameInput: Locator;
   readonly ridersSelect: Locator;
+  /** The visible Riders picker (a listbox like Route / On-demand stop since 2026-12-11). */
+  readonly ridersPicker: Locator;
   readonly phoneInput: Locator;
   readonly noteInput: Locator;
   readonly stopError: Locator;
@@ -58,7 +60,8 @@ export class FrPickmeCreatePanel {
     this.routePicker = this.panel.getByRole("button", { name: "Route", exact: true });
     this.stopPicker = this.panel.getByRole("button", { name: "On-demand stop", exact: true });
     this.nameInput = this.panel.getByLabel("Rider name");
-    this.ridersSelect = this.panel.getByLabel("Riders", { exact: true });
+    this.ridersSelect = this.panel.locator("select.pmc-riders");
+    this.ridersPicker = this.panel.getByRole("button", { name: "Riders", exact: true });
     this.phoneInput = this.panel.getByLabel("Rider phone");
     this.noteInput = this.panel.getByLabel("Notes");
     this.stopError = this.panel.locator(".pmc-err-stop");
@@ -95,6 +98,11 @@ export class FrPickmeCreatePanel {
   /** Pick an on-demand stop through its picker, as a user does. */
   async chooseStop(stopId: number | string): Promise<void> {
     await pickFromList(this.stopPicker, this.stopSelect, String(stopId));
+  }
+
+  /** Choose the rider count through the Riders picker. */
+  async chooseRiders(count: number): Promise<void> {
+    await pickFromList(this.ridersPicker, this.ridersSelect, String(count));
   }
 
   /** Values of a select's real options (the empty placeholder left out). */

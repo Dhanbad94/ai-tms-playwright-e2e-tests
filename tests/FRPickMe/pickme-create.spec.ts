@@ -131,7 +131,7 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
     await form.chooseRoute(live.route.id);
     await form.chooseStop(live.onDemandStop.id);
     await form.nameInput.fill(NAME);
-    await form.ridersSelect.selectOption("2");
+    await form.chooseRiders(2);
     await form.setPhoneCountry("in");
     await form.phoneInput.fill(live.riderPhone.number);
     expect(await form.phoneDialCode(), "the phone field is on +91 (team test phone)").toBe(live.riderPhone.countryCode.replace("+", ""));

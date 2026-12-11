@@ -720,7 +720,7 @@ team test phone.
 
 Route change on assign (TMSLive 2026-12-07): when the chosen driver's shuttle
 is on another route, the driver list says "route changes on assign" and ASSIGN
-first asks "Change <shuttle>'s route?" → `web/dashboard/pickmeMoveShuttle`
+first asks "Change <shuttle>'s route?" (since 2026-12-11 the page's own alertdialog: "Change & assign" / "Keep route") → `web/dashboard/pickmeMoveShuttle`
 moves the shuttle to the request's route for good, then assigns and reloads
 the dashboard. AUTOFR's Digital Shuttle- 1 runs Lt. Vijyant Thapar Marg, so the
 driver who picks it is moved. PM-ASG-008 confirms the move (approved
@@ -773,7 +773,7 @@ own on the route through the driver API.
 | Test | What | Staging (2026-12-07, 2 runs) |
 |---|---|---|
 | PM-ASG-009 | The driver is at Sector 15A. The operator assigns them: the card goes straight to "Heading to pickup", the same run now has 18617 in route order (resume-trip), and the driver picks the rider up. Then "Picked up · time" and History "Trip completed" | passes |
-| PM-ASG-010 | The driver has driven past 18617 (arrived at Noida Sector-15). The operator assigns them: must not answer "Driver assigned" while 18617 stays off their trip | `test.fail`: answers 200 "Driver assigned", stop not added, and the Assign list shows no "already passed this stop" note. Card d7c35b87 |
+| PM-ASG-010 | The driver has driven past 18617 (arrived at Noida Sector-15). The operator assigns them: must not answer "Driver assigned" while 18617 stays off their trip | Was `test.fail` (answered 200 "Driver assigned" with the stop not added; card d7c35b87). Passed unexpectedly in CI 2026-12-11, so `test.fail` is removed; the test now asserts the fixed behaviour. The "already passed this stop" note is still recorded, not asserted |
 
 - **Run order:** the driver API's stop list also has the route's on-demand stops the run doesn't serve (`seq` -1). A stop added mid-run keeps `is_included` "0" but gets a `seq`, so `servedStops()` filters by `seq`.
 - **Repeats are safe:** run-stop-progress keeps the first arrived / departed value, so `driveTo` can replay a run from its start.
@@ -866,7 +866,7 @@ Route 2499, its first on-demand stop: one no-phone request. Both automation driv
 
 | Test | What | Staging (2026-12-08, 2 runs) |
 |---|---|---|
-| PM-MAP-011 | Driver 1 runs a trip on route 2500: its card row says "Unavailable" (reason in the title) and "On a trip · <route>"; picked, a ring on its shuttle; ASSIGN is refused ("Cannot assign" in the page's red toaster); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: its row says "Off duty"; ASSIGN asks "Assign an off-duty driver?", Choose another sends nothing. Every pickme-action is aborted. Since 2026-12-08 a shuttle click on the map no longer picks a driver (the "All drivers" panel that allowed it is unreachable) | updated 2026-12-08, not yet run |
+| PM-MAP-011 | Driver 1 runs a trip on route 2500: its card row says "Unavailable" (reason in the title) and "On a trip · <route>"; picked, a ring on its shuttle; ASSIGN is refused ("Cannot assign" in the page's red toaster); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: since 2026-12-11 its row has no "Off duty" / "Unavailable" pill (an assignable driver's pill shows the shuttle state); ASSIGN asks "Assign an off-duty driver?", Choose another sends nothing. Every pickme-action is aborted. Since 2026-12-08 a shuttle click on the map no longer picks a driver (the "All drivers" panel that allowed it is unreachable) | updated 2026-12-08, not yet run |
 
 - **As built, only one kind of driver is refused:** one out on a trip of another route (tms-driver `pickMeEligibleDrivers`). Off duty, signed out and without a shuttle are assignable by design, with a note. The plan row asked for "off duty → refused", so the test checks the refusal on the driver the app really refuses and the warning on the off-duty one.
 - **Off duty:** `PickmeDriverApi.setOnDuty(false)` (POST /active-status, the driver app's switch). Cleanup always switches the driver back on.
