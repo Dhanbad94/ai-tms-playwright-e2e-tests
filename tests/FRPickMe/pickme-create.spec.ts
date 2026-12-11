@@ -44,7 +44,7 @@ test.describe("Pick Me — Create Pick Me Request form (nothing saved) @fr-pickm
 
     await test.step("routes = the server's Fixed Route routes", async () => {
       expect((await form.optionValues(form.routeSelect)).sort()).toEqual(routes.map((r) => String(r.route_id)).sort());
-      await expect(form.stopSelect).toBeDisabled();
+      await expect(form.stopPicker).toBeDisabled();
     });
 
     await test.step("stops = that route's on-demand stops only", async () => {
@@ -80,7 +80,7 @@ test.describe("Pick Me — Create Pick Me Request form (nothing saved) @fr-pickm
     });
 
     await test.step("digits are dropped as typed (since 2026-12-08), so a name of digits leaves the field empty", async () => {
-      await form.stopSelect.selectOption(String(pickmeLive.onDemandStop.id));
+      await form.chooseStop(pickmeLive.onDemandStop.id);
       await expect(form.stopError).toHaveText("");
       await form.nameInput.pressSequentially("1234");
       await expect(form.nameInput).toHaveValue("");
@@ -129,9 +129,9 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
   /** Fill the form for the team's test phone; asserts +91 before anything can be sent. */
   async function fillForTestPhone(form: import("../../pages/FRPickMe/fr-pickme-create.page").FrPickmeCreatePanel, live: import("./fixtures/pickme-live-fixtures").PickmeLiveSetup) {
     await form.chooseRoute(live.route.id);
-    await form.stopSelect.selectOption(String(live.onDemandStop.id));
+    await form.chooseStop(live.onDemandStop.id);
     await form.nameInput.fill(NAME);
-    await form.ridersSelect.selectOption("2");
+    await form.chooseRiders(2);
     await form.setPhoneCountry("in");
     await form.phoneInput.fill(live.riderPhone.number);
     expect(await form.phoneDialCode(), "the phone field is on +91 (team test phone)").toBe(live.riderPhone.countryCode.replace("+", ""));
@@ -175,13 +175,13 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
       return created;
     });
 
-    await test.step("the panel closes and the toast names the route", async () => {
+    await test.step("the panel closes and the page's green toaster says \"Pick Me request created\"", async () => {
       await expect(form.panel).toBeHidden();
       // Read from the record: the socket's "New Ride Request" toast for the
       // same request can replace this one within a second.
       await expect
         .poll(toasts, { timeout: TIMEOUTS.NAVIGATION })
-        .toContain(`Pick Me request created | Sent to drivers of ${pickmeLive.route.name}. The rider gets a text with their link.`);
+        .toContain("toaster:success | Pick Me request created");
     });
 
     await test.step("the bell shows it pending, created by this operator, 2 riders at the stop", async () => {

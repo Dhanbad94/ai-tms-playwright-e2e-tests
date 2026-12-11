@@ -34,8 +34,11 @@ export class FrDashboardPage {
   readonly routesLink: Locator;
   readonly pickmeScripts: Locator;
   readonly createPanel: Locator;
+  /** Hidden <select>s of the Create form (value / options); pick with pickFromList() and the pickers. */
   readonly createRouteSelect: Locator;
   readonly createStopSelect: Locator;
+  readonly createRoutePicker: Locator;
+  readonly createStopPicker: Locator;
   readonly createStopError: Locator;
   readonly createAvailabilityNote: Locator;
   readonly createCloseButton: Locator;
@@ -62,8 +65,10 @@ export class FrDashboardPage {
     // Create Pick Me Request panel (pickme-create.js). Submitting POSTs
     // web/dashboard/pickmeCreateRequest, which creates a request and texts the rider.
     this.createPanel = page.getByRole("dialog", { name: "Create Pick Me Request" });
-    this.createRouteSelect = this.createPanel.getByLabel("Route", { exact: true });
-    this.createStopSelect = this.createPanel.getByLabel("On-demand stop");
+    this.createRouteSelect = this.createPanel.locator("select.pmc-route");
+    this.createStopSelect = this.createPanel.locator("select.pmc-stop");
+    this.createRoutePicker = this.createPanel.getByRole("button", { name: "Route", exact: true });
+    this.createStopPicker = this.createPanel.getByRole("button", { name: "On-demand stop", exact: true });
     this.createStopError = this.createPanel.locator(".pmc-err-stop");
     this.createAvailabilityNote = this.createPanel.locator(".pmc-avail");
     this.createCloseButton = this.createPanel.getByRole("button", { name: "Close" });
@@ -168,5 +173,22 @@ export class FrDashboardPage {
     // (10-15 s on staging).
     await this.createPickmeButton.click({ timeout: TIMEOUTS.NAVIGATION });
     await expect(this.createPanel).toBeVisible();
+  }
+
+  /**
+   * VINs of the shuttles the dashboard puts on a route (markerArray[].data.route).
+   * Pass them to `holdShuttle(prefer)` so a driver holds a shuttle already on the
+   * request's route: another route's shuttle makes ASSIGN ask "Change <shuttle>'s route?".
+   */
+  async shuttleVinsOnRoute(routeId: number | string): Promise<string[]> {
+    await expect
+      .poll(() => this.page.evaluate(() => Object.keys((window as unknown as { markerArray?: object }).markerArray ?? {}).length), { timeout: TIMEOUTS.NAVIGATION })
+      .toBeGreaterThan(0);
+    return this.page.evaluate((route) => {
+      const markers = (window as unknown as { markerArray?: Record<string, { data?: { route?: unknown; vin?: unknown } }> }).markerArray ?? {};
+      return Object.values(markers)
+        .filter((m) => String(m.data?.route ?? "") === route && m.data?.vin)
+        .map((m) => String(m.data?.vin));
+    }, String(routeId));
   }
 }

@@ -161,15 +161,15 @@ test.describe("Pick Me — two people act on the same request @fr-pickme @operat
         return flags;
       });
 
-      const [operatorAnswer, managerAnswer] = await test.step("both press ASSIGN (the page that moves a shuttle confirms \"Change route & assign\"); the two assigns reach the driver server together", async () => {
+      const [operatorAnswer, managerAnswer] = await test.step("both press ASSIGN (the page that moves a shuttle confirms \"Change & assign\"); the two assigns reach the driver server together", async () => {
         const answers = Promise.all(sides.map((side) => nextAction(side.page)));
         await Promise.all(sides.map((side) => side.popup.assignConfirmButton.click()));
         for (const [i, side] of sides.entries()) {
           if (!needsMove[i]) continue;
-          const dialog = side.page.getByRole("dialog", { name: /^Change .+'s route\?$/ });
+          const dialog = side.page.getByRole("alertdialog", { name: /^Change .+'s route\?$/ });
           await expect(dialog).toBeVisible({ timeout: TIMEOUTS.NAVIGATION });
           const moved = side.page.waitForResponse((r) => /\/web\/dashboard\/pickmeMoveShuttle\b/.test(r.url()), { timeout: TIMEOUTS.NAVIGATION });
-          await dialog.getByRole("button", { name: "Change route & assign" }).click();
+          await dialog.getByRole("button", { name: "Change & assign" }).click();
           const move = (await (await moved).json()) as ShuttleMove;
           expect(move.status, `route move: ${JSON.stringify(move)}`).toBe(true);
           if (move.moved) moves.push({ page: side.page, move });
@@ -206,7 +206,11 @@ test.describe("Pick Me — two people act on the same request @fr-pickme @operat
       await test.step("both screens (reloaded) show the card accepted by the winner", async () => {
         for (const side of sides) {
           await side.page.unroute(PICKME_ACTION);
-          await new FrDashboardPage(side.page).goto(getBaseUrl());
+          // The page that moved a shuttle reloads itself ~1.8 s after the assign (pickmeMoveShuttle):
+          // a goto that this reload interrupts is simply tried again.
+          await expect(async () => {
+            await new FrDashboardPage(side.page).goto(getBaseUrl());
+          }).toPass({ timeout: 2 * TIMEOUTS.NAVIGATION, intervals: [2_000] });
           const card = await side.popup.openAndFind(uid);
           await expect(card).toHaveAttribute("data-status", "accepted", { timeout: TIMEOUTS.NAVIGATION });
           await expect(card.locator(".pmn-driver")).toHaveText(win.driver.account.name);

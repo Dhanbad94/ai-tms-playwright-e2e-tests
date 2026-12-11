@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures/pickme-fixtures";
 import { TIMEOUTS } from "../../constants";
+import { pickFromList } from "../../pages/FRPickMe/fr-pickme-create.page";
 import { getBaseUrl, PICKME_PERSISTENT_SCHEDULE, PICKME_TEMP_SCHEDULE_ROUTE } from "./fixtures/pickme-test-data";
 import {
   expectedAvailability,
@@ -522,9 +523,10 @@ test.describe("Route Schedule: server-side check, never saved @fr-pickme @manage
       expect(answer.meta.errors).toHaveLength(1);
       expect(answer.meta.errors[0]).toMatch(refusal);
     });
-    await test.step("the page shows it on the row (without the Row/time label) and highlights From / To", async () => {
+    await test.step("the page shows it once on the row (without the Row/time label) and highlights From / To", async () => {
       const shown = "Every 30 minutes is longer than this window (20 min), so only one departure would ever happen. Shorten the interval, widen the window, or clear the interval for a single departure.";
-      await expect(frRouteSchedulePage.fieldErrors).toHaveText([shown, shown]);
+      // Once per row since staging's 2026-12-11 update (it was shown under both From and To before).
+      await expect(frRouteSchedulePage.fieldErrors).toHaveText([shown]);
       await expect(frRouteSchedulePage.card.locator("#time_row_1_1 .border-error")).toHaveCount(2);
       await expect(frRouteSchedulePage.card).toBeVisible();
     });
@@ -640,17 +642,17 @@ test.describe("Route Schedule → Pick Me availability @fr-pickme @manager", () 
     await frDashboardPage.goto(baseUrl);
     appWrites.reset();
     await frDashboardPage.openCreatePanel();
-    await expect(frDashboardPage.createStopSelect).toBeDisabled();
+    await expect(frDashboardPage.createStopPicker).toBeDisabled();
 
     for (const route of routes) {
       await test.step(`${route.route_name}`, async () => {
         const checked = frDashboardPage.page.waitForResponse((r) => r.url().includes("/web/dashboard/pickmeAvailability"), {
           timeout: TIMEOUTS.NAVIGATION,
         });
-        await frDashboardPage.createRouteSelect.selectOption(String(route.route_id));
+        await pickFromList(frDashboardPage.createRoutePicker, frDashboardPage.createRouteSelect, String(route.route_id));
         const uiAnswer = await (await checked).json();
         // The stop list is the route's on-demand stops, nothing else.
-        await expect(frDashboardPage.createStopSelect).toBeEnabled();
+        await expect(frDashboardPage.createStopPicker).toBeEnabled();
         const offered = await frDashboardPage.createStopSelect.locator("option:not([value=''])").allTextContents();
         expect(offered.map((s) => s.trim()).sort()).toEqual(route.stops.map((s) => s.name.trim()).sort());
         // A closed route says why under the stop field before any submit; an open one says nothing.
