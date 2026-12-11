@@ -147,12 +147,23 @@ export class FrPickmeRequestsPopup {
       if (w.__pmToasts) return;
       w.__pmToasts = [];
       const el = document.getElementById("toastNotification");
-      if (!el) return;
-      new MutationObserver(() => {
-        if (!el.classList.contains("show")) return;
-        const entry = `${el.querySelector(".toast-title")?.textContent ?? ""} | ${el.querySelector(".toast-message")?.textContent ?? ""}`;
-        if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
-      }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      if (el) {
+        new MutationObserver(() => {
+          if (!el.classList.contains("show")) return;
+          const entry = `${el.querySelector(".toast-title")?.textContent ?? ""} | ${el.querySelector(".toast-message")?.textContent ?? ""}`;
+          if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
+        }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      }
+      // The page's own toaster (message only, ~3 s): "toaster:success | <message>" / "toaster:error | <message>".
+      const toaster = document.querySelector(".toaster");
+      if (toaster) {
+        new MutationObserver(() => {
+          const message = toaster.querySelector(".tmsg")?.textContent ?? "";
+          if (!toaster.classList.contains("active") || !message) return;
+          const entry = `toaster:${toaster.classList.contains("notification_error") ? "error" : "success"} | ${message}`;
+          if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
+        }).observe(toaster, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      }
     });
     return () => this.page.evaluate(() => [...((window as unknown as { __pmToasts?: string[] }).__pmToasts ?? [])]);
   }

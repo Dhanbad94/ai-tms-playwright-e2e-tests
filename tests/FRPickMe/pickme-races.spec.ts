@@ -206,7 +206,11 @@ test.describe("Pick Me — two people act on the same request @fr-pickme @operat
       await test.step("both screens (reloaded) show the card accepted by the winner", async () => {
         for (const side of sides) {
           await side.page.unroute(PICKME_ACTION);
-          await new FrDashboardPage(side.page).goto(getBaseUrl());
+          // The page that moved a shuttle reloads itself ~1.8 s after the assign (pickmeMoveShuttle):
+          // a goto that this reload interrupts is simply tried again.
+          await expect(async () => {
+            await new FrDashboardPage(side.page).goto(getBaseUrl());
+          }).toPass({ timeout: 2 * TIMEOUTS.NAVIGATION, intervals: [2_000] });
           const card = await side.popup.openAndFind(uid);
           await expect(card).toHaveAttribute("data-status", "accepted", { timeout: TIMEOUTS.NAVIGATION });
           await expect(card.locator(".pmn-driver")).toHaveText(win.driver.account.name);

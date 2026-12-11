@@ -108,7 +108,15 @@ test.describe("Pick Me — choosing a driver from the map @fr-pickme @operator @
       await expect.poll(async () => (await map.pin(stop.name))?.title ?? "", { timeout: 60_000, message: "our request's pin is on the map" }).toContain("1 request");
       await expect(map.banner, "the banner hides itself").toBeHidden({ timeout: 60_000 });
       await map.clickPin(stop.name);
-      if (await card.locator(".pm-see-all").count()) await card.locator(".pm-see-all").click();
+      // "View all drivers" renders only once the candidates load, and the rest of the list loads after the
+      // click ("Loading drivers…"): wait for the rows, then open the full list when there are more than three.
+      await expect(card.locator(".pm-cand").first()).toBeVisible({ timeout: 60_000 });
+      const seeAll = card.locator(".pm-see-all");
+      if (await seeAll.count()) {
+        await expect(seeAll).toHaveText(/^View all drivers/);
+        await seeAll.click();
+        await expect(seeAll).toHaveText(/^Show fewer/, { timeout: 60_000 });
+      }
       const busyRow = card.locator(".pm-cand").filter({ hasText: busy.account.name });
       const offRow = card.locator(".pm-cand").filter({ hasText: offDuty.account.name });
       await expect(busyRow.locator(".pm-pill-off"), "driver 1 is listed as unavailable").toHaveText("Unavailable");

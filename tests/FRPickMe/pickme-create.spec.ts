@@ -175,13 +175,13 @@ test.describe("Pick Me — the operator creates a real request @fr-pickme @opera
       return created;
     });
 
-    await test.step("the panel closes and the toast names the route", async () => {
+    await test.step("the panel closes and the page's green toaster says \"Pick Me request created\"", async () => {
       await expect(form.panel).toBeHidden();
       // Read from the record: the socket's "New Ride Request" toast for the
       // same request can replace this one within a second.
       await expect
         .poll(toasts, { timeout: TIMEOUTS.NAVIGATION })
-        .toContain(`Pick Me request created | Sent to drivers of ${pickmeLive.route.name}. The rider gets a text with their link.`);
+        .toContain("toaster:success | Pick Me request created");
     });
 
     await test.step("the bell shows it pending, created by this operator, 2 riders at the stop", async () => {

@@ -605,7 +605,7 @@ API and fails the test if one stays open.
 |---|---|
 | PM-CRT-001 | Routes = the server's Fixed Route routes; a route's stops = its on-demand stops only |
 | PM-CRT-005 | The form's messages: route + stop, stop, "valid name", "valid phone number"; riders 1..max; Clear empties everything; nothing sent |
-| PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" toast, bell card "Created by you" with 2 riders at the stop, drivers are offered it |
+| PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" in the page's green toaster (message only since 2026-12-11), bell card "Created by you" with 2 riders at the stop, drivers are offered it |
 | PM-CRT-003 / ASG-002 | After Create Dispatch the map's assign card opens on the new request; ASSIGN from it gives it to that driver |
 | PM-CRT-011 / CRT-009 | A double-click sends one request; the same phone again makes a SECOND request (operators are not limited: rider API decision, so the plan's "reused" note is out of date). Suggestion 03f4fec8: warn the operator first |
 
