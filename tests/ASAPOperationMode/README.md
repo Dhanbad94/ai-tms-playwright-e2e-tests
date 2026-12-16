@@ -100,6 +100,7 @@ staging build:
 | 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..042 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 and 042 are `test.fail` (a capacity radio is named `driverSetting`; two tutorial players) |
 | 10 | `asap-late.spec.ts` | ASAP-LATE-001..005 (positive), 020..022 (negative), 040 (edge): read-only, `@prod`. ASAP-LATE-006 and 041: staging `@crud`, their own queued request (no phone) gets a "still waiting" note and is rejected afterwards |
 | 11 | `asap-driver-panel.spec.ts` | ASAP-PANEL-003, 022, 040, 041: picking a driver for a request, read-only, `@prod`. ASAP-PANEL-001, 002, 020, 021, 042, 043: the drivers overview, read-only but staging-only (changes the saved Map tab) |
+| 13 | `asap-import.spec.ts` | ASAP-IMP-001..007, 009, 010 (positive), 020..024 (negative), 040..046 (edge): read-only, `@prod` (Create and the saved layout are aborted in the browser). 044, 045 and 046 are `test.fail` for known bugs. ASAP-IMP-050: staging `@crud`, imports two no-phone requests (rejected afterwards) and checks the remembered layout |
 
 Every phase covers positive, negative and edge cases:
 
@@ -131,6 +132,9 @@ Every phase covers positive, negative and edge cases:
 | Late: stale banner | requested time + call first + both buttons (004); Rider has gone → Reject for that request, reason filled (005); Still waiting saves the note, banner goes (006, `@crud`) | under 2 h no banner (020); Rider has gone + No rejects nothing, menu Reject starts empty (021) | a second confirmation replaces the first (041, `@crud`) |
 | Panel: overview | no request open = "Drivers" overview, every driver, nothing picked, no footer (PANEL-001); a driver with a shuttle shows their route, picking again hides it (002) | no shuttle → "no route to show", a driver with one clears it (020); search narrows, no match → No driver found (021) | closing it closes the route, reopens empty (042); Completed = overview, New Requests = Assign Driver (043) |
 | Panel: route for a request | "Working out the route…", Dispatch off + spinner, then ETA / seats at pick-up, Dispatch on; un-pick clears (003) | over 15 s → "The route is taking too long. Retry", Dispatch off (022) | Retry while the first request hangs gets Dispatch on (040); a click inside the route block keeps the driver picked (041) |
+| Import: file step | opens on step 1, Next needs a paste (IMP-001); CSV / TSV / text read in the browser (003); .xlsx read by the server (004); the sample file imports back ready (005) | one column, header only, empty file (020); PDF / Word, over 5 MB (021); a fake .xlsx (022) | 500 rows whole, 501 warns and keeps 500, paste and Excel (040); quotes, semicolons, BOM, CRLF (041); blank Excel rows drop requests (044, `test.fail`) |
+| Import: match and review | header names (002), values without a header (006), a Route column (007), change a match and Back (009), untick rows (010) | row checks: count, phone, name / note length, same stop, missing fields; Create blocked (023); Cancel / × / backdrop / Escape send nothing and reopen empty (024) | pick-up-only / drop-off-only / twin stops (042); fixing or unticking unblocks Create (043); invisible tick boxes (045) and "Try again: 0" (046), both `test.fail` |
+| Import: create | two ticked rows created as Add to queue with no phone, the unticked one not; "Created", Close; in New Requests; layout remembered after reload (050, `@crud`) | — | — |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -342,6 +346,31 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - Not covered yet: an In-Progress card opening its driver's route, and the
   route list (pick-up / drop-off chips, seats left, late notes). They need a
   dispatch with a driver (Phase 3b).
+
+## Import gotchas (Phase 13)
+
+- Import is on the List view (IMPORT, `#olImport`). Create sends POST
+  `pendingDispatchDriver` per row (Add to queue), then POST `odImportMemory`
+  (the header layout and any stops picked for place names, per org). Read-only
+  tests abort both with `page.route`; `odImportRead` (the .xlsx reader) is a
+  read. The List view also POSTs `dispatchLogsContent` (a refresh) by itself.
+- Files are made in memory (`fixtures/asap-import-files.ts`). The .xlsx writer
+  uses the app's own `window.OdListExport.zip`. Upload a download under its own
+  name: the dialog chooses the reader by the file extension, and a download's
+  temp path has none.
+- Every `<select>` is a bootstrap-select: `selectOption({ force: true })`.
+- The tick boxes are hidden off-screen by `layout.css` (roadmap 0fba1082), so
+  `setTick` / `setAll` click them in the page.
+- The org's stops (`window.dispatchStops[orgKey].stops`) are an array: stops
+  added for IMP-042 are pushed (jQuery's `$.each` skips named keys on an array).
+- IMP-050 saves one layout in the org's import memory (header with "QA Ref"),
+  the same each run; after the first run it is always "remembered".
+- Rider counts are read as 1-2 digits: "100" in a file is "Could not read",
+  while 100 typed in the table is "Use 1 to 99".
+- Known bugs: blank Excel rows silently drop requests past sheet row 502
+  (roadmap 81a90c14, IMP-044); "Try again: 0 requests" with nothing ticked
+  (roadmap 3753ab07, IMP-046). Suggestion: confirm before Escape / backdrop
+  drops a checked import (roadmap f6665ced).
 
 ## Shared queue in CI
 
