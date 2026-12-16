@@ -302,6 +302,27 @@ export class AsapDashboardPage {
     return ((await this.card(card).riderName.textContent()) ?? "").replace(/\s+/g, " ").trim();
   }
 
+  /**
+   * The first visible request card whose stored rider name is the same as the
+   * name on screen (no repeated spaces). The search matches the raw stored text,
+   * so a name like "A  B" cannot be found by the "A B" a user sees; tests that
+   * search by the shown name need a card like this. Null when there is none.
+   */
+  async searchableRequestCard(): Promise<Locator | null> {
+    const raw = await this.visibleRequestCards.evaluateAll((cards) =>
+      cards.map((c) => c.querySelector(".request-name h4")?.textContent ?? ""));
+    const i = raw.findIndex((t) => t.trim() !== "" && !/\s{2,}/.test(t.trim()));
+    return i < 0 ? null : this.visibleRequestCards.nth(i);
+  }
+
+  /** The first visible request card whose stored rider name has a repeated space, or null. */
+  async doubleSpacedRequestCard(): Promise<Locator | null> {
+    const raw = await this.visibleRequestCards.evaluateAll((cards) =>
+      cards.map((c) => c.querySelector(".request-name h4")?.textContent ?? ""));
+    const i = raw.findIndex((t) => / {2,}/.test(t.trim()));
+    return i < 0 ? null : this.visibleRequestCards.nth(i);
+  }
+
   // ------------------------------------------------------------------ search
 
   async search(text: string): Promise<void> {

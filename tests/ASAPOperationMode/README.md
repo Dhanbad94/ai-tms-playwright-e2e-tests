@@ -47,17 +47,57 @@ Each phase is its own PR and is reviewed before the next one starts.
 
 Phase 3 needs a safe test phone number for the guest phone field before it starts.
 
+### Phases 9-14: the Dispatch changes of 2026-12-07..15 (planned 2026-12-15)
+
+TMSLive `staging-ecs` changed the ASAP Dispatch tab after Phase 6 (commits by
+shahwaz_Backend and Mohd Shakir, Dec 7-15): `od-asap-ui.js` (+400 lines),
+the new `od-late.js` and `auto-assign-waiting.js`, the List view boards
+(`ondemand-listview-board.js`), bulk Import (`ondemand-listview-import.js`,
+`Ajax::odImportRead`, `Ajax::odImportMemory`) and Export on more tabs.
+Each phase below is its own PR and covers positive, negative and edge cases.
+
+| Phase | Scope | Prefix | Writes data? |
+|---|---|---|---|
+| 9 | Re-baseline: update the Phase 1-6 specs that the intended changes broke (Export now on New Requests, switching tab clears the search, new driver-panel texts and request header) | existing IDs | No |
+| 10 | Late and stale requests (`od-late.js`): the 5 / 30 / 120 min rules and the duration text, the Map card badge, the List row status, the panel's "Requested … ago" banner, "Rider has gone · reject" (reason filled in; No keeps the request), "Still waiting · choose driver" (note saved, banner gone) | `ASAP-LATE-` | Read-only with `page.clock` for age; the note write is staging `@crud` |
+| 11 | Driver panel: overview with no request open (pick a driver to see their route; "no shuttle" note), an In-Progress card opens its driver's route, the new route list (pick-up / drop-off chips, seats left, late notes), "Working out the route…" and Retry after 15 s | `ASAP-PANEL-` | No (route requests delayed with `page.route`) |
+| 12 | Auto-assign on the dashboard: recommendation chips and order (Best match, #rank, Pickup in ~N min, Delays N riders, unavailable), the "couldn't assign" / "no driver fits" notes, the waiting badges (Auto assign at / pending, No driver on shift, Needs a driver, Assign by hand) on cards and List rows, the operator alert and its close, socket updates | `ASAP-AUTO-` | No: `asapRecommendation` / `autoAssignWaiting` answers are mocked. No live check (decided 2026-12-15: turning Assign Automatically on in the test org would auto-assign the rider suite's requests) |
+| 13 | Bulk Import: file types (xlsx, csv, tsv, paste), column matching and the remembered layout, row checks (unknown or shared stop names, pick-up only / drop-off only stops, rider count, phone rules), the 500-row cap, the sample file, Cancel | `ASAP-IMP-` | Never submitted (submit endpoints aborted); one staging `@crud` import of no-phone rows, rejected afterwards |
+| 14 | List view boards and calendar: Timeline lanes per driver and "Not assigned", By stop cards and filters, "Show as timeline", ASAP Today = last 24 h, the calendar changes, Export from New Requests / In-progress | `ASAP-BOARD-` | No |
+| 3b | Dispatch with a driver: assign, dispatch, complete, cancel with reason (Phase 3's second half) | `ASAP-DISP-` | Yes (`@crud`, staging only) |
+
+Order: 9, 10, 11, 13, 14, 12, 3b, then 7 and 8.
+
+Phase 9 (done 2026-12-16) re-baselined the specs against the 2026-12-15
+staging build:
+
+- Columns: "Pick-up & Drop-off" is now two columns, Pick-up and Drop-off (DASH-008, LIST-001).
+- ASAP lists have no date chooser. `#olDates` is hidden and every tab holds the
+  last EXPIREDIN hours. LIST-007 now checks this. LIST-008 (Custom single day),
+  LIST-024 (Custom Apply / future days) and LIST-041 (31-day picker) were
+  removed; that UI is not shown for ASAP. Export's own date range is still covered (014, 022, 042).
+- Export is on every tab (LIST-001). The "Selected rows only" scope was removed (LIST-010).
+- Changing tab now clears the search text as well as the filters (LIST-040).
+- Automatic Driver Assignment is offered for ASAP (enabled, new description,
+  no "Coming soon" note); SET-021 checks it without clicking it.
+- `autoAssignWaiting` and `asapRecommendation` POSTs run on every Dispatch load;
+  they are in `BACKGROUND_REQUESTS`.
+- Searches by rider name use a card whose stored name has no repeated spaces
+  (`searchableRequestCard()`). New `test.fail` tests record two bugs:
+  - DASH-029: a name stored with two spaces can't be found by the name shown (roadmap 9ec20346).
+  - SET-042: Settings loads `watch-tutorial.js` twice, so two players open (roadmap 749eb0cf).
+
 ## Status
 
 | Phase | Spec | Tests |
 |---|---|---|
 | 0 | `operation-mode.spec.ts` | ASAP-MODE-001..006 |
-| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..028 (028 is `test.fail`: List search misses names with accented capitals) (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
+| 1 | `asap-dashboard.spec.ts` | ASAP-DASH-001..029 (028 and 029 are `test.fail`: List search misses names with accented capitals; Map and List search miss names stored with repeated spaces) (tab-switching tests 009..012 and 025 are staging-only; the rest `@prod`) |
 | 2 | `asap-create-form.spec.ts` | ASAP-FORM-001..013 (positive), 020..030 (negative), 040..046 (edge); all `@prod`, never submitted. ASAP-FORM-050: staging-only check that the submit block works |
 | 3 (part 1) | `asap-dispatch-queue.spec.ts` | ASAP-DISP-001..007 (positive), 020..022 (negative), 040..042 (edge); staging only (`@crud`): real requests in Add to queue mode, no phone, rejected afterwards |
-| 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..015 (positive), 020..025 (negative), 040..043 (edge); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
+| 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..007, 009..015 (positive), 020..023, 025 (negative), 040, 042, 043 (edge); 008, 024 and 041 were removed in Phase 9 (no date chooser for ASAP); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
 | 5 | `asap-dispatch-log.spec.ts` | ASAP-LOG-001..010 (positive), 020..023 (negative), 040..041 (edge): read-only, `@prod`. ASAP-LOG-050..051: staging `@crud`, a queued request (no phone) rejected and checked in Completed. 008, 022 and 051 are `test.fail` for known bugs (search, reason cut at `&`) |
-| 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..041 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 is `test.fail` (a capacity radio is named `driverSetting`) |
+| 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..042 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 and 042 are `test.fail` (a capacity radio is named `driverSetting`; two tutorial players) |
 
 Every phase covers positive, negative and edge cases:
 
@@ -66,7 +106,7 @@ Every phase covers positive, negative and edge cases:
 | Operation mode | ASAP selected (001), descriptions + highlight (004) | Future/Both disabled (002), clicking them changes nothing (003), signed out → login (006) | still selected after reload (005) |
 | Layout, tabs | ASAP UI (001), badge = cards (002), tab filters (009–011) | — | badge hidden at 0 (022), tab saved on the server (025), List ↔ Map tab sync (012) |
 | Cards | details (003), selected card (004), select another (005), chevron (019) | — | every card's details and Guest/Guests grammar (017), card menu (018) |
-| Search | filters by rider (007) | stop names not searched (016), no match (007) | case (013), substring (014), special chars / HTML / 300 chars (015a–c) |
+| Search | filters by rider (007) | stop names not searched (016), no match (007) | case (013), substring (014), special chars / HTML / 300 chars (015a–c), name stored with repeated spaces (029, `test.fail`) |
 | Driver panel | opens and cancels (006), pick / un-pick, Cancel clears (021) | no match, special chars (020) | case, spaces, shuttle name (020) |
 | List view | table columns (008), same count as Map (024) | no-match message and Clear search (023) | kept after reload (026) |
 | Access | — | signed out → login (027) | — |
@@ -78,10 +118,10 @@ Every phase covers positive, negative and edge cases:
 | Queue: create | request in New Requests with toast, guests, wait time, pick-up, ASAP tag (DISP-001); opened card details (002); no-extras card (003); kept after reload (004) | — | largest rider count + 50-character name (040); quotes / & / accents on the card and after reload (041) |
 | Queue: notes | add a note, kept after reload (005); Append pre-fills and replaces (006) | empty or blank note refused, nothing sent (022) | note max 200 (042) |
 | Queue: reject | reject with a reason → leaves New Requests, shows in Completed (007) | no reason / spaces only (020); No keeps the request and clears the reason (021) | reason max 250 (042) |
-| List: columns, rows | columns, toolbar and default sort per tab (LIST-001); rows show their own rider / stops / status, badge = rows (002) | Export not offered on New / In-progress (001) | — |
-| List: filters | Completed outcome (003); pick-up + drop-off + needs together (004); New rider-count chips (015) | nothing matches → empty state, nothing to export (020); Cancel discards (021); search no match + Clear search (025) | changing tab clears filters, keeps search and date range (040) |
+| List: columns, rows | columns, toolbar and default sort per tab, Export on every tab (LIST-001); rows show their own rider / stops / status, badge = rows (002) | — | — |
+| List: filters | Completed outcome (003); pick-up + drop-off + needs together (004); New rider-count chips (015) | nothing matches → empty state, nothing to export (020); Cancel discards (021); search no match + Clear search (025) | changing tab clears the filters and the search text (040) |
 | List: sort, group, boards | every Completed sort order (005); group by driver / stop, kept after reload (006); Timeline / By stop, kept after reload (009) | — | — |
-| List: dates | Yesterday / Last 7 days from the server, Today back to live (007); Custom single day (008) | Apply waits for a day, future days off, Cancel keeps Today (024) | range picker stops at 31 days (041) |
+| List: dates | no date chooser for ASAP on any tab, no range loaded (007) | — | — |
 | List: export | CSV byte for byte (010); real .xlsx / .pdf (011); chosen columns + Phone (012); Filtered vs Everything (013); Last 7 days range (014) | missing / reversed / > 31-day range refused, no request (022); no column → disabled (023) | exactly 31 days (042); quotes / & / accents kept in CSV (043) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
@@ -174,12 +214,11 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - Checkboxes and radios (filters, export scope and columns) are hidden inputs
   moved off-screen; click their `<label>` (`setChecked()`), never the input.
 - Rider-count chips exist only in the New Requests filter panel.
-- Changing tab clears every filter (by design, per the app's code); the search
-  text and the date range stay. The Completed panel has no drop-off picker.
-- A Custom single day of yesterday is shown as the Yesterday chip.
-- The date label stays visible on Today ("Fri, Dec 4"); it hides only when no
-  date chip is chosen.
-- Yesterday / Last 7 days / Custom and the Export dialog's date range read with
+- Changing tab clears every filter and the search text (by design, per the
+  app's code). The Completed panel has no drop-off picker.
+- ASAP orgs have no date chips (`#olDates` is `display:none`): every tab holds
+  the last EXPIREDIN hours. Only the Export dialog can load a date range.
+- The Export dialog's date range reads with
   `POST web/Ajax/exportDispatchRange` (and `odBoardTrips` for the boards).
   These are reads; the guard allows them (`LIST_READ_POSTS`). Staging can take
   far longer than an action timeout: use `waitForRangeLoad()`.
@@ -193,8 +232,7 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - Group and board are kept in localStorage (`odListGroup`, `odListBoard`); the
   spec clears them after each test. Choosing a tab still POSTs
   `/update-mapfilter` (saved view preference, as in Phase 1).
-- Not covered: Share (opens the sidebar share card, which sends links) and the
-  disabled "Selected rows only" export option (no row selection in the list yet).
+- Not covered: Share (opens the sidebar share card, which sends links).
 
 ## Dispatch log gotchas (Phase 5)
 
@@ -249,6 +287,10 @@ or any uncaught page error, fails the test. Known background calls are ignored
 - Watch Tutorial (`watch-tutorial.js`) opens `#tutorialPlayerModal` directly when
   the mode has one video (ASAP: `Driver_App_Tutorial_1_ASAP.mp4`). The `<video>`
   has no size until it loads, so check the modal, not the video, for visibility.
+  Settings currently has two players (the script loads twice; SET-042), so
+  positive checks use `.first()`.
+- Automatic Driver Assignment is enabled for ASAP since 2026-12-15. It saves on
+  click: never click it (it would auto-assign the rider suite's requests).
 - Not covered: changing any setting (Operation Hours, capacity, Driver
   Assignment, Rider App toggles), creating a Service Area Schedule, playing the video.
 

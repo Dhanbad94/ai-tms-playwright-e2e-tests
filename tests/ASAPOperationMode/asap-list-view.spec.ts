@@ -45,16 +45,13 @@ async function openList(dash: AsapDashboardPage, list: AsapListViewPage): Promis
 }
 
 /**
- * Completed tab with at least `min` rows: today's if it has enough, else the
- * last 7 days (loaded from the server). Skips when neither has enough.
+ * Completed tab with at least `min` rows. ASAP lists hold the last EXPIREDIN
+ * hours and have no date chooser (since 2026-12-15), so skip when too few.
  */
-async function completedRows(list: AsapListViewPage, min = MIN_ROWS): Promise<"today" | "week"> {
+async function completedRows(list: AsapListViewPage, min = MIN_ROWS): Promise<void> {
   await list.selectTab("completed");
-  if ((await list.rows("completed").count()) >= min) return "today";
-  await list.selectDate("week");
   const count = await list.rows("completed").count();
-  test.skip(count < min, `Only ${count} completed requests today and in the last 7 days; need ${min}`);
-  return "week";
+  test.skip(count < min, `Only ${count} completed requests in the ASAP window; need ${min}`);
 }
 
 /** Writes other than the allowed view preference and list reads. */
@@ -96,12 +93,6 @@ function dashDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${d}-${months[Number(m) - 1]}-${y}`;
-}
-
-/** "Dec 4" for a YYYY-MM-DD date (the app's shortDate, no year). */
-function shortDate(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}`;
 }
 
 function addDays(iso: string, days: number): string {
@@ -155,7 +146,7 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
 
   // ------------------------------------------------------------------ positive
 
-  test("ASAP-LIST-001: Each tab shows its columns, toolbar and default sort; Export only on Completed @smoke @manager @prod", async ({ asapListPage: list }) => {
+  test("ASAP-LIST-001: Each tab shows its columns, toolbar and default sort; Export on every tab; no date chooser @smoke @manager @prod", async ({ asapListPage: list }) => {
     const expected: Record<"new" | "progress" | "completed", { sort: RegExp; first: string }> = {
       new: { sort: /Longest waiting/, first: "wait" },
       progress: { sort: /Soonest pickup ETA/, first: "pickup_eta" },
@@ -167,28 +158,26 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
         await expect(list.columnHeaders.first()).toBeVisible();
         const headers = (await list.columnHeaders.allInnerTexts()).map((h) => h.trim()).filter(Boolean);
         expect(headers[0]).toBe("Requested");
-        expect(headers).toEqual(expect.arrayContaining(["Rider Details", "Pick-up & Drop-off", "Driver", "Status", "Action"]));
+        expect(headers).toEqual(expect.arrayContaining(["Rider Details", "Pick-up", "Drop-off", "Driver", "Status", "Action"]));
         await expect(list.search).toBeVisible();
         await expect(list.filterButton).toBeVisible();
         await expect(list.groupButton).toBeVisible();
         await expect(list.sortButton).toContainText(expected[tab].sort);
         expect((await list.sortOptions(tab))[0]).toBe(expected[tab].first);
-        for (const date of ["today", "yesterday", "week", "custom"] as const) await expect(list.dateChip(date)).toBeVisible();
-        if (tab === "completed") await expect(list.exportButton).toBeVisible();
-        else await expect(list.exportButton).toBeHidden();
+        // ASAP lists are the last EXPIREDIN hours: the date chips are not shown
+        await expect(list.dateChips).toBeHidden();
+        await expect(list.exportButton).toBeVisible();
       });
     }
   });
 
   test("ASAP-LIST-002: Completed rows show their own rider, stops and status; the tab count matches the rows @regression @manager @prod", async ({ asapListPage: list }) => {
-    const range = await completedRows(list, 1);
+    await completedRows(list, 1);
     const rows = list.rows("completed");
     const data = await list.rowData(rows);
-    if (range === "today") {
-      // The badge counts today's completed requests
-      const badge = Number((await list.tab("completed").innerText()).match(/\d+/)?.[0] ?? 0);
-      expect(badge).toBe(await list.allRows("completed").count());
-    }
+    // The badge counts the completed requests in the window
+    const badge = Number((await list.tab("completed").innerText()).match(/\d+/)?.[0] ?? 0);
+    expect(badge).toBe(await list.allRows("completed").count());
     const sample = data.slice(0, 10);
     for (const [i, row] of sample.entries()) {
       const text = await rows.nth(i).innerText();
@@ -314,53 +303,17 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
     });
   });
 
-  test("ASAP-LIST-007: Yesterday and Last 7 days load from the server; Today brings back the live list @regression @manager @prod", async ({ asapListPage: list, appWrites }) => {
-    await list.selectTab("completed");
-    const todayRows = await list.allRows("completed").count();
+  test("ASAP-LIST-007: ASAP lists have no date chooser: every tab is the last EXPIREDIN hours, with no range request @regression @manager @prod", async ({ asapListPage: list, appWrites }) => {
     appWrites.reset();
-
-    const today = await list.orgToday();
-    const label: Record<"yesterday" | "week", RegExp> = {
-      yesterday: new RegExp(`^\\w{3}, ${shortDate(addDays(today, -1))}$`),
-      week: new RegExp(`^${shortDate(addDays(today, -6))}.* – ${shortDate(today)}`),
-    };
-    for (const date of ["yesterday", "week"] as const) {
-      await test.step(date, async () => {
-        await list.selectDate(date);
-        await expect(list.dateLabel).toBeVisible();
-        await expect(list.dateLabel).not.toHaveClass(/ol-date-error/);
-        await expect(list.dateLabel).toHaveText(label[date]);
-        await expect(list.dateChip("today")).toHaveAttribute("aria-pressed", "false");
+    for (const tab of ["new", "progress", "completed"] as const) {
+      await test.step(tab, async () => {
+        await list.selectTab(tab);
+        await expect(list.dateChips).toBeHidden();
+        await expect(list.dateLabel).toBeHidden();
       });
     }
-    await test.step("Today", async () => {
-      await list.selectDate("today");
-      await expect(list.dateLabel).toHaveText(new RegExp(`^\\w{3}, ${shortDate(today)}$`));
-      await expect.poll(() => list.allRows("completed").count()).toBeGreaterThanOrEqual(todayRows);
-    });
-    expect(appWrites.list().filter((w) => LIST_READ_POSTS.test(w)).length, "date ranges read from the server").toBeGreaterThan(0);
+    expect(appWrites.list().filter((w) => LIST_READ_POSTS.test(w)), "no date range is loaded").toEqual([]);
     expect(unexpectedWrites(appWrites)).toEqual([]);
-  });
-
-  test("ASAP-LIST-008: Custom: a single past day is loaded and labelled @regression @manager @prod", async ({ asapListPage: list }) => {
-    await list.selectTab("completed");
-    const today = await list.orgToday();
-    // Not yesterday: a single day of yesterday is shown as the Yesterday chip
-    const day = addDays(today, -2);
-    await list.dateChip("custom").click();
-    await expect(list.datePop).toBeVisible();
-    await list.datePickerMode("single").click();
-    if (day.slice(0, 7) !== today.slice(0, 7)) await list.datePickerButton("prev").click();
-    await list.datePickerDay(day).click();
-    await expect(list.datePickerButton("apply")).toBeEnabled();
-    const loaded = list.waitForRangeLoad();
-    await list.datePickerButton("apply").click();
-    await loaded;
-    await expect(list.datePop).toBeHidden();
-    await expect(list.dateChip("custom")).toHaveAttribute("aria-pressed", "true");
-    const [, m, d] = day.split("-").map(Number);
-    const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
-    await expect(list.dateLabel).toHaveText(new RegExp(`^\\w{3}, ${month} ${d}$`));
   });
 
   test("ASAP-LIST-009: Timeline and By stop boards replace the table and are kept after a reload @regression @manager @prod", async ({ page, asapDashboardPage: dash, asapListPage: list }) => {
@@ -392,7 +345,6 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
     await test.step("Defaults", async () => {
       await expect(list.exportFormat("csv")).toHaveAttribute("aria-checked", "true");
       await expect(list.exportScope("filtered")).toBeChecked();
-      await expect(list.exportScope("selected")).toBeDisabled();
       await expect(list.exportColumn("phone")).not.toBeChecked();
       await expect(list.exportSubtitle).toContainText("No filters applied");
       await expect(list.exportScopeCount("filtered")).toContainText(String(records.length));
@@ -592,21 +544,6 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
     await list.closeExport();
   });
 
-  test("ASAP-LIST-024: Custom date: Apply waits for a day, future days are off, Cancel keeps Today @regression @negative @manager @prod", async ({ asapListPage: list }) => {
-    await list.selectTab("completed");
-    const today = await list.orgToday();
-    await list.dateChip("custom").click();
-    await expect(list.datePop).toBeVisible();
-    await list.datePickerMode("single").click();
-    await expect(list.datePickerButton("apply")).toBeDisabled();
-    const tomorrow = addDays(today, 1);
-    if (tomorrow.slice(0, 7) === today.slice(0, 7)) await expect(list.datePickerDay(tomorrow)).toBeDisabled();
-    await expect(list.datePickerButton("next")).toBeDisabled();
-    await list.datePickerButton("cancel").click();
-    await expect(list.datePop).toBeHidden();
-    await expect(list.dateChip("today")).toHaveAttribute("aria-pressed", "true");
-  });
-
   test("ASAP-LIST-025: A search with no match on Completed shows the empty state; Clear search brings the rows back @regression @negative @manager @prod", async ({ asapListPage: list }) => {
     await completedRows(list, 1);
     const before = await list.rows("completed").count();
@@ -622,7 +559,7 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
 
   // ------------------------------------------------------------------ edge
 
-  test("ASAP-LIST-040: Changing tab clears every filter but keeps the search text and the date range @regression @edge @manager @prod", async ({ asapListPage: list }) => {
+  test("ASAP-LIST-040: Changing tab clears every filter and the search text @regression @edge @manager @prod", async ({ asapListPage: list }) => {
     await list.selectTab("new");
     const newRows = await list.allRows("new").count();
     await completedRows(list, 1);
@@ -647,35 +584,14 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
       await expect(list.filterCheckbox("status", outcome)).not.toBeChecked();
       await list.filterAction("cancel").click();
     });
-    await test.step("Search text and the date range stay across tabs", async () => {
-      await list.selectDate("yesterday");
-      const query = `zz-keep-${Date.now()}`;
+    await test.step("The search text is cleared too", async () => {
+      const query = `zz-clear-${Date.now()}`;
       await list.searchFor(query);
+      await expect(list.rows("completed")).toHaveCount(0);
       await list.selectTab("new");
-      await expect(list.search).toHaveValue(query);
-      await expect(list.dateChip("yesterday")).toHaveAttribute("aria-pressed", "true");
-      await list.selectTab("completed");
-      await expect(list.search).toHaveValue(query);
-      await expect(list.dateChip("yesterday")).toHaveAttribute("aria-pressed", "true");
+      await expect(list.search).toHaveValue("");
+      await expect.poll(() => list.rows("new").count()).toBe(newRows);
     });
-  });
-
-  test("ASAP-LIST-041: Custom range: after the first day, days more than 31 apart are off @regression @edge @manager @prod", async ({ asapListPage: list }) => {
-    await list.selectTab("completed");
-    const today = await list.orgToday();
-    await list.dateChip("custom").click();
-    await list.datePickerMode("range").click();
-    // Start on the 1st of last month so the next 31 days cross into this month
-    const start = `${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`;
-    await list.datePickerButton("prev").click();
-    await list.datePickerDay(start).click();
-    const lastAllowed = addDays(start, 30);
-    const firstOff = addDays(start, 31);
-    await list.datePickerButton("next").click();
-    if (lastAllowed <= today) await expect(list.datePickerDay(lastAllowed)).toBeEnabled();
-    if (firstOff <= today) await expect(list.datePickerDay(firstOff)).toBeDisabled();
-    await list.datePickerButton("cancel").click();
-    await expect(list.dateChip("today")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("ASAP-LIST-042: Export date range of exactly 31 days is accepted @regression @edge @manager @prod", async ({ asapListPage: list }) => {
