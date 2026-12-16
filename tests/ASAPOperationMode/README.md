@@ -98,6 +98,7 @@ staging build:
 | 4 | `asap-list-view.spec.ts` | ASAP-LIST-001..007, 009..015 (positive), 020..023, 025 (negative), 040, 042, 043 (edge); 008, 024 and 041 were removed in Phase 9 (no date chooser for ASAP); read-only, `@prod` (skips where the ASAP UI isn't deployed) |
 | 5 | `asap-dispatch-log.spec.ts` | ASAP-LOG-001..010 (positive), 020..023 (negative), 040..041 (edge): read-only, `@prod`. ASAP-LOG-050..051: staging `@crud`, a queued request (no phone) rejected and checked in Completed. 008, 022 and 051 are `test.fail` for known bugs (search, reason cut at `&`) |
 | 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..042 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 and 042 are `test.fail` (a capacity radio is named `driverSetting`; two tutorial players) |
+| 10 | `asap-late.spec.ts` | ASAP-LATE-001..005 (positive), 020..022 (negative), 040 (edge): read-only, `@prod`. ASAP-LATE-006 and 041: staging `@crud`, their own queued request (no phone) gets a "still waiting" note and is rejected afterwards |
 
 Every phase covers positive, negative and edge cases:
 
@@ -123,6 +124,10 @@ Every phase covers positive, negative and edge cases:
 | List: sort, group, boards | every Completed sort order (005); group by driver / stop, kept after reload (006); Timeline / By stop, kept after reload (009) | — | — |
 | List: dates | no date chooser for ASAP on any tab, no range loaded (007) | — | — |
 | List: export | CSV byte for byte (010); real .xlsx / .pdf (011); chosen columns + Phone (012); Filtered vs Everything (013); Last 7 days range (014) | missing / reversed / > 31-day range refused, no request (022); no column → disabled (023) | exactly 31 days (042); quotes / & / accents kept in CSV (043) |
+| Late: the rule | 5 / 30 / 120 min limits, labels, durations (LATE-001) | — | — |
+| Late: Map cards | badge on every request over 2 h, red, under the header (002) | completed dispatches get none (022) | 119 / 120 / 121 min and 10 h 30 min; late but not stale shows nothing (040) |
+| Late: List rows | "Rider may have left · Waiting …", red, still Long wait for the filters (003) | — | — |
+| Late: stale banner | requested time + call first + both buttons (004); Rider has gone → Reject for that request, reason filled (005); Still waiting saves the note, banner goes (006, `@crud`) | under 2 h no banner (020); Rider has gone + No rejects nothing, menu Reject starts empty (021) | a second confirmation replaces the first (041, `@crud`) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -293,6 +298,26 @@ or any uncaught page error, fails the test. Known background calls are ignored
   click: never click it (it would auto-assign the rider suite's requests).
 - Not covered: changing any setting (Operation Hours, capacity, Driver
   Assignment, Rider App toggles), creating a Service Area Schedule, playing the video.
+
+## Late and stale gotchas (Phase 10)
+
+- `page.clock` can't be used on the Dispatch page: after `fastForward` the
+  page stops answering (2026-12-16). Ages are set on a card in the page only
+  (`ageCardInPage`: its `data-requested`, then a class toggle so the app's
+  MutationObserver redraws the badges now instead of at the 30s timer).
+- The List view re-renders from the server every 30s, so changing a row's
+  `data-created` doesn't stick: List checks use the real requests (the org's
+  New Requests are many hours old).
+- Unassigned Map cards get a badge only when stale (2 h). "Running late" and
+  "Very late" are for assigned rides (Map log cards, List In-progress rows),
+  measured against now + the pick-up ETA. There are no assigned rides in the
+  org until Phase 3b, so those are covered only by the rule (LATE-001).
+- The stale banner prints the rider's phone, and the org's requests have one.
+  Tests compare it in the page (`staleTextMatches`) and never print it.
+- "Still waiting" is remembered for the page only: after a reload the banner
+  asks again (noted on roadmap 50202cdd). LATE-041 relies on that.
+- Not covered: the 200-character note limit (the note is skipped silently;
+  roadmap 50202cdd), and confirming a reject (Yes) from the banner.
 
 ## Shared queue in CI
 
