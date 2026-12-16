@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#0d9e0d}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#0d9e0d;border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 16, 2026, 7:29 AM | Environment: staging | Duration: 15m 56s</div>
+  </div>
+  <div class="summary">
+    <div class="card total clickable active" data-filter="all"><div class="number">136</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">133</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">1</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">1</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">1</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">2</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">99%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">15m 56s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:99%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">136</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">133</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">1</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">1</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">1</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">2</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header" data-file="auth-teardown-ts-0"><td colspan="5"><strong>📄 auth.teardown.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3ms</span></td></tr>
+      <tr class="passed" data-file="auth-teardown-ts-0" data-row="test" data-status="passed" data-retried="0" data-search="cleanup auth state passed">
+        <td>✅</td>
+        <td>cleanup auth state</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="auth-setup-ts-1"><td colspan="5"><strong>📄 auth.setup.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3.5s</span></td></tr>
+      <tr class="passed" data-file="auth-setup-ts-1" data-row="test" data-status="passed" data-retried="0" data-search="authenticate passed">
+        <td>✅</td>
+        <td>authenticate</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-create-form-spec-ts-2"><td colspan="5"><strong>📄 asap-create-form.spec.ts</strong>
+        <span class="file-stats">32P / 0F / 0S / 0⚠ — 6m 21s</span></td></tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-001: create opens an empty form in assign now mode @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-001: Create opens an empty form in Assign now mode @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-002: pick-up and drop-off offer the same stops, shown by name @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-002: Pick-up and drop-off offer the same stops, shown by name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-003: the chosen pick-up is left out of the drop-off list @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-003: The chosen pick-up is left out of the drop-off list @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-004: add to queue hides the driver list and relabels the button; assign now restores it @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-004: Add to queue hides the driver list and relabels the button; Assign now restores it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-005: add to queue needs only name and stops to enable create request @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-005: Add to queue needs only name and stops to enable Create Request @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-006: assign now enables create dispatch once a driver is picked; the list folds to that driver @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-006: Assign now enables Create Dispatch once a driver is picked; the list folds to that driver @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-007: rider count runs 1..max with singular and plural labels @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-007: Rider count runs 1..max with singular and plural labels @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-008: a valid phone shows no error and sets the country code @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-008: A valid phone shows no error and sets the country code @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-009: special assistance, note and room accept input @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-009: Special Assistance, note and room accept input @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-010: clear resets every field and disables the button @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-010: Clear resets every field and disables the button @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-011: closing the form keeps what was entered @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-011: Closing the form keeps what was entered @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-012: driver search matches name or shuttle, ignoring case @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-012: Driver search matches name or shuttle, ignoring case @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-013: stop search ignores case and also matches the address @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-013: Stop search ignores case and also matches the address @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-020: an empty form can't be submitted in either mode @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-020: An empty form can't be submitted in either mode @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-021: each missing required field keeps create request disabled @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-021: Each missing required field keeps Create Request disabled @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-022: assign now stays disabled without a driver @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-022: Assign now stays disabled without a driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-023: a name of only spaces doesn't count @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-023: A name of only spaces doesn't count @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-024: an invalid 10+ digit phone shows the format hint; a short one doesn't yet @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-024: An invalid 10+ digit phone shows the format hint; a short one doesn't yet @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-025: submitting with an invalid phone is stopped with 'enter phone number.' @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-025: Submitting with an invalid phone is stopped with 'Enter phone number.' @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-026: a pasted blank name is caught on submit @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-026: A pasted blank name is caught on submit @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-027: switching to add to queue drops the picked driver @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-027: Switching to Add to queue drops the picked driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-028: the phone field ignores letters and symbols @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-028: The phone field ignores letters and symbols @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-029: driver search with no match says so; escape brings the list back @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-029: Driver search with no match says so; Escape brings the list back @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-030: stop search with no match lists nothing @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-030: Stop search with no match lists nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-040: text fields stop at their maximum length @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-040: Text fields stop at their maximum length @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-041: names with quotes, markup and accents are kept as typed @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-041: Names with quotes, markup and accents are kept as typed @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-042: the chosen drop-off is left out of the pick-up list, so a stop can't be both @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-042: The chosen drop-off is left out of the pick-up list, so a stop can't be both @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-043: changing the pick-up puts the old one back in the drop-off list @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-043: Changing the pick-up puts the old one back in the drop-off list @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-044: a pinned pick-up survives clear; a new pick-up unpins it @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-044: A pinned pick-up survives Clear; a new pick-up unpins it @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-045: enter in driver search picks the first match and never submits @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-045: Enter in driver search picks the first match and never submits @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-046: after a reload the form is closed and empty; the label matches the mode @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-FORM-046: After a reload the form is closed and empty; the label matches the mode @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-create-form-spec-ts-2" data-row="test" data-status="passed" data-retried="0" data-search="asap-form-050: a valid add to queue submit is aborted in the browser @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-FORM-050: A valid Add to queue submit is aborted in the browser @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dashboard-spec-ts-3"><td colspan="5"><strong>📄 asap-dashboard.spec.ts</strong>
+        <span class="file-stats">30P / 0F / 1S / 0⚠ — 4m 32s</span></td></tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-001: dispatch page opens in the asap ui @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-001: Dispatch page opens in the ASAP UI @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-002: new requests badge matches the request cards @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-002: New Requests badge matches the request cards @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-003: a request card shows rider, guests, wait time and asap tag @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-003: A request card shows rider, guests, wait time and ASAP tag @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-004: the selected card shows stops, notes and driver actions @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-004: The selected card shows stops, notes and driver actions @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-005: clicking another card selects it instead @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-005: Clicking another card selects it instead @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-006: assign driver opens the driver panel; cancel closes it @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-006: Assign Driver opens the driver panel; Cancel closes it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-007: search filters new requests by rider name @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-007: Search filters New Requests by rider name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-008: list view shows the requests table; map switches back @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-008: List view shows the requests table; Map switches back @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-009: in-progress tab lists only in-progress dispatches @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-DASH-009: In-Progress tab lists only in-progress dispatches @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-010: completed tab lists only finished dispatches @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-DASH-010: Completed tab lists only finished dispatches @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-011: back on new requests, the sort option goes away and the queue returns @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-DASH-011: Back on New Requests, the sort option goes away and the queue returns @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-012: a tab chosen in list view is selected in map view too @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-DASH-012: A tab chosen in List view is selected in Map view too @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-025: choosing a log tab saves it on the server for this user @regression @manager passed">
+        <td>✅</td>
+        <td>ASAP-DASH-025: Choosing a log tab saves it on the server for this user @regression @manager</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-013: search ignores letter case @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-013: Search ignores letter case @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-014: search matches part of a name @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-014: Search matches part of a name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-015a: search with regex/special characters finds nothing and doesn't break the page @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015a: Search with regex/special characters finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-015b: search with html markup finds nothing and doesn't break the page @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015b: Search with HTML markup finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-015c: search with a 300-character string finds nothing and doesn't break the page @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-015c: Search with a 300-character string finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-016: map search covers riders, not stop names @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-016: Map search covers riders, not stop names @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-017: every request card has complete details, with guest/guests grammar @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-017: Every request card has complete details, with Guest/Guests grammar @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-018: the card menu offers reject request and the rider's phone; clicking away closes it @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-018: The card menu offers Reject Request and the rider's phone; clicking away closes it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-019: the chevron on a collapsed card expands it @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-019: The chevron on a collapsed card expands it @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-020: driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-020: Driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-021: picking a driver in the panel, picking again un-picks; cancel clears the card @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-021: Picking a driver in the panel, picking again un-picks; Cancel clears the card @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-022: a tab badge shows its count, and is hidden at zero @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-022: A tab badge shows its count, and is hidden at zero @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-023: list search finds a rider; no match shows a message whose clear search restores the rows @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-028: list search finds a rider whose name has a non-ascii capital (é, ž) @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-028: List search finds a rider whose name has a non-ASCII capital (É, Ž) @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>6.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-029: map and list search find a rider whose stored name has two spaces in a row, by the name shown @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-029: Map and List search find a rider whose stored name has two spaces in a row, by the name shown @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-024: list and map show the same new requests count @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-026: list view is kept after a reload (same tab session) @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-026: List view is kept after a reload (same tab session) @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-3" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-027: signed-out users are sent to login from the dispatch page @regression @negative @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-027: Signed-out users are sent to login from the Dispatch page @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>912ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dispatch-log-spec-ts-4"><td colspan="5"><strong>📄 asap-dispatch-log.spec.ts</strong>
+        <span class="file-stats">17P / 1F / 0S / 0⚠ — 4m 34s</span></td></tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-001: completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-001: Completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-002: each status has its icon; rejected cards never name a driver @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-002: Each status has its icon; Rejected cards never name a driver @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-003: the toggle opens a card's stops and notes and closes them again @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-003: The toggle opens a card's stops and notes and closes them again @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-004: a reason box shows only on cards that have a reason @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-004: A reason box shows only on cards that have a reason @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-005: the card menu shows the phone and opens the phone number dialog for that rider @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-005: The card menu shows the phone and opens the Phone Number dialog for that rider @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-006: the request time tooltip reads 'requested &lt;age&gt; on &lt;day&gt; at &lt;time&gt;' @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-006: The request time tooltip reads 'Requested &lt;age&gt; on &lt;day&gt; at &lt;time&gt;' @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-007: sort orders the log latest, oldest and in progress first @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-007: Sort orders the log Latest, Oldest and In Progress first @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-008: search filters the completed log by rider name @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-008: Search filters the Completed log by rider name @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-009: share links shows the org's tracking id, a working rider link, copy and qr @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-009: Share Links shows the org's Tracking ID, a working rider link, copy and QR @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-010: in-progress shows only unfinished requests or its empty message; the search row offers sort on log tabs only @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-010: In-Progress shows only unfinished requests or its empty message; the search row offers sort on log tabs only @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-020: sms guest keeps send disabled until a phone is typed and flags a wrong number @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-020: SMS Guest keeps Send disabled until a phone is typed and flags a wrong number @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-021: sms driver offers the drivers and keeps send disabled until a message is typed @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-021: SMS Driver offers the drivers and keeps Send disabled until a message is typed @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-022: a search that matches no rider hides every log card @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-022: A search that matches no rider hides every log card @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>17.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-023: a rider without a phone shows '--' in the menu and an empty number in the dialog @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-023: A rider without a phone shows '--' in the menu and an empty number in the dialog @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-040: a long rider name fits its card without pushing the menu off @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-040: A long rider name fits its card without pushing the menu off @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-041: switching tabs keeps the chosen sort and the card count @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LOG-041: Switching tabs keeps the chosen sort and the card count @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="failed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="failed" data-retried="1" data-search="asap-log-050: a rejected request tops completed with its name, guests, stops, note, reason and 'rejected by operator' @regression @manager @crud failed">
+        <td>❌</td>
+        <td>ASAP-LOG-050: A rejected request tops Completed with its name, guests, stops, note, reason and 'Rejected by Operator' @regression @manager @crud</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 19s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-dispatch-log-spec-ts-4" data-row="error" data-status="failed" data-retried="1" data-search="asap-log-050: a rejected request tops completed with its name, guests, stops, note, reason and 'rejected by operator' @regression @manager @crud failed"><td></td><td colspan="4" class="error-msg">TimeoutError: locator.click: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for locator('#dispatch-logs-cards').locator('.dispatch_card').filter(</td></tr>
+      <tr class="passed" data-file="asap-dispatch-log-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-log-051: a reject reason with '&amp;' and '+' is kept whole @regression @edge @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-LOG-051: A reject reason with '&amp;' and '+' is kept whole @regression @edge @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>37.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dispatch-queue-spec-ts-5"><td colspan="5"><strong>📄 asap-dispatch-queue.spec.ts</strong>
+        <span class="file-stats">12P / 0F / 0S / 1⚠ — 7m 19s</span></td></tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-001: add to queue creates a request in new requests @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-001: Add to queue creates a request in New Requests @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1m 56s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-002: an opened card shows both stops with addresses, room, note, ada and no phone @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-002: An opened card shows both stops with addresses, room, note, ADA and no phone @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-003: a request without extras has no ada icon, no room and offers + add notes @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-003: A request without extras has no ADA icon, no room and offers + Add Notes @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-004: the request is still there after a reload @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-004: The request is still there after a reload @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-005: notes can be added to a request and are kept after a reload @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-005: Notes can be added to a request and are kept after a reload @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-006: append opens the note pre-filled and replaces it @regression @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-006: Append opens the note pre-filled and replaces it @regression @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="flaky" data-retried="1" data-search="asap-disp-007: reject with a reason moves the request from new requests to completed @smoke @manager @crud flaky">
+        <td>⚠️</td>
+        <td>ASAP-DISP-007: Reject with a reason moves the request from New Requests to Completed @smoke @manager @crud</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>1m 3s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-020: reject needs a reason; blank or spaces send nothing @regression @negative @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-020: Reject needs a reason; blank or spaces send nothing @regression @negative @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-021: no closes the reject dialog and keeps the request @regression @negative @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-021: No closes the reject dialog and keeps the request @regression @negative @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-022: an empty note is refused without a request @regression @negative @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-022: An empty note is refused without a request @regression @negative @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-040: the largest rider count and a 50-character name are kept as entered @regression @edge @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-040: The largest rider count and a 50-character name are kept as entered @regression @edge @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-041: quotes, ampersands and accents show as typed on the card @regression @edge @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-041: Quotes, ampersands and accents show as typed on the card @regression @edge @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>26.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dispatch-queue-spec-ts-5" data-row="test" data-status="passed" data-retried="0" data-search="asap-disp-042: notes stop at 200 characters and the reject reason at 250 @regression @edge @manager @crud passed">
+        <td>✅</td>
+        <td>ASAP-DISP-042: Notes stop at 200 characters and the reject reason at 250 @regression @edge @manager @crud</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>25.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-list-view-spec-ts-6"><td colspan="5"><strong>📄 asap-list-view.spec.ts</strong>
+        <span class="file-stats">22P / 0F / 0S / 0⚠ — 5m 22s</span></td></tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-001: each tab shows its columns, toolbar and default sort; export on every tab; no date chooser @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-001: Each tab shows its columns, toolbar and default sort; Export on every tab; no date chooser @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-002: completed rows show their own rider, stops and status; the tab count matches the rows @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-002: Completed rows show their own rider, stops and status; the tab count matches the rows @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-003: completed status filter shows only that outcome; the badge counts it; reset all restores @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-003: Completed status filter shows only that outcome; the badge counts it; Reset all restores @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-004: pick-up stop (and drop-off where offered) and rider needs filters narrow together (all must match) @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-004: Pick-up stop (and drop-off where offered) and rider needs filters narrow together (all must match) @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-015: new requests rider-count chips keep only that band; any brings every request back @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-015: New Requests rider-count chips keep only that band; Any brings every request back @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-005: every completed sort orders the rows as its label says @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-005: Every Completed sort orders the rows as its label says @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-006: group by driver or pick-up stop adds a header per group and is kept after a reload @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-006: Group by driver or pick-up stop adds a header per group and is kept after a reload @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-007: asap lists have no date chooser: every tab is the last expiredin hours, with no range request @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-007: ASAP lists have no date chooser: every tab is the last EXPIREDIN hours, with no range request @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-009: timeline and by stop boards replace the table and are kept after a reload @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-009: Timeline and By stop boards replace the table and are kept after a reload @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-010: export csv writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-010: Export CSV writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-011: export excel and pdf download real .xlsx and .pdf files @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-011: Export Excel and PDF download real .xlsx and .pdf files @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-012: export columns: only the ticked ones are written; rider phone adds phone @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-012: Export columns: only the ticked ones are written; Rider phone adds Phone @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-013: export with a filter: filtered results counts the shown rows, everything counts all and writes all @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-013: Export with a filter: Filtered results counts the shown rows, Everything counts all and writes all @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-014: export date range last 7 days loads the range; filtered results is off; the file name spans the range @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-014: Export date range Last 7 days loads the range; Filtered results is off; the file name spans the range @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-020: a filter nothing matches shows the empty state and leaves nothing to export @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-020: A filter nothing matches shows the empty state and leaves nothing to export @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-021: cancel discards filter choices; nothing is applied @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-021: Cancel discards filter choices; nothing is applied @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-022: export date range refuses missing dates, from after to and more than 31 days, without a request @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-022: Export date range refuses missing dates, From after To and more than 31 days, without a request @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-023: export with no column ticked cannot be started @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-023: Export with no column ticked cannot be started @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-025: a search with no match on completed shows the empty state; clear search brings the rows back @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-025: A search with no match on Completed shows the empty state; Clear search brings the rows back @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-040: changing tab clears every filter and the search text @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-040: Changing tab clears every filter and the search text @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-042: export date range of exactly 31 days is accepted @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-042: Export date range of exactly 31 days is accepted @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-list-view-spec-ts-6" data-row="test" data-status="passed" data-retried="0" data-search="asap-list-043: csv keeps quotes, ampersands and accents of rider names exactly @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-LIST-043: CSV keeps quotes, ampersands and accents of rider names exactly @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-settings-spec-ts-7"><td colspan="5"><strong>📄 asap-settings.spec.ts</strong>
+        <span class="file-stats">12P / 0F / 0S / 0⚠ — 2m 9s</span></td></tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-001: the menu shows the asap tabs in order, operation hours / service area schedule / escalations included @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-001: The menu shows the ASAP tabs in order, Operation Hours / Service Area Schedule / Escalations included @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-002: operation settings: asap pickup, shared rides, one choice per group, a positive shuttle capacity @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-002: Operation Settings: ASAP Pickup, shared rides, one choice per group, a positive shuttle capacity @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-003: operation hours shows one mode; custom lists the seven days in order with a service each @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-003: Operation Hours shows one mode; Custom lists the seven days in order with a service each @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-004: service area schedule explains itself and offers create or lists schedules @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-004: Service Area Schedule explains itself and offers Create or lists schedules @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-005: rider app request fields: name, phone and rider count required; ada, note and room are options @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-005: Rider App request fields: name, phone and rider count required; ADA, note and room are options @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-006: driver app 'watch tutorial' plays the asap driver tutorial @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-006: Driver App 'Watch Tutorial' plays the ASAP driver tutorial @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-020: future-only and fixed route tabs are not in the menu and not on the page, even by url @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-020: Future-only and Fixed Route tabs are not in the menu and not on the page, even by URL @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-021: options asap can't use are disabled and clicking them changes nothing; automatic driver assignment is offered @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-021: Options ASAP can't use are disabled and clicking them changes nothing; Automatic Driver Assignment is offered @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-022: rider app offers no flight number field (future booking only) @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-022: Rider App offers no Flight Number field (Future Booking only) @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-040: opening an asap-only tab by its url hash lands on it @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-040: Opening an ASAP-only tab by its URL hash lands on it @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-041: each operation settings radio group belongs to one setting @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-041: Each Operation Settings radio group belongs to one setting @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-7" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-042: watch tutorial opens exactly one player, and one close closes it @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-042: Watch Tutorial opens exactly one player, and one Close closes it @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>15.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="operation-mode-spec-ts-8"><td colspan="5"><strong>📄 operation-mode.spec.ts</strong>
+        <span class="file-stats">6P / 0F / 0S / 0⚠ — 34.3s</span></td></tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-001: operation settings has asap pickup selected @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-001: Operation Settings has ASAP Pickup selected @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-002: manager can't switch to future or both pickup modes @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-002: Manager can't switch to Future or Both pickup modes @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-003: clicking a disabled pickup option changes nothing @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-003: Clicking a disabled pickup option changes nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-004: each pickup option describes itself; asap is the highlighted one @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-004: Each pickup option describes itself; ASAP is the highlighted one @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-005: asap mode is still selected after a reload @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-005: ASAP mode is still selected after a reload @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-8" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-006: signed-out users are sent to login from settings @regression @negative @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-006: Signed-out users are sent to login from Settings @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>1.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
+</body></html>
