@@ -70,7 +70,9 @@ export class AsapSettingsPage {
   readonly sharingGroup: Locator;
   readonly driverAssignment: Locator;
   readonly autoAssignToggle: Locator;
+  /** The old "Coming soon for ASAP" note; gone since auto-assign came to ASAP (2026-12-15). */
   readonly autoAssignNote: Locator;
+  readonly autoAssignAsapText: Locator;
   readonly capacityInput: Locator;
 
   // Operation Hours
@@ -108,6 +110,7 @@ export class AsapSettingsPage {
     this.driverAssignment = this.operationPane.locator("input[name=driverSetting]:not([disabled])");
     this.autoAssignToggle = this.operationPane.locator("#autoAssignToggle");
     this.autoAssignNote = this.operationPane.getByText(/Coming soon for ASAP \(on-demand\) booking/);
+    this.autoAssignAsapText = this.operationPane.getByText(/Match each new ASAP ride request to the best available driver/);
     this.capacityInput = this.operationPane.locator("#capacity_input");
 
     this.hoursPane = page.locator("#hours-of-operation");
