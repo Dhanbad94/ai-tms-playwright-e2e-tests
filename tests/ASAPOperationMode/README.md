@@ -68,6 +68,8 @@ Each phase below is its own PR and covers positive, negative and edge cases.
 
 Order: 9, 10, 11, 13, 14, 12, 3b, then 7 and 8.
 
+Phase 14 covers the boards only: the calendar change (no date chooser for ASAP) and Export from every tab were covered in Phase 9.
+
 Phase 9 (done 2026-12-16) re-baselined the specs against the 2026-12-15
 staging build:
 
@@ -101,6 +103,7 @@ staging build:
 | 10 | `asap-late.spec.ts` | ASAP-LATE-001..005 (positive), 020..022 (negative), 040 (edge): read-only, `@prod`. ASAP-LATE-006 and 041: staging `@crud`, their own queued request (no phone) gets a "still waiting" note and is rejected afterwards |
 | 11 | `asap-driver-panel.spec.ts` | ASAP-PANEL-003, 022, 040, 041: picking a driver for a request, read-only, `@prod`. ASAP-PANEL-001, 002, 020, 021, 042, 043: the drivers overview, read-only but staging-only (changes the saved Map tab) |
 | 13 | `asap-import.spec.ts` | ASAP-IMP-001..007, 009, 010 (positive), 020..024 (negative), 040..046 (edge): read-only, `@prod` (Create and the saved layout are aborted in the browser). 044, 045 and 046 are `test.fail` for known bugs. ASAP-IMP-050: staging `@crud`, imports two no-phone requests (rejected afterwards) and checks the remembered layout |
+| 14 | `asap-boards.spec.ts` | ASAP-BOARD-001..010 (positive), 020..022 (negative), 040..043 (edge): read-only, `@prod`. Most show a made-up day in the page (`fixtures/asap-board-data.ts`); 009 and 010 check the real data against the List tabs. 043 is `test.fail` ("1 rides") |
 
 Every phase covers positive, negative and edge cases:
 
@@ -135,6 +138,9 @@ Every phase covers positive, negative and edge cases:
 | Import: file step | opens on step 1, Next needs a paste (IMP-001); CSV / TSV / text read in the browser (003); .xlsx read by the server (004); the sample file imports back ready (005) | one column, header only, empty file (020); PDF / Word, over 5 MB (021); a fake .xlsx (022) | 500 rows whole, 501 warns and keeps 500, paste and Excel (040); quotes, semicolons, BOM, CRLF (041); blank Excel rows drop requests (044, `test.fail`) |
 | Import: match and review | header names (002), values without a header (006), a Route column (007), change a match and Back (009), untick rows (010) | row checks: count, phone, name / note length, same stop, missing fields; Create blocked (023); Cancel / × / backdrop / Escape send nothing and reopen empty (024) | pick-up-only / drop-off-only / twin stops (042); fixing or unticking unblocks Create (043); invisible tick boxes (045) and "Try again: 0" (046), both `test.fail` |
 | Import: create | two ticked rows created as Add to queue with no phone, the unticked one not; "Created", Close; in New Requests; layout remembered after reload (050, `@crud`) | — | — |
+| Boards: Timeline | summary cards, legend, "Last 24 hours · since …", now line (BOARD-001); Not assigned lane, a lane per driver with shuttle and state (On trip / Next / Needs shuttle / Done / Trip not started) (002); Needs attention (003); card and Driver's run popovers, close by ×, Escape, second click (004); drivers with no rides folded (005) | nobody waiting (020); no rides at all (021); a canceled ride is on no board (022) | the 24 h window: 23 h shown, 25 h not, an open request older than 24 h stays (040); the clock and the "<day> 12 AM" label (041); "1 rides" (043, `test.fail`) |
+| Boards: By stop | who has no shuttle yet, Needs action rows longest wait first, the three columns of chips (006); All stops, "Show as timeline" with its stat cards and filters, both kept after a reload (007); the List search dims the rest, switching board clears it (008) | "Every request has a driver", "No stop needs you right now", "Everyone has a shuttle." (020); "No open requests", "No rides on this day." (021); a search that matches nothing (022) | 14 riders at one stop: "+N more" / "Show less" (042) |
+| Boards: real data | Not assigned and By stop count the New Requests (009); board data = the List's tabs, every driver on the Timeline (010) | — | — |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -371,6 +377,31 @@ or any uncaught page error, fails the test. Known background calls are ignored
   (roadmap 81a90c14, IMP-044); "Try again: 0 requests" with nothing ticked
   (roadmap 3753ab07, IMP-046). Suggestion: confirm before Escape / backdrop
   drops a checked import (roadmap f6665ced).
+
+## Boards gotchas (Phase 14)
+
+- Both boards are drawn in the browser from the JSON in `#olBoardData`. Tests
+  replace it with a made-up day built around "now" (`fullDay`,
+  `everyoneAssigned`, `emptyDay`) and call `OdBoard.redraw()`. The rides,
+  drivers and ids are fake, the stops are the org's.
+- The List re-reads the page every 30 s, on socket events, and when it is
+  opened, and that replaces `#olBoardData`. `holdListRefresh` aborts those
+  re-reads (only the page's own address, fetched by script). Call it before
+  `switchToListView`: a re-read started by opening the List can land after
+  the made-up day is in.
+- Don't click a made-up request's Assign or chip: it would open the driver
+  panel for a request the server doesn't know.
+- ASAP boards show a rolling 24 h window (`Last 24 hours · since <day> <h>:00`),
+  not a calendar day; open requests stay on it however old they are.
+- Switching board (List / Timeline / By stop) clears the List search by design.
+- Stop mode and stop filter are kept in localStorage (`olbStopMode`,
+  `olbStopFilter`) with the board (`odListBoard`); the spec clears them
+  before and after each test.
+- Known bug: a driver's run with one ride says "1 rides" (roadmap 6228d6f4,
+  BOARD-043).
+- Not in this phase: the date chooser (none for ASAP since 2026-12-15,
+  LIST-007) and Export on every tab (Phase 9, LIST-001 / 010). Planned trips
+  (`trips`) are future-booking only and are not on ASAP boards.
 
 ## Shared queue in CI
 

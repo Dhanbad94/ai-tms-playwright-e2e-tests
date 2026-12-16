@@ -15,3 +15,4 @@ export { AsapSettingsPage, ASAP_SETTINGS_TABS, NON_ASAP_TABS, WEEK_DAYS, SETTING
 export type { SettingsTab } from "./asap-settings.page";
 export { AsapImportPage, IMPORT_WRITES, IMPORT_READ_POSTS, IMPORT_MAX_ROWS, IMPORT_ERRORS } from "./asap-import.page";
 export type { ImportField } from "./asap-import.page";
+export { AsapBoardPage, BOARD_STORAGE } from "./asap-board.page";
