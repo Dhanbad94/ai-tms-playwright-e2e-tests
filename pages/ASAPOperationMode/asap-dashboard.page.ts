@@ -70,6 +70,13 @@ export class AsapDashboardPage {
   readonly driverPanelCancel: Locator;
   readonly driverPanelDispatch: Locator;
 
+  // Stale request banner in the Assign Driver panel (od-asap-ui.js staleBanner, Phase 10)
+  readonly staleBanner: Locator;
+  readonly staleTitle: Locator;
+  readonly staleText: Locator;
+  readonly staleStillWaiting: Locator;
+  readonly staleRiderGone: Locator;
+
   // Toast and Reject Request dialog (Phase 3)
   readonly toast: Locator;
   readonly rejectDialog: Locator;
@@ -124,6 +131,12 @@ export class AsapDashboardPage {
     this.driverPanelEmpty = this.driverPanel.getByText("No driver found", { exact: true });
     this.driverPanelCancel = this.driverPanel.getByRole("button", { name: "Cancel" });
     this.driverPanelDispatch = this.driverPanel.getByRole("button", { name: /^Dispatch/ });
+
+    this.staleBanner = this.driverPanel.locator(".asap-stale");
+    this.staleTitle = this.staleBanner.locator("h4");
+    this.staleText = this.staleBanner.locator("p");
+    this.staleStillWaiting = this.staleBanner.getByRole("button", { name: "Still waiting · choose driver" });
+    this.staleRiderGone = this.staleBanner.getByRole("button", { name: "Rider has gone · reject" });
 
     this.toast = page.locator(".toaster .tmsg");
     this.rejectDialog = page.locator("#reject-dispatch-modal");
@@ -356,8 +369,79 @@ export class AsapDashboardPage {
     await this.driverPanelSearch.press("Backspace");
   }
 
+  /** Select a New Requests card (click its name) and open Assign Driver for it. */
+  async openAssignPanel(card: Locator): Promise<void> {
+    await this.card(card).riderName.click();
+    await expect(card).toHaveClass(/\bactive\b/);
+    await this.card(card).assignDriverButton.click();
+    await this.expectDriverPanelOpen(true);
+  }
+
   driverPanelRow(driverName: string): Locator {
     return this.driverPanelRows.filter({ has: this.page.getByRole("heading", { name: driverName, exact: true }) });
+  }
+
+  // ------------------------------------------------------------------ lateness (od-late.js, Phase 10)
+
+  /** The lateness badge of a Map card: its own row under the card header. */
+  lateBadge(card: Locator): Locator {
+    return card.locator(".od-late-row > .od-late-badge");
+  }
+
+  /** A New Requests card by its request id (the card is #selfServeCard<id>). */
+  requestCardById(id: number): Locator {
+    return this.page.locator(`#selfCardSection #selfServeCard${id}`);
+  }
+
+  async requestIdOf(card: Locator): Promise<number> {
+    return Number(((await card.getAttribute("id")) ?? "").replace("selfServeCard", ""));
+  }
+
+  /** Request time of a card (unix seconds, data-requested). */
+  async requestedAtOf(card: Locator): Promise<number> {
+    return Number(await card.getAttribute("data-requested")) || 0;
+  }
+
+  /** Ids of the visible New Requests cards older than `minMinutes`. */
+  async idsOfCardsOlderThan(minMinutes: number): Promise<number[]> {
+    return this.visibleRequestCards.evaluateAll((cards, min) => {
+      const now = Date.now() / 1000;
+      return cards
+        .filter((c) => {
+          const at = Number(c.getAttribute("data-requested")) || 0;
+          return at > 0 && (now - at) / 60 >= min;
+        })
+        .map((c) => Number(c.id.replace("selfServeCard", "")));
+    }, minMinutes);
+  }
+
+  /**
+   * Whether the stale banner's paragraph is `text` plus, when the request has a
+   * rider phone, "Phone: <that phone>". Compared in the page and answered as a
+   * boolean, so no phone number reaches a log or a report.
+   */
+  async staleTextMatches(card: Locator, text: string): Promise<{ matches: boolean; hasPhone: boolean }> {
+    const phone = await card.evaluate((c) =>
+      c.querySelector(`#phoneBox${c.id.replace("selfServeCard", "")} a`)?.getAttribute("data-phone") ?? "");
+    return this.staleText.evaluate((p, [t, ph]) => {
+      const got = (p as HTMLElement).innerText.replace(/\s+/g, " ").trim();
+      return { matches: got === (ph ? `${t} Phone: ${ph}` : t), hasPhone: ph !== "" };
+    }, [text, phone] as const);
+  }
+
+  /**
+   * Make a card look `minutes` old in this page only (its data-requested), then
+   * let the page redraw the lateness badges. The app redraws them on any change
+   * to the card list (a MutationObserver on classes) and every 30s; a class is
+   * toggled so the redraw happens now. Nothing is sent to the server.
+   */
+  async ageCardInPage(card: Locator, minutes: number): Promise<void> {
+    await card.evaluate((c, m) => {
+      // 1s past the mark so the rule's ">=" boundary is crossed; the label rounds to whole minutes
+      c.setAttribute("data-requested", String(Math.floor(Date.now() / 1000) - m * 60 - 1));
+      c.classList.add("qa-aged");
+      c.classList.remove("qa-aged");
+    }, minutes);
   }
 
   // ------------------------------------------------------------------ list view
