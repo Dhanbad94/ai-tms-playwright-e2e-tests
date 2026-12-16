@@ -70,6 +70,13 @@ export class AsapDashboardPage {
   readonly driverPanelCancel: Locator;
   readonly driverPanelDispatch: Locator;
 
+  // Panel parts added with the drivers overview and route (Phase 11)
+  readonly panelToggle: Locator;
+  readonly driverPanelTitle: Locator;
+  readonly driverPanelNote: Locator;
+  readonly driverPanelFooter: Locator;
+  readonly routeRetry: Locator;
+
   // Stale request banner in the Assign Driver panel (od-asap-ui.js staleBanner, Phase 10)
   readonly staleBanner: Locator;
   readonly staleTitle: Locator;
@@ -131,6 +138,14 @@ export class AsapDashboardPage {
     this.driverPanelEmpty = this.driverPanel.getByText("No driver found", { exact: true });
     this.driverPanelCancel = this.driverPanel.getByRole("button", { name: "Cancel" });
     this.driverPanelDispatch = this.driverPanel.getByRole("button", { name: /^Dispatch/ });
+
+    // The tab on the right edge of the map that opens / closes the panel
+    this.panelToggle = page.locator("#togglePanel");
+    // "Assign Driver", "Change Driver", "Driver's route", or "Drivers" (overview, no request open)
+    this.driverPanelTitle = this.driverPanel.locator(".top-bar h2");
+    this.driverPanelNote = page.locator("#asapPanelNote");
+    this.driverPanelFooter = page.locator(".asap-panel-footer");
+    this.routeRetry = this.driverPanelNote.getByRole("button", { name: "Retry" });
 
     this.staleBanner = this.driverPanel.locator(".asap-stale");
     this.staleTitle = this.staleBanner.locator("h4");
@@ -379,6 +394,35 @@ export class AsapDashboardPage {
 
   driverPanelRow(driverName: string): Locator {
     return this.driverPanelRows.filter({ has: this.page.getByRole("heading", { name: driverName, exact: true }) });
+  }
+
+  /** The route block the panel puts inside a driver's card (ETA, seats, current route). */
+  driverRoute(row: Locator): Locator {
+    return row.locator(".asap-itin");
+  }
+
+  /** Names of the panel's drivers that have a shuttle, and of those that have none ("--"). */
+  async driversByShuttle(): Promise<{ withShuttle: string[]; without: string[] }> {
+    const rows = await this.driverPanelRows.evaluateAll((els) =>
+      els.map((r) => ({
+        name: (r.querySelector(".recommended-driver-name")?.textContent ?? "").trim(),
+        shuttle: (r.querySelector(".driver-shuttle-relation")?.textContent ?? "").trim(),
+      })));
+    return {
+      withShuttle: rows.filter((r) => r.shuttle && r.shuttle !== "--").map((r) => r.name),
+      without: rows.filter((r) => !r.shuttle || r.shuttle === "--").map((r) => r.name),
+    };
+  }
+
+  /** Pick / un-pick a driver in the panel by clicking their name (a click inside their route block does nothing). */
+  async clickDriver(driverName: string): Promise<void> {
+    await this.driverPanelRow(driverName).getByRole("heading", { name: driverName, exact: true }).click();
+  }
+
+  /** Open or close the panel with the tab on the map's right edge. */
+  async setPanelOpen(open: boolean): Promise<void> {
+    if ((await this.driverPanel.evaluate((p) => !p.classList.contains("slide"))) !== open) await this.panelToggle.click();
+    await this.expectDriverPanelOpen(open);
   }
 
   // ------------------------------------------------------------------ lateness (od-late.js, Phase 10)

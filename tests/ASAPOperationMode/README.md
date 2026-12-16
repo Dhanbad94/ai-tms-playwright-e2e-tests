@@ -99,6 +99,7 @@ staging build:
 | 5 | `asap-dispatch-log.spec.ts` | ASAP-LOG-001..010 (positive), 020..023 (negative), 040..041 (edge): read-only, `@prod`. ASAP-LOG-050..051: staging `@crud`, a queued request (no phone) rejected and checked in Completed. 008, 022 and 051 are `test.fail` for known bugs (search, reason cut at `&`) |
 | 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..042 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 and 042 are `test.fail` (a capacity radio is named `driverSetting`; two tutorial players) |
 | 10 | `asap-late.spec.ts` | ASAP-LATE-001..005 (positive), 020..022 (negative), 040 (edge): read-only, `@prod`. ASAP-LATE-006 and 041: staging `@crud`, their own queued request (no phone) gets a "still waiting" note and is rejected afterwards |
+| 11 | `asap-driver-panel.spec.ts` | ASAP-PANEL-003, 022, 040, 041: picking a driver for a request, read-only, `@prod`. ASAP-PANEL-001, 002, 020, 021, 042, 043: the drivers overview, read-only but staging-only (changes the saved Map tab) |
 
 Every phase covers positive, negative and edge cases:
 
@@ -128,6 +129,8 @@ Every phase covers positive, negative and edge cases:
 | Late: Map cards | badge on every request over 2 h, red, under the header (002) | completed dispatches get none (022) | 119 / 120 / 121 min and 10 h 30 min; late but not stale shows nothing (040) |
 | Late: List rows | "Rider may have left · Waiting …", red, still Long wait for the filters (003) | — | — |
 | Late: stale banner | requested time + call first + both buttons (004); Rider has gone → Reject for that request, reason filled (005); Still waiting saves the note, banner goes (006, `@crud`) | under 2 h no banner (020); Rider has gone + No rejects nothing, menu Reject starts empty (021) | a second confirmation replaces the first (041, `@crud`) |
+| Panel: overview | no request open = "Drivers" overview, every driver, nothing picked, no footer (PANEL-001); a driver with a shuttle shows their route, picking again hides it (002) | no shuttle → "no route to show", a driver with one clears it (020); search narrows, no match → No driver found (021) | closing it closes the route, reopens empty (042); Completed = overview, New Requests = Assign Driver (043) |
+| Panel: route for a request | "Working out the route…", Dispatch off + spinner, then ETA / seats at pick-up, Dispatch on; un-pick clears (003) | over 15 s → "The route is taking too long. Retry", Dispatch off (022) | Retry while the first request hangs gets Dispatch on (040); a click inside the route block keeps the driver picked (041) |
 
 `appWrites` (fixtures): read-only tests call `appWrites.reset()` before their
 actions and `appWrites.expectNone()` after. Any non-GET request the test causes,
@@ -318,6 +321,27 @@ or any uncaught page error, fails the test. Known background calls are ignored
   asks again (noted on roadmap 50202cdd). LATE-041 relies on that.
 - Not covered: the 200-character note limit (the note is skipped silently;
   roadmap 50202cdd), and confirming a reject (Yes) from the banner.
+
+## Driver panel gotchas (Phase 11)
+
+- The route for a picked driver is worked out in the browser from POST
+  `web/Ajax/driverApi/v2/distance-matrix` and `web/dashboard/pythonProxy/api/optimized`
+  (reads) and Google Directions; the panel reads it from the old
+  `#recomendationPopup`. Holding distance-matrix with `page.route` gives the
+  "Working out the route…" and (after 15 s) "taking too long · Retry" states.
+- Only "Automation Driver" has a shuttle (Automated Shuttle-1). Drivers without
+  one can still be picked and dispatched: the org has the driver app.
+- The overview shows only with the Map's In-progress or Completed tab (New
+  Requests always has an open request). Choosing a tab saves it for the user,
+  so those tests are staging-only and put New Requests back.
+- Click a driver by their name (`clickDriver`): a click inside their route
+  block is ignored by design.
+- Known bug, not automated: Retry, then the first slow answer arriving closes
+  the panel and un-picks the driver (roadmap ecea55b8; 6 of 7 forced runs, too
+  timing-dependent for a stable test).
+- Not covered yet: an In-Progress card opening its driver's route, and the
+  route list (pick-up / drop-off chips, seats left, late notes). They need a
+  dispatch with a driver (Phase 3b).
 
 ## Shared queue in CI
 
