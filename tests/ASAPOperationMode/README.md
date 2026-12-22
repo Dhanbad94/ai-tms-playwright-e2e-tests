@@ -102,6 +102,7 @@ staging build:
 | 6 | `asap-settings.spec.ts` | ASAP-SET-001..006 (positive), 020..022 (negative), 040..042 (edge); read-only and enforced (every write is aborted and fails the test), `@prod`. 041 and 042 are `test.fail` (a capacity radio is named `driverSetting`; two tutorial players) |
 | 10 | `asap-late.spec.ts` | ASAP-LATE-001..005 (positive), 020..022 (negative), 040 (edge): read-only, `@prod`. ASAP-LATE-006 and 041: staging `@crud`, their own queued request (no phone) gets a "still waiting" note and is rejected afterwards |
 | 11 | `asap-driver-panel.spec.ts` | ASAP-PANEL-003, 022, 040, 041: picking a driver for a request, read-only, `@prod`. ASAP-PANEL-001, 002, 020, 021, 042, 043: the drivers overview, read-only but staging-only (changes the saved Map tab) |
+| 12 | `asap-auto-assign.spec.ts` | ASAP-AUTO-001..007 (positive), 020..022 (negative), 040..042 (edge); staging `@crud`: each test makes its own queued request (no phone, rejected afterwards). `asapRecommendation` / `autoAssignWaiting` are mocked and socket events played in the page, except 020 (the real answer: auto-assign is off) |
 | 13 | `asap-import.spec.ts` | ASAP-IMP-001..007, 009, 010 (positive), 020..024 (negative), 040..046 (edge): read-only, `@prod` (Create and the saved layout are aborted in the browser). 044, 045 and 046 are `test.fail` for known bugs. ASAP-IMP-050: staging `@crud`, imports two no-phone requests (rejected afterwards) and checks the remembered layout |
 | 14 | `asap-boards.spec.ts` | ASAP-BOARD-001..010 (positive), 020..022 (negative), 040..043 (edge): read-only, `@prod`. Most show a made-up day in the page (`fixtures/asap-board-data.ts`); 009 and 010 check the real data against the List tabs. 043 is `test.fail` ("1 rides") |
 
@@ -135,6 +136,10 @@ Every phase covers positive, negative and edge cases:
 | Late: stale banner | requested time + call first + both buttons (004); Rider has gone → Reject for that request, reason filled (005); Still waiting saves the note, banner goes (006, `@crud`) | under 2 h no banner (020); Rider has gone + No rejects nothing, menu Reject starts empty (021) | a second confirmation replaces the first (041, `@crud`) |
 | Panel: overview | no request open = "Drivers" overview, every driver, nothing picked, no footer (PANEL-001); a driver with a shuttle shows their route, picking again hides it (002) | no shuttle → "no route to show", a driver with one clears it (020); search narrows, no match → No driver found (021) | closing it closes the route, reopens empty (042); Completed = overview, New Requests = Assign Driver (043) |
 | Panel: route for a request | "Working out the route…", Dispatch off + spinner, then ETA / seats at pick-up, Dispatch on; un-pick clears (003) | over 15 s → "The route is taking too long. Retry", Dispatch off (022) | Retry while the first request hangs gets Dispatch on (040); a click inside the route block keeps the driver picked (041) |
+| Auto: recommendation chips | Best match / #2 first, Pickup in ~N min, Delays 1 rider / 2 riders, excluded driver's reason in red (AUTO-001); off-shift driver listed with the red reason, no "Delays 0" (002) | auto-assign off in the org: no chips, no note (020); the read fails: no chips, drivers still listed and pickable, not asked again at once (021) | pickup time passed = ~0 min, no pickup time, an unknown driver id ignored (041) |
+| Auto: panel note | "couldn't assign: <reason>", cached 20 s, then "No driver fits this request right now." (003); the waiting message (004), plus the recommendation's reason (005) | — | — |
+| Auto: waiting badges | "Auto assign at <time>" on the card and List row with its title (004); red "Needs a driver" (005); amber "No driver on shift" with both times, "Assign by hand" (007) | only the request's own card gets one, an unknown id adds none (022) | "at <time>" turns into "pending" when the time passes (040); one badge after Map → List → Map and tab changes (042) |
+| Auto: live updates, alert | socket adds / changes / removes the badge; turning to attention alerts once, × closes it (006) | already in attention at load: no alert (005) | a request not on the page is named "Request #<id>" (022) |
 | Import: file step | opens on step 1, Next needs a paste (IMP-001); CSV / TSV / text read in the browser (003); .xlsx read by the server (004); the sample file imports back ready (005) | one column, header only, empty file (020); PDF / Word, over 5 MB (021); a fake .xlsx (022) | 500 rows whole, 501 warns and keeps 500, paste and Excel (040); quotes, semicolons, BOM, CRLF (041); blank Excel rows drop requests (044, `test.fail`) |
 | Import: match and review | header names (002), values without a header (006), a Route column (007), change a match and Back (009), untick rows (010) | row checks: count, phone, name / note length, same stop, missing fields; Create blocked (023); Cancel / × / backdrop / Escape send nothing and reopen empty (024) | pick-up-only / drop-off-only / twin stops (042); fixing or unticking unblocks Create (043); invisible tick boxes (045) and "Try again: 0" (046), both `test.fail` |
 | Import: create | two ticked rows created as Add to queue with no phone, the unticked one not; "Created", Close; in New Requests; layout remembered after reload (050, `@crud`) | — | — |
@@ -353,6 +358,28 @@ or any uncaught page error, fails the test. Known background calls are ignored
   route list (pick-up / drop-off chips, seats left, late notes). They need a
   dispatch with a driver (Phase 3b).
 
+## Auto-assign gotchas (Phase 12)
+
+- Assign Automatically is off in the test org (on would auto-assign the rider
+  suite's requests), so `asapRecommendation` answers `{recommendation: null}`
+  and `autoAssignWaiting` answers no entries. The spec mocks both with
+  `page.route` in the shapes tms-driver writes (`global/autoRecommend.js`,
+  `global/autoAssignRetry.js`) and plays `autoAssignWaiting` socket events
+  into `socket2`'s own listener (`AsapAutoAssignPage.socketWaiting`).
+- `autoAssignWaiting` is read once, on load: set the mock, then reload.
+- The recommendation is cached for 20 s per request, a failed read too.
+  Driver ids must be known before the panel opens: `orgDrivers()` reads them
+  from `#dispatch_driver` and `ASAP_DRIVERS`.
+- Other workers' requests share the page, so count `asapRecommendation` calls
+  per request id. Picking a driver with a shuttle sends route POSTs: pick one
+  without.
+- Known bug, not automatable here: the PHP `autoAssignWaiting` keeps only
+  `retryFrom`, `alertAt`, `attention` and `reason`, so after a reload a stopped
+  request shows "Needs a driver" instead of "Assign by hand", and a nobody-on-shift
+  one "Auto assign pending" instead of "No driver on shift" (roadmap 62445511).
+- No alert for requests already in attention on load (by design; improvement
+  e2a91fa5). An alert is raised once per request per page load: a request that leaves
+  attention and comes back is not alerted again.
 ## Import gotchas (Phase 13)
 
 - Import is on the List view (IMPORT, `#olImport`). Create sends POST
