@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMS Operator — Test Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#333}
+  .header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:30px 40px}
+  .header h1{font-size:24px;margin-bottom:5px}
+  .header .subtitle{opacity:.85;font-size:14px}
+  .summary{display:flex;gap:20px;padding:25px 40px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:20px 25px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .card .number{font-size:36px;font-weight:700}
+  .card .label{font-size:12px;text-transform:uppercase;color:#666;margin-top:4px}
+  .card.total .number{color:#1a73e8}.card.passed .number{color:#0d9e0d}.card.failed .number{color:#d93025}
+  .card.skipped .number{color:#f9a825}.card.flaky .number{color:#e65100}.card.retried .number{color:#ff6d00}
+  .card.duration .number{color:#5f6368;font-size:24px}.card.rate .number{color:#f9a825}
+  .progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:20px 40px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:#f9a825;border-radius:3px}
+  .card.clickable{cursor:pointer;border:2px solid transparent;transition:border-color .15s,box-shadow .15s}
+  .card.clickable:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  .card.clickable.active{border-color:#1a73e8;box-shadow:0 4px 14px rgba(26,115,232,.25)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 40px 4px}
+  .controls input[type="search"]{flex:1 1 240px;min-width:200px;padding:10px 14px;font-size:14px;border:1px solid #d0d5dd;border-radius:8px;outline:none}
+  .controls input[type="search"]:focus{border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{cursor:pointer;user-select:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:20px;border:1px solid #d0d5dd;background:#fff;color:#555;transition:all .15s}
+  .chip:hover{border-color:#1a73e8;color:#1a73e8}
+  .chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+  .chip .cnt{opacity:.75;font-weight:500;margin-left:4px}
+  .visible-count{padding:6px 40px 0;font-size:12px;color:#888}
+  tr.no-match-row td{text-align:center;color:#999;padding:24px;font-style:italic}
+  table{width:calc(100% - 80px);margin:10px 40px 40px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#f8f9fa;padding:12px 16px;text-align:left;font-size:12px;text-transform:uppercase;color:#666;border-bottom:2px solid #e0e0e0}
+  td{padding:10px 16px;border-bottom:1px solid #f0f0f0;font-size:13px}
+  tr.file-header{background:#f0f4ff}.file-stats{float:right;font-size:12px;color:#666;font-weight:400}
+  .status-cell{font-weight:600;font-size:11px;border-radius:4px;padding:3px 8px;display:inline-block}
+  .status-cell.passed{background:#e6f4ea;color:#137333}.status-cell.failed{background:#fce8e6;color:#c5221f}
+  .status-cell.skipped{background:#fef7e0;color:#b06000}.status-cell.flaky{background:#fff3e0;color:#e65100}
+  .error-row td{padding:4px 16px 10px}.error-msg{font-family:monospace;font-size:11px;color:#c5221f;background:#fce8e6;padding:6px 10px;border-radius:4px;word-break:break-all}
+  .footer{text-align:center;padding:20px;color:#999;font-size:12px}
+</style></head>
+<body>
+  <div class="header">
+    <h1>🚐 TMS Operator — Test Dashboard</h1>
+    <div class="subtitle">Run: Dec 23, 2026, 12:13 PM | Environment: production | Duration: 17m 55s</div>
+  </div>
+  <div class="summary">
+    <div class="card total clickable active" data-filter="all"><div class="number">231</div><div class="label">Total Tests</div></div>
+    <div class="card passed clickable" data-filter="passed"><div class="number">44</div><div class="label">Passed</div></div>
+    <div class="card failed clickable" data-filter="failed"><div class="number">10</div><div class="label">Failed</div></div>
+    <div class="card skipped clickable" data-filter="skipped"><div class="number">147</div><div class="label">Skipped</div></div>
+    <div class="card flaky clickable" data-filter="flaky"><div class="number">30</div><div class="label">Passed on Retry</div></div>
+    <div class="card retried clickable" data-filter="retried"><div class="number">40</div><div class="label">Retried</div></div>
+    <div class="card rate"><div class="number">88%</div><div class="label">Pass Rate</div></div>
+    <div class="card duration"><div class="number">17m 55s</div><div class="label">Duration</div></div>
+  </div>
+  <div class="progress-bar"><div class="fill" style="width:88%"></div></div>
+  <div class="controls">
+    <input type="search" id="searchBox" placeholder="🔍 Search test name…" aria-label="Search test name">
+    <div class="chips" id="filterChips">
+      <span class="chip active" data-filter="all">All<span class="cnt">231</span></span>
+      <span class="chip" data-filter="passed">✅ Passed<span class="cnt">44</span></span>
+      <span class="chip" data-filter="failed">❌ Failed<span class="cnt">10</span></span>
+      <span class="chip" data-filter="skipped">⏭️ Skipped<span class="cnt">147</span></span>
+      <span class="chip" data-filter="flaky">⚠️ Flaky<span class="cnt">30</span></span>
+      <span class="chip" data-filter="retried">🔄 Retried<span class="cnt">40</span></span>
+    </div>
+  </div>
+  <div class="visible-count" id="visibleCount"></div>
+  <table>
+    <thead><tr><th width="30"></th><th>Test Name</th><th width="90">Status</th><th width="80">Duration</th><th width="60">Retry</th></tr></thead>
+    <tbody>
+      <tr class="file-header" data-file="auth-teardown-ts-0"><td colspan="5"><strong>📄 auth.teardown.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 3ms</span></td></tr>
+      <tr class="passed" data-file="auth-teardown-ts-0" data-row="test" data-status="passed" data-retried="0" data-search="cleanup auth state passed">
+        <td>✅</td>
+        <td>cleanup auth state</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>3ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="auth-setup-ts-1"><td colspan="5"><strong>📄 auth.setup.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 6.6s</span></td></tr>
+      <tr class="passed" data-file="auth-setup-ts-1" data-row="test" data-status="passed" data-retried="0" data-search="authenticate passed">
+        <td>✅</td>
+        <td>authenticate</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-boards-spec-ts-2"><td colspan="5"><strong>📄 asap-boards.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 17S / 0⚠ — 4m 2s</span></td></tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-001: timeline summary: rides not assigned (overdue, assign the earliest), not started, rides, drivers working, the last 24 hours @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-001: Timeline summary: rides not assigned (overdue, Assign the earliest), not started, rides, drivers working, the last 24 hours @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-002: timeline lanes: open requests on 'not assigned', one lane per driver with work, each with its shuttle and state @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-002: Timeline lanes: open requests on 'Not assigned', one lane per driver with work, each with its shuttle and state @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>17.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-003: 'needs attention' lists very late riders not picked up, with their driver @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-003: 'Needs attention' lists very late riders not picked up, with their driver @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>18.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-004: a card opens its rides; driver's run lists the stops in order; ×, escape and a second click close it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-004: A card opens its rides; Driver's run lists the stops in order; ×, Escape and a second click close it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-005: drivers with no rides are folded under one line and can be shown and hidden @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-005: Drivers with no rides are folded under one line and can be shown and hidden @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-006: by stop: who has no shuttle yet, and the stops that need action, longest wait first @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-006: By stop: who has no shuttle yet, and the stops that need action, longest wait first @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-007: by stop: all stops, 'show as timeline' with its filters, and both choices kept in the browser @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-007: By stop: All stops, 'Show as timeline' with its filters, and both choices kept in the browser @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>20.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-008: the list search dims everything else on both boards @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-008: The List search dims everything else on both boards @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-009: real data: 'not assigned' and by stop count the same requests as the new requests tab @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-009: Real data: 'Not assigned' and By stop count the same requests as the New Requests tab @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-010: real data: the boards hold the same requests as the list's tabs @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-010: Real data: the boards hold the same requests as the List's tabs @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-020: nobody waiting: no 'not assigned' card, an empty lane, 'every request has a driver' and 'everyone has a shuttle' @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-020: Nobody waiting: no 'not assigned' card, an empty lane, 'Every request has a driver' and 'Everyone has a shuttle' @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-021: no rides at all: zero counts, every driver folded, 'no open requests' and 'no rides on this day.' @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-021: No rides at all: zero counts, every driver folded, 'No open requests' and 'No rides on this day.' @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-022: a canceled ride is on no board, and a search for it finds nothing @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-022: A canceled ride is on no board, and a search for it finds nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-040: the 24 h window: a ride done 23 h ago is shown, one done 25 h ago is not, an open request older than 24 h stays @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-040: The 24 h window: a ride done 23 h ago is shown, one done 25 h ago is not, an open request older than 24 h stays @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-041: the clock runs the whole last 24 hours; the midnight label names the day @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-041: The clock runs the whole last 24 hours; the midnight label names the day @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-042: many riders at one stop: the row folds them behind '+n more' and opens on click @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-042: Many riders at one stop: the row folds them behind '+N more' and opens on click @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-boards-spec-ts-2" data-row="test" data-status="skipped" data-retried="0" data-search="asap-board-043: a driver's run with one ride says '1 ride' @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-BOARD-043: A driver's run with one ride says '1 ride' @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-create-form-spec-ts-3"><td colspan="5"><strong>📄 asap-create-form.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 2S / 29⚠ — 7m 6s</span></td></tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-001: create opens an empty form in assign now mode @smoke @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-001: Create opens an empty form in Assign now mode @smoke @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>10.5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-002: pick-up and drop-off offer the same stops, shown by name @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-002: Pick-up and drop-off offer the same stops, shown by name @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>15.4s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-003: the chosen pick-up is left out of the drop-off list @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-003: The chosen pick-up is left out of the drop-off list @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>9.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="skipped" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="skipped" data-retried="0" data-search="asap-form-004: add to queue hides the driver list and relabels the button; assign now restores it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-FORM-004: Add to queue hides the driver list and relabels the button; Assign now restores it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-005: add to queue needs only name and stops to enable create request @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-005: Add to queue needs only name and stops to enable Create Request @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>13.5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-006: assign now enables create dispatch once a driver is picked; the list folds to that driver @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-006: Assign now enables Create Dispatch once a driver is picked; the list folds to that driver @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>13.1s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-007: rider count runs 1..max with singular and plural labels @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-007: Rider count runs 1..max with singular and plural labels @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>18.0s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-008: a valid phone shows no error and sets the country code @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-008: A valid phone shows no error and sets the country code @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>14.8s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-009: special assistance, note and room accept input @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-009: Special Assistance, note and room accept input @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>12.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-010: clear resets every field and disables the button @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-010: Clear resets every field and disables the button @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>11.0s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-011: closing the form keeps what was entered @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-011: Closing the form keeps what was entered @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>11.5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-012: driver search matches name or shuttle, ignoring case @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-012: Driver search matches name or shuttle, ignoring case @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>11.1s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-013: stop search ignores case and also matches the address @regression @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-013: Stop search ignores case and also matches the address @regression @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>13.4s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-020: an empty form can't be submitted in either mode @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-020: An empty form can't be submitted in either mode @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>11.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-021: each missing required field keeps create request disabled @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-021: Each missing required field keeps Create Request disabled @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>11.5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-022: assign now stays disabled without a driver @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-022: Assign now stays disabled without a driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>13.1s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-023: a name of only spaces doesn't count @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-023: A name of only spaces doesn't count @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>18.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-024: an invalid 10+ digit phone shows the format hint; a short one doesn't yet @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-024: An invalid 10+ digit phone shows the format hint; a short one doesn't yet @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>16.4s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-025: submitting with an invalid phone is stopped with 'enter phone number.' @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-025: Submitting with an invalid phone is stopped with 'Enter phone number.' @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>12.5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-026: a pasted blank name is caught on submit @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-026: A pasted blank name is caught on submit @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>16.3s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-027: switching to add to queue drops the picked driver @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-027: Switching to Add to queue drops the picked driver @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>14.6s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-028: the phone field ignores letters and symbols @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-028: The phone field ignores letters and symbols @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>17.1s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-029: driver search with no match says so; escape brings the list back @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-029: Driver search with no match says so; Escape brings the list back @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>17.9s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-030: stop search with no match lists nothing @regression @negative @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-030: Stop search with no match lists nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>14.3s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-040: text fields stop at their maximum length @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-040: Text fields stop at their maximum length @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>13.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-041: names with quotes, markup and accents are kept as typed @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-041: Names with quotes, markup and accents are kept as typed @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>12.9s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="skipped" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="skipped" data-retried="0" data-search="asap-form-042: the chosen drop-off is left out of the pick-up list, so a stop can't be both @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-FORM-042: The chosen drop-off is left out of the pick-up list, so a stop can't be both @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-043: changing the pick-up puts the old one back in the drop-off list @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-043: Changing the pick-up puts the old one back in the drop-off list @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>8.9s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-044: a pinned pick-up survives clear; a new pick-up unpins it @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-044: A pinned pick-up survives Clear; a new pick-up unpins it @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>15.4s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-045: enter in driver search picks the first match and never submits @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-045: Enter in driver search picks the first match and never submits @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>16.7s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="flaky" data-file="asap-create-form-spec-ts-3" data-row="test" data-status="flaky" data-retried="1" data-search="asap-form-046: after a reload the form is closed and empty; the label matches the mode @regression @edge @manager @prod flaky">
+        <td>⚠️</td>
+        <td>ASAP-FORM-046: After a reload the form is closed and empty; the label matches the mode @regression @edge @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>14.4s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dashboard-spec-ts-4"><td colspan="5"><strong>📄 asap-dashboard.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 25S / 0⚠ — 5m 24s</span></td></tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-001: dispatch page opens in the asap ui @smoke @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-001: Dispatch page opens in the ASAP UI @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-002: new requests badge matches the request cards @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-002: New Requests badge matches the request cards @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-003: a request card shows rider, guests, wait time and asap tag @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-003: A request card shows rider, guests, wait time and ASAP tag @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-004: the selected card shows stops, notes and driver actions @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-004: The selected card shows stops, notes and driver actions @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-005: clicking another card selects it instead @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-005: Clicking another card selects it instead @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-006: assign driver opens the driver panel; cancel closes it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-006: Assign Driver opens the driver panel; Cancel closes it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-007: search filters new requests by rider name @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-007: Search filters New Requests by rider name @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-008: list view shows the requests table; map switches back @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-008: List view shows the requests table; Map switches back @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-013: search ignores letter case @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-013: Search ignores letter case @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-014: search matches part of a name @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-014: Search matches part of a name @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-015a: search with regex/special characters finds nothing and doesn't break the page @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-015a: Search with regex/special characters finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>18.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-015b: search with html markup finds nothing and doesn't break the page @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-015b: Search with HTML markup finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-015c: search with a 300-character string finds nothing and doesn't break the page @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-015c: Search with a 300-character string finds nothing and doesn't break the page @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-016: map search covers riders, not stop names @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-016: Map search covers riders, not stop names @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-017: every request card has complete details, with guest/guests grammar @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-017: Every request card has complete details, with Guest/Guests grammar @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-018: the card menu offers reject request and the rider's phone; clicking away closes it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-018: The card menu offers Reject Request and the rider's phone; clicking away closes it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-019: the chevron on a collapsed card expands it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-019: The chevron on a collapsed card expands it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-020: driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-020: Driver panel search: case, spaces, shuttle names, no match @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-021: picking a driver in the panel, picking again un-picks; cancel clears the card @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-021: Picking a driver in the panel, picking again un-picks; Cancel clears the card @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-022: a tab badge shows its count, and is hidden at zero @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-022: A tab badge shows its count, and is hidden at zero @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-023: list search finds a rider; no match shows a message whose clear search restores the rows @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-028: list search finds a rider whose name has a non-ascii capital (é, ž) @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-028: List search finds a rider whose name has a non-ASCII capital (É, Ž) @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-029: map and list search find a rider whose stored name has two spaces in a row, by the name shown @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-029: Map and List search find a rider whose stored name has two spaces in a row, by the name shown @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-024: list and map show the same new requests count @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="skipped" data-retried="0" data-search="asap-dash-026: list view is kept after a reload (same tab session) @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-DASH-026: List view is kept after a reload (same tab session) @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-dashboard-spec-ts-4" data-row="test" data-status="passed" data-retried="0" data-search="asap-dash-027: signed-out users are sent to login from the dispatch page @regression @negative @prod passed">
+        <td>✅</td>
+        <td>ASAP-DASH-027: Signed-out users are sent to login from the Dispatch page @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-dispatch-log-spec-ts-5"><td colspan="5"><strong>📄 asap-dispatch-log.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 16S / 0⚠ — 3m 4s</span></td></tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-001: completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-001: Completed lists finished requests; the badge counts them and each card shows rider, guests, age and status @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-002: each status has its icon; rejected cards never name a driver @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-002: Each status has its icon; Rejected cards never name a driver @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>7.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-003: the toggle opens a card's stops and notes and closes them again @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-003: The toggle opens a card's stops and notes and closes them again @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-004: a reason box shows only on cards that have a reason @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-004: A reason box shows only on cards that have a reason @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-005: the card menu shows the phone and opens the phone number dialog for that rider @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-005: The card menu shows the phone and opens the Phone Number dialog for that rider @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-006: the request time tooltip reads 'requested &lt;age&gt; on &lt;day&gt; at &lt;time&gt;' @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-006: The request time tooltip reads 'Requested &lt;age&gt; on &lt;day&gt; at &lt;time&gt;' @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-007: sort orders the log latest, oldest and in progress first @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-007: Sort orders the log Latest, Oldest and In Progress first @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-008: search filters the completed log by rider name @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-008: Search filters the Completed log by rider name @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>18.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-009: share links shows the org's tracking id, a working rider link, copy and qr @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-009: Share Links shows the org's Tracking ID, a working rider link, copy and QR @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-010: in-progress shows only unfinished requests or its empty message; the search row offers sort on log tabs only @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-010: In-Progress shows only unfinished requests or its empty message; the search row offers sort on log tabs only @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-020: sms guest keeps send disabled until a phone is typed and flags a wrong number @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-020: SMS Guest keeps Send disabled until a phone is typed and flags a wrong number @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-021: sms driver offers the drivers and keeps send disabled until a message is typed @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-021: SMS Driver offers the drivers and keeps Send disabled until a message is typed @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-022: a search that matches no rider hides every log card @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-022: A search that matches no rider hides every log card @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-023: a rider without a phone shows '--' in the menu and an empty number in the dialog @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-023: A rider without a phone shows '--' in the menu and an empty number in the dialog @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-040: a long rider name fits its card without pushing the menu off @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-040: A long rider name fits its card without pushing the menu off @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-dispatch-log-spec-ts-5" data-row="test" data-status="skipped" data-retried="0" data-search="asap-log-041: switching tabs keeps the chosen sort and the card count @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LOG-041: Switching tabs keeps the chosen sort and the card count @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-driver-panel-spec-ts-6"><td colspan="5"><strong>📄 asap-driver-panel.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 4S / 0⚠ — 55.7s</span></td></tr>
+      <tr class="skipped" data-file="asap-driver-panel-spec-ts-6" data-row="test" data-status="skipped" data-retried="0" data-search="asap-panel-003: picking a driver: 'working out the route…' with dispatch off, then their eta and seats at pick-up; un-pick clears it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-PANEL-003: Picking a driver: 'Working out the route…' with Dispatch off, then their ETA and seats at pick-up; un-pick clears it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-driver-panel-spec-ts-6" data-row="test" data-status="skipped" data-retried="0" data-search="asap-panel-022: a route that takes over 15 s says 'the route is taking too long' with retry; dispatch stays off @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-PANEL-022: A route that takes over 15 s says 'The route is taking too long' with Retry; Dispatch stays off @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-driver-panel-spec-ts-6" data-row="test" data-status="skipped" data-retried="0" data-search="asap-panel-040: retry works the route out again while the first request is still stuck: dispatch comes on @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-PANEL-040: Retry works the route out again while the first request is still stuck: Dispatch comes on @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>17.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-driver-panel-spec-ts-6" data-row="test" data-status="skipped" data-retried="0" data-search="asap-panel-041: clicking inside a driver's route block doesn't un-pick the driver @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-PANEL-041: Clicking inside a driver's route block doesn't un-pick the driver @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-import-spec-ts-7"><td colspan="5"><strong>📄 asap-import.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 21S / 0⚠ — 4m 52s</span></td></tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-001: import opens the dialog on step 1; next stays disabled until something is pasted; cancel closes it @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-001: IMPORT opens the dialog on step 1; Next stays disabled until something is pasted; Cancel closes it @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-002: pasted rows with a header are matched by column name and every row is ready to create @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-002: Pasted rows with a header are matched by column name and every row is ready to create @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-003: csv, tsv and text files are read in the browser (nothing is uploaded) @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-003: CSV, TSV and text files are read in the browser (nothing is uploaded) @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-004: an .xlsx file is read by the server (odimportread) and matched like a paste @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-004: An .xlsx file is read by the server (odImportRead) and matched like a paste @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-005: the sample file (made with the org's stops) imports back with every row ready @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-005: The sample file (made with the org's stops) imports back with every row ready @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-006: rows without a header row are matched by what the values look like @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-006: Rows without a header row are matched by what the values look like @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-007: a route column ('a → b' or 'a to b') fills both pick-up and drop-off @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-007: A Route column ('A → B' or 'A to B') fills both pick-up and drop-off @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-009: changing a column match changes the review; back goes to match columns, then to the file step @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-009: Changing a column match changes the review; Back goes to Match columns, then to the file step @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-010: unticked rows are left out of create; untick all leaves nothing to create @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-010: Unticked rows are left out of Create; untick all leaves nothing to create @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>15.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-020: one column, a header with no rows, or an empty file: an error on step 1, nothing else @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-020: One column, a header with no rows, or an empty file: an error on step 1, nothing else @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>19.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-021: a pdf or word file, or a file over 5 mb, is refused in the browser @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-021: A PDF or Word file, or a file over 5 MB, is refused in the browser @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>16.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-022: a file named .xlsx that is not excel is refused by the server with a clear message @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-022: A file named .xlsx that is not Excel is refused by the server with a clear message @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>18.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-023: rows the app cannot create are marked with the reason and block create @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-023: Rows the app cannot create are marked with the reason and block Create @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-024: cancel, ×, the backdrop and escape all close without sending; the dialog reopens empty @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-024: Cancel, ×, the backdrop and Escape all close without sending; the dialog reopens empty @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-040: 500 rows import whole; 501 rows warn and keep the first 500 (paste and excel) @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-040: 500 rows import whole; 501 rows warn and keep the first 500 (paste and Excel) @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>17.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-041: quoted cells, semicolons, a bom and windows line ends are read as excel writes them @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-041: Quoted cells, semicolons, a BOM and Windows line ends are read as Excel writes them @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-042: pick-up-only, drop-off-only and two stops with one name are asked about, then a pick clears the mark @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-042: Pick-up-only, drop-off-only and two stops with one name are asked about, then a pick clears the mark @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-043: fixing or unticking the rows that need you unblocks create @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-043: Fixing or unticking the rows that need you unblocks Create @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-045: the review table's tick boxes (each row and 'every row') can be seen and clicked @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-045: The review table's tick boxes (each row and 'every row') can be seen and clicked @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-046: with every row unticked, create does not say 'try again' (nothing was tried) @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-046: With every row unticked, Create does not say 'Try again' (nothing was tried) @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-import-spec-ts-7" data-row="test" data-status="skipped" data-retried="0" data-search="asap-imp-044: an excel sheet with blank rows above 500 requests loads all 500, or warns @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-IMP-044: An Excel sheet with blank rows above 500 requests loads all 500, or warns @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-late-spec-ts-8"><td colspan="5"><strong>📄 asap-late.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 9S / 0⚠ — 1m 41s</span></td></tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-001: the page's lateness rule: 5 / 30 / 120 min limits, labels and durations @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-001: The page's lateness rule: 5 / 30 / 120 min limits, labels and durations @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-002: every new request older than 2 h shows a red 'rider may have left · waiting …' badge under its header @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-002: Every New Request older than 2 h shows a red 'Rider may have left · waiting …' badge under its header @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-003: list view: a request older than 2 h says 'rider may have left · waiting …', in red, and still counts as long wait @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-003: List view: a request older than 2 h says 'Rider may have left · Waiting …', in red, and still counts as Long wait @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-004: assign driver on a stale request shows when it was requested and asks to call the rider first @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-004: Assign Driver on a stale request shows when it was requested and asks to call the rider first @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-005: 'rider has gone · reject' opens reject for that request with the reason filled in @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-005: 'Rider has gone · reject' opens Reject for that request with the reason filled in @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-020: a request under 2 h old gets no stale banner; at 2 h it does @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-020: A request under 2 h old gets no stale banner; at 2 h it does @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-021: 'rider has gone' then no: nothing is rejected, the request and the banner stay; reject from the menu starts empty @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-021: 'Rider has gone' then No: nothing is rejected, the request and the banner stay; Reject from the menu starts empty @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>8.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-022: completed dispatches never get a lateness badge @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-022: Completed dispatches never get a lateness badge @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-late-spec-ts-8" data-row="test" data-status="skipped" data-retried="0" data-search="asap-late-040: badge limits on a card: 119 min none; 120 min '2 h'; 121 min '2 h 1 min'; 10 h 30 min '10 h' @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LATE-040: Badge limits on a card: 119 min none; 120 min '2 h'; 121 min '2 h 1 min'; 10 h 30 min '10 h' @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-list-view-spec-ts-9"><td colspan="5"><strong>📄 asap-list-view.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 22S / 0⚠ — 4m 21s</span></td></tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-001: each tab shows its columns, toolbar and default sort; export on every tab; no date chooser @smoke @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-001: Each tab shows its columns, toolbar and default sort; Export on every tab; no date chooser @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-002: completed rows show their own rider, stops and status; the tab count matches the rows @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-002: Completed rows show their own rider, stops and status; the tab count matches the rows @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-003: completed status filter shows only that outcome; the badge counts it; reset all restores @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-003: Completed status filter shows only that outcome; the badge counts it; Reset all restores @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-004: pick-up stop (and drop-off where offered) and rider needs filters narrow together (all must match) @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-004: Pick-up stop (and drop-off where offered) and rider needs filters narrow together (all must match) @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-015: new requests rider-count chips keep only that band; any brings every request back @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-015: New Requests rider-count chips keep only that band; Any brings every request back @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-005: every completed sort orders the rows as its label says @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-005: Every Completed sort orders the rows as its label says @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-006: group by driver or pick-up stop adds a header per group and is kept after a reload @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-006: Group by driver or pick-up stop adds a header per group and is kept after a reload @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-007: asap lists have no date chooser: every tab is the last expiredin hours, with no range request @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-007: ASAP lists have no date chooser: every tab is the last EXPIREDIN hours, with no range request @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-009: timeline and by stop boards replace the table and are kept after a reload @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-009: Timeline and By stop boards replace the table and are kept after a reload @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-010: export csv writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-010: Export CSV writes the shown rows with the chosen columns, byte for byte @smoke @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-011: export excel and pdf download real .xlsx and .pdf files @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-011: Export Excel and PDF download real .xlsx and .pdf files @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-012: export columns: only the ticked ones are written; rider phone adds phone @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-012: Export columns: only the ticked ones are written; Rider phone adds Phone @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-013: export with a filter: filtered results counts the shown rows, everything counts all and writes all @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-013: Export with a filter: Filtered results counts the shown rows, Everything counts all and writes all @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-014: export date range last 7 days loads the range; filtered results is off; the file name spans the range @regression @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-014: Export date range Last 7 days loads the range; Filtered results is off; the file name spans the range @regression @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>12.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-020: a filter nothing matches shows the empty state and leaves nothing to export @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-020: A filter nothing matches shows the empty state and leaves nothing to export @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-021: cancel discards filter choices; nothing is applied @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-021: Cancel discards filter choices; nothing is applied @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-022: export date range refuses missing dates, from after to and more than 31 days, without a request @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-022: Export date range refuses missing dates, From after To and more than 31 days, without a request @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-023: export with no column ticked cannot be started @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-023: Export with no column ticked cannot be started @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>11.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-025: a search with no match on completed shows the empty state; clear search brings the rows back @regression @negative @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-025: A search with no match on Completed shows the empty state; Clear search brings the rows back @regression @negative @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-040: changing tab clears every filter and the search text @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-040: Changing tab clears every filter and the search text @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>9.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-042: export date range of exactly 31 days is accepted @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-042: Export date range of exactly 31 days is accepted @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>13.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="asap-list-view-spec-ts-9" data-row="test" data-status="skipped" data-retried="0" data-search="asap-list-043: csv keeps quotes, ampersands and accents of rider names exactly @regression @edge @manager @prod skipped">
+        <td>⏭️</td>
+        <td>ASAP-LIST-043: CSV keeps quotes, ampersands and accents of rider names exactly @regression @edge @manager @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>14.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="asap-settings-spec-ts-10"><td colspan="5"><strong>📄 asap-settings.spec.ts</strong>
+        <span class="file-stats">2P / 10F / 0S / 0⚠ — 11m 38s</span></td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-001: the menu shows the asap tabs in order, operation hours / service area schedule / escalations included @smoke @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-001: The menu shows the ASAP tabs in order, Operation Hours / Service Area Schedule / Escalations included @smoke @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>35.0s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-001: the menu shows the asap tabs in order, operation hours / service area schedule / escalations included @smoke @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-002: operation settings: asap pickup, shared rides, one choice per group, a positive shuttle capacity @regression @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-002: Operation Settings: ASAP Pickup, shared rides, one choice per group, a positive shuttle capacity @regression @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>45.9s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-002: operation settings: asap pickup, shared rides, one choice per group, a positive shuttle capacity @regression @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-003: operation hours shows one mode; custom lists the seven days in order with a service each @regression @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-003: Operation Hours shows one mode; Custom lists the seven days in order with a service each @regression @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>46.9s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-003: operation hours shows one mode; custom lists the seven days in order with a service each @regression @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-004: service area schedule explains itself and offers create or lists schedules @regression @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-004: Service Area Schedule explains itself and offers Create or lists schedules @regression @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>56.3s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-004: service area schedule explains itself and offers create or lists schedules @regression @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: [31mTimed out 10000ms waiting for [39m[2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m
+
+Locator: locator('#settings_service</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-005: rider app request fields: name, phone and rider count required; ada, note and room are options @regression @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-005: Rider App request fields: name, phone and rider count required; ADA, note and room are options @regression @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>39.3s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-005: rider app request fields: name, phone and rider count required; ada, note and room are options @regression @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+[32m- Expected  - 0[39m
+[31m+ R</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-006: driver app 'watch tutorial' plays the asap driver tutorial @regression @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-006: Driver App 'Watch Tutorial' plays the ASAP driver tutorial @regression @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>37.6s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-006: driver app 'watch tutorial' plays the asap driver tutorial @regression @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-020: future-only and fixed route tabs are not in the menu and not on the page, even by url @regression @negative @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-020: Future-only and Fixed Route tabs are not in the menu and not on the page, even by URL @regression @negative @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>2m 18s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-020: future-only and fixed route tabs are not in the menu and not on the page, even by url @regression @negative @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-021: options asap can't use are disabled and clicking them changes nothing; automatic driver assignment is offered @regression @negative @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-021: Options ASAP can't use are disabled and clicking them changes nothing; Automatic Driver Assignment is offered @regression @negative @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 6s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-021: options asap can't use are disabled and clicking them changes nothing; automatic driver assignment is offered @regression @negative @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: [31mTimed out 10000ms waiting for [39m[2mexpect([22m[31mlocator[39m[2m).[22mtoBeEnabled[2m()[22m
+
+Locator: locator('div.tab-pane#plat</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-022: rider app offers no flight number field (future booking only) @regression @negative @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-022: Rider App offers no Flight Number field (Future Booking only) @regression @negative @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 5s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-022: rider app offers no flight number field (future booking only) @regression @negative @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: [31mTimed out 10000ms waiting for [39m[2mexpect([22m[31mlocator[39m[2m).[22mtoHaveCount[2m([22m[32mexpected[39m[2m)[22m
+
+Locator:</td></tr>
+      <tr class="failed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="failed" data-retried="1" data-search="asap-set-040: opening an asap-only tab by its url hash lands on it @regression @edge @manager @prod failed">
+        <td>❌</td>
+        <td>ASAP-SET-040: Opening an ASAP-only tab by its URL hash lands on it @regression @edge @manager @prod</td>
+        <td><span class="status-cell failed">FAILED</span></td>
+        <td>1m 45s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="error-row" data-file="asap-settings-spec-ts-10" data-row="error" data-status="failed" data-retried="1" data-search="asap-set-040: opening an asap-only tab by its url hash lands on it @regression @edge @manager @prod failed"><td></td><td colspan="4" class="error-msg">Error: writes the page tried (all aborted)
+
+[2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22</td></tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-041: each operation settings radio group belongs to one setting @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-041: Each Operation Settings radio group belongs to one setting @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>35.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="asap-settings-spec-ts-10" data-row="test" data-status="passed" data-retried="0" data-search="asap-set-042: watch tutorial opens exactly one player, and one close closes it @regression @edge @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-SET-042: Watch Tutorial opens exactly one player, and one Close closes it @regression @edge @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>27.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="operation-mode-spec-ts-11"><td colspan="5"><strong>📄 operation-mode.spec.ts</strong>
+        <span class="file-stats">6P / 0F / 0S / 0⚠ — 2m 13s</span></td></tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-001: operation settings has asap pickup selected @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-001: Operation Settings has ASAP Pickup selected @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>28.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-002: manager can't switch to future or both pickup modes @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-002: Manager can't switch to Future or Both pickup modes @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-003: clicking a disabled pickup option changes nothing @regression @negative @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-003: Clicking a disabled pickup option changes nothing @regression @negative @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-004: each pickup option describes itself; asap is the highlighted one @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-004: Each pickup option describes itself; ASAP is the highlighted one @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>16.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-005: asap mode is still selected after a reload @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-005: ASAP mode is still selected after a reload @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>35.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="operation-mode-spec-ts-11" data-row="test" data-status="passed" data-retried="0" data-search="asap-mode-006: signed-out users are sent to login from settings @regression @negative @prod passed">
+        <td>✅</td>
+        <td>ASAP-MODE-006: Signed-out users are sent to login from Settings @regression @negative @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="escalations-settings-spec-ts-12"><td colspan="5"><strong>📄 escalations-settings.spec.ts</strong>
+        <span class="file-stats">4P / 0F / 0S / 0⚠ — 1m 15s</span></td></tr>
+      <tr class="passed" data-file="escalations-settings-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="esc-nav-001: escalations tab loads with both notification sections @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>ESC-NAV-001: Escalations tab loads with both notification sections @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="escalations-settings-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="esc-read-001: hovering 'see example' reveals the example text @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ESC-READ-001: Hovering 'See Example' reveals the example text @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>19.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="escalations-settings-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="esc-read-002: escalation config columns (after / select action / to) are visible @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ESC-READ-002: Escalation config columns (After / Select Action / To) are visible @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>20.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="escalations-settings-spec-ts-12" data-row="test" data-status="passed" data-retried="0" data-search="esc-read-003: '+ add more' is present but disabled by default @regression @manager @prod passed">
+        <td>✅</td>
+        <td>ESC-READ-003: '+ Add More' is present but disabled by default @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="whatsapp-settings-spec-ts-13"><td colspan="5"><strong>📄 whatsapp-settings.spec.ts</strong>
+        <span class="file-stats">1P / 0F / 0S / 0⚠ — 22.1s</span></td></tr>
+      <tr class="passed" data-file="whatsapp-settings-spec-ts-13" data-row="test" data-status="passed" data-retried="0" data-search="wa-nav-001: whatsapp tab loads with all three toggles @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>WA-NAV-001: WhatsApp tab loads with all three toggles @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>22.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-failures-spec-ts-14"><td colspan="5"><strong>📄 pickme-failures.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 9S / 0⚠ — 1.1s</span></td></tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-006: first load fails (http 500) → &quot;could not load pick me requests.&quot; with ref: requests_http_500, no false &quot;empty&quot; list, history says so; retry recovers @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-006: first load fails (HTTP 500) → "Could not load Pick Me requests." with Ref: REQUESTS_HTTP_500, no false "empty" list, History says so; Retry recovers @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>175ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-006: a server refusal {status:false, code} → &quot;could not load pick me requests.&quot; with ref: requests_schema_mismatch @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-006: a server refusal {status:false, code} → "Could not load Pick Me requests." with Ref: REQUESTS_SCHEMA_MISMATCH @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>108ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-006: an expired session → &quot;your session has expired. please sign in again.&quot; with ref: session_required @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-006: an expired session → "Your session has expired. Please sign in again." with Ref: SESSION_REQUIRED @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>111ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-006: a non-json answer (proxy error page) → &quot;could not load pick me requests.&quot; with ref: requests_bad_response @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-006: a non-JSON answer (proxy error page) → "Could not load Pick Me requests." with Ref: REQUESTS_BAD_RESPONSE @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>111ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-006: a refresh fails after a good load → &quot;could not refresh … may be out of date&quot; and the last cards stay @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-006: a REFRESH fails after a good load → "Could not refresh … may be out of date" and the last cards stay @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>113ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-asg-006: pickme-drivers fails (http 500) → &quot;could not load drivers. please try again.&quot;; assign stays disabled and nothing is sent @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-006: pickme-drivers fails (HTTP 500) → "Could not load drivers. Please try again."; ASSIGN stays disabled and nothing is sent @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>110ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-asg-006: pickme-drivers answers code 500 → &quot;could not load drivers. please try again.&quot;; assign stays disabled and nothing is sent @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-ASG-006: pickme-drivers answers code 500 → "Could not load drivers. Please try again."; ASSIGN stays disabled and nothing is sent @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>111ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-map-010: google maps does not load → the pick me map stays silent (no errors), the bell still lists requests and opens assign @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-MAP-010: Google Maps does not load → the Pick Me map stays silent (no errors), the bell still lists requests and opens Assign @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>110ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-failures-spec-ts-14" data-row="test" data-status="skipped" data-retried="0" data-search="pm-map-010: the routing provider is down (graphhopper /maps/* or google directions/distance matrix) → pick me works: bell, stop chip, map card; the pick me ui makes no routing call @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-MAP-010: the routing provider is down (GraphHopper /maps/* or Google Directions/Distance Matrix) → Pick Me works: bell, stop chip, map card; the Pick Me UI makes no routing call @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>111ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-foundation-spec-ts-15"><td colspan="5"><strong>📄 pickme-foundation.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 14S / 0⚠ — 2ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-set-001: manager sees pick me requests and request availability with valid values; driver assignment is gone @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SET-001: Manager sees Pick Me Requests and Request availability with valid values; Driver Assignment is gone @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-set-004: manager can't change mode of operation: the panel is gone, the fixed route pane stays @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SET-004: Manager can't change Mode of Operation: the panel is gone, the Fixed Route pane stays @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>1ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-set-010: 'pick me stops' summary matches its count, wording and stop chips @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SET-010: 'Pick Me stops' summary matches its count, wording and stop chips @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>1ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-set-011: settings show the same values after visiting another page @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SET-011: Settings show the same values after visiting another page @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-rbac-001: manager has stops, routes and manage; the dashboard carries the pick me flags @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-RBAC-001: Manager has Stops, Routes and Manage; the dashboard carries the Pick Me flags @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-005: bell, pick me scripts and create button are present exactly when pick me is on @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-005: bell, Pick Me scripts and Create button are present exactly when Pick Me is on @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-012: the bell opens the request list with active and history tabs @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-012: the bell opens the request list with Active and History tabs @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-rbac-002: operator gets the fr dashboard without settings; /setting sends them back to the dashboard @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-RBAC-002: Operator gets the FR dashboard without Settings; /setting sends them back to the dashboard @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-008: operator reads the same pick me requests and create options as the manager @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-008: Operator reads the same Pick Me requests and create options as the Manager @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-001: pickmerequests returns active / history from the session's org @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-001: pickmeRequests returns Active / History from the session's org @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-003: pickmeshuttle returns an empty state for an unknown shuttle and refuses a missing vin @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-003: pickmeShuttle returns an empty state for an unknown shuttle and refuses a missing vin @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-005: pickmecreateoptions lists fr routes with on-demand stops only @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-005: pickmeCreateOptions lists FR routes with on-demand stops only @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-009: pick me endpoints refuse non-ajax calls and invalid input @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-009: Pick Me endpoints refuse non-AJAX calls and invalid input @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-foundation-spec-ts-15" data-row="test" data-status="skipped" data-retried="0" data-search="pm-rbac-003: signed out, settings and the dashboard go to login and every pick me endpoint redirects @regression @negative @prod skipped">
+        <td>⏭️</td>
+        <td>PM-RBAC-003: signed out, Settings and the dashboard go to login and every Pick Me endpoint redirects @regression @negative @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-route-schedule-spec-ts-16"><td colspan="5"><strong>📄 pickme-route-schedule.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 6S / 0⚠ — 0ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-001: the list shows one card per live schedule, or the empty state when there are none @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-001: the list shows one card per live schedule, or the empty state when there are none @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-002: each card shows its route, day groups, windows and frequency the way they were saved @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-002: each card shows its route, day groups, windows and frequency the way they were saved @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-004: each route's menu links to route schedule (&quot;view&quot; with a schedule, &quot;set&quot; without); the link opens the plain list, no route preselected (as built) @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-004: each route's menu links to Route Schedule ("View" with a schedule, "Set" without); the link opens the plain list, no route preselected (as built) @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-020: a pick me route without a route schedule takes requests now, whatever the availability setting @smoke @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-020: a Pick Me route without a Route Schedule takes requests now, whatever the availability setting @smoke @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-021: a scheduled route's answer matches the rules for its live schedule, the setting and the org-timezone time @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-021: a scheduled route's answer matches the rules for its live schedule, the setting and the org-timezone time @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="skipped" data-file="pickme-route-schedule-spec-ts-16" data-row="test" data-status="skipped" data-retried="0" data-search="pm-sch-022: the create pick me request form shows each route's availability like the api and offers on-demand stops only (never submitted) @regression @prod skipped">
+        <td>⏭️</td>
+        <td>PM-SCH-022: the Create Pick Me Request form shows each route's availability like the API and offers on-demand stops only (never submitted) @regression @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-scale-spec-ts-17"><td colspan="5"><strong>📄 pickme-scale.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 1S / 0⚠ — 0ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-scale-spec-ts-17" data-row="test" data-status="skipped" data-retried="0" data-search="pm-api-007: the dashboard's pick me calls run side by side and answer within 30 s of the page being ready @regression @edge @prod skipped">
+        <td>⏭️</td>
+        <td>PM-API-007: the dashboard's Pick Me calls run side by side and answer within 30 s of the page being ready @regression @edge @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>0ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="pickme-validation-spec-ts-18"><td colspan="5"><strong>📄 pickme-validation.spec.ts</strong>
+        <span class="file-stats">0P / 0F / 1S / 0⚠ — 111ms</span></td></tr>
+      <tr class="skipped" data-file="pickme-validation-spec-ts-18" data-row="test" data-status="skipped" data-retried="0" data-search="pm-bell-009: a pending card says how long it has waited (just now, min, h, h min; the time after a day) and turns late at 10 min @regression @edge @prod skipped">
+        <td>⏭️</td>
+        <td>PM-BELL-009: a pending card says how long it has waited (Just now, min, h, h min; the time after a day) and turns late at 10 min @regression @edge @prod</td>
+        <td><span class="status-cell skipped">SKIPPED</span></td>
+        <td>111ms</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="profile-spec-ts-19"><td colspan="5"><strong>📄 profile.spec.ts</strong>
+        <span class="file-stats">14P / 0F / 0S / 0⚠ — 2m 22s</span></td></tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-001: profile page loads at /profile @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-001: Profile page loads at /profile @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-002: profile page displays the profile heading @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-002: Profile page displays the Profile heading @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.5s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-nav-003: profile page has profile details and change password tabs @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-NAV-003: Profile page has Profile Details and Change Password tabs @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>13.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-001: profile details tab is active by default @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-001: Profile Details tab is active by default @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.0s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-002: profile details shows a non-empty name @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-002: Profile Details shows a non-empty Name @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-003: profile details shows a valid email address @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-003: Profile Details shows a valid email address @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>11.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-004: profile details email matches the logged-in manager email @regression @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-004: Profile Details email matches the logged-in manager email @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>4.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-view-005: profile details name contains 'manager' for the manager role @regression @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-VIEW-005: Profile Details name contains 'manager' for the manager role @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-tabs-001: clicking change password tab shows the password form @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-TABS-001: Clicking Change Password tab shows the password form @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-tabs-002: clicking profile details tab shows the profile info @regression @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-TABS-002: Clicking Profile Details tab shows the profile info @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-tabs-003: only one tab content is active at a time @regression @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-TABS-003: Only one tab content is active at a time @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-pwd-001: change password tab shows all three password fields @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-PWD-001: Change Password tab shows all three password fields @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-pwd-002: change password tab shows the update button @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-PWD-002: Change Password tab shows the Update button @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="profile-spec-ts-19" data-row="test" data-status="passed" data-retried="0" data-search="prof-pwd-005: password visibility toggle buttons are present @regression @manager @prod passed">
+        <td>✅</td>
+        <td>PROF-PWD-005: Password visibility toggle buttons are present @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>7.8s</td>
+        <td>—</td>
+      </tr>
+      <tr class="file-header" data-file="reports-spec-ts-20"><td colspan="5"><strong>📄 reports.spec.ts</strong>
+        <span class="file-stats">14P / 0F / 0S / 1⚠ — 3m 25s</span></td></tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-001: reports menu is shown and analytics menu is gone @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-001: Reports menu is shown and Analytics menu is gone @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>14.1s</td>
+        <td>—</td>
+      </tr>
+      <tr class="flaky" data-file="reports-spec-ts-20" data-row="test" data-status="flaky" data-retried="1" data-search="rep-002: reports menu opens /insights and is marked active @smoke @manager @prod flaky">
+        <td>⚠️</td>
+        <td>REP-002: Reports menu opens /insights and is marked active @smoke @manager @prod</td>
+        <td><span class="status-cell flaky">FLAKY</span></td>
+        <td>38.1s</td>
+        <td>🔄 1</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-003: /insights embeds the analytics app for this environment @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-003: /insights embeds the analytics app for this environment @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>10.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-004: embed token is scoped to the signed-in org and short-lived @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-004: Embed token is scoped to the signed-in org and short-lived @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-005: reports shows analytics for the org, not 'organization not available' @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-005: Reports shows analytics for the org, not 'Organization not available' @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>21.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-006: operations is the default tab, with a period picker @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-006: Operations is the default tab, with a period picker @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>6.9s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-000: tab bar lists all six tabs @smoke @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-000: tab bar lists all six tabs @smoke @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-001: operations tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-001: Operations tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>12.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-002: dispatches tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-002: Dispatches tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.7s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-003: feedback tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-003: Feedback tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-004: alerts tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-004: Alerts tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>5.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-005: engagement tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-005: Engagement tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>8.2s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-tab-006: raw data tab shows its heading and sections @regression @manager @prod passed">
+        <td>✅</td>
+        <td>REP-TAB-006: Raw data tab shows its heading and sections @regression @manager @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>9.4s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-007: operator sees reports and it opens analytics for their org @smoke @operator @prod passed">
+        <td>✅</td>
+        <td>REP-007: Operator sees Reports and it opens analytics for their org @smoke @operator @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>18.6s</td>
+        <td>—</td>
+      </tr>
+      <tr class="passed" data-file="reports-spec-ts-20" data-row="test" data-status="passed" data-retried="0" data-search="rep-008: operator sees the same six analytics tabs @regression @operator @prod passed">
+        <td>✅</td>
+        <td>REP-008: Operator sees the same six analytics tabs @regression @operator @prod</td>
+        <td><span class="status-cell passed">PASSED</span></td>
+        <td>24.3s</td>
+        <td>—</td>
+      </tr>
+      <tr class="no-match-row" id="noMatchRow" style="display:none"><td colspan="5">No tests match the current filter.</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Generated by TMS E2E Test Framework</div>
+  <script>
+    (function () {
+      var searchBox = document.getElementById("searchBox");
+      var noMatchRow = document.getElementById("noMatchRow");
+      var visibleCount = document.getElementById("visibleCount");
+      var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+      var testRows = all('tr[data-row="test"]');
+      var errorRows = all('tr[data-row="error"]');
+      var fileHeaders = all("tr.file-header");
+      var toggles = all("#filterChips .chip, .card.clickable");
+      var activeFilter = "all";
+      var query = "";
+
+      // "retried" keys off data-retried; "all" matches everything; the rest match data-status.
+      function statusMatch(row) {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "retried") return row.getAttribute("data-retried") === "1";
+        return row.getAttribute("data-status") === activeFilter;
+      }
+      function searchMatch(row) {
+        return !query || row.getAttribute("data-search").indexOf(query) !== -1;
+      }
+      function apply() {
+        var visible = 0;
+        var filesWithVisible = {};
+        testRows.forEach(function (row) {
+          var show = statusMatch(row) && searchMatch(row);
+          row.style.display = show ? "" : "none";
+          if (show) { visible++; filesWithVisible[row.getAttribute("data-file")] = true; }
+        });
+        errorRows.forEach(function (row) { row.style.display = statusMatch(row) && searchMatch(row) ? "" : "none"; });
+        fileHeaders.forEach(function (h) { h.style.display = filesWithVisible[h.getAttribute("data-file")] ? "" : "none"; });
+        noMatchRow.style.display = visible === 0 ? "" : "none";
+        visibleCount.textContent = "Showing " + visible + " of " + testRows.length + " tests";
+      }
+      function setFilter(f) {
+        activeFilter = f;
+        toggles.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-filter") === f); });
+        apply();
+      }
+      toggles.forEach(function (t) { t.addEventListener("click", function () { setFilter(t.getAttribute("data-filter")); }); });
+      searchBox.addEventListener("input", function () { query = searchBox.value.trim().toLowerCase(); apply(); });
+      apply();
+    })();
+  </script>
+</body></html>
