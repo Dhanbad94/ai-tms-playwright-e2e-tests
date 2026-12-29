@@ -10,7 +10,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 | [scheduled-staging.yml](#scheduled-stagingyml) | Scheduled, Manual | Automated testing on staging environment | Smoke Mon–Fri 06:07 UTC (11:37 IST), Regression Tue/Thu 08:37 UTC (14:07 IST) |
 | [scheduled-pickme-staging.yml](#scheduled-pickme-stagingyml) | Scheduled, Manual | Pick Me (Fixed Route) on staging, one worker, no retries | Tue/Thu 11:37 UTC (17:07 IST) |
 | [scheduled-full.yml](#scheduled-fullyml) | Scheduled, Manual | Full multi-browser test suite | Saturday 06:07 UTC (11:37 IST) |
-| [scheduled-production.yml](#scheduled-productionyml) | Scheduled, Manual | Production health checks (read-only @prod only) | Daily 05:07 UTC (10:37 IST) |
+| [scheduled-production.yml](#scheduled-productionyml) | Scheduled, Manual | Production health checks (read-only @prod only) | Daily 00:07 UTC (05:37 IST), US night hours only |
 | [scheduled-preprod.yml](#scheduled-prepprepd.ymlyml) | Scheduled, Manual | Pre-production validation | Mon–Fri 07:52 UTC (13:22 IST) |
 | [update-version.yml](#update-versionyml) | Manual dispatch | Automates version bumping in package files | On demand |
 | [qa-agent.yml](#qa-agentyml) | Scheduled, Manual | AI QA agent (report-only): runs impacted tests, triages failures, posts to Slack | Mon/Wed/Fri 10:37 UTC (16:07 IST, staging) |
@@ -84,7 +84,8 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 ### scheduled-production.yml
 **Purpose**: Production health checks (read-only, non-destructive tests only)
 - **Schedule**:
-  - **Daily** at 05:07 UTC (10:37 IST; overnight ET) — read-only `@prod` health check
+  - **Daily** at 00:07 UTC (05:37 IST) — read-only `@prod` health check. GitHub starts it 5–9 h late, which lands it overnight ET
+  - Skipped (manual runs too) unless it is 00:00–04:59 US Eastern (`.github/scripts/us_night_window.sh`); runs with `PW_WORKERS=1`
 - **⚠️ Safety Features**:
   - Manual runs require confirmation (`CONFIRM` string)
   - Execution is always restricted to read-only `@prod`-tagged tests (`--grep @prod`)
@@ -152,7 +153,7 @@ Staging slows sharply under load (login page 1.7s idle, 2.9s median with 2 worke
 
 | IST | UTC cron | Days | Run (longest recent) |
 |---|---|---|---|
-| 10:37 | `7 5` | daily | Operator Production (45m) |
+| 05:37 | `7 0` | daily | Operator Production (US night hours only) |
 | 11:37 | `7 6` | Mon–Fri | Operator Staging smoke (15m) |
 | 12:07 | `37 6` | Mon/Wed/Fri | Rider Staging (62m) |
 | 12:07 | `37 6` | Tue/Thu | Driver Staging (25m) |
