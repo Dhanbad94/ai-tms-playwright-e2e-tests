@@ -51,7 +51,8 @@ jobs:
   #   pull request  → the suites it touches, @smoke for shared code, nothing for
   #                   docs / workflows / Pick Me only
   #   push to main  → @smoke (the full suite runs on the schedules)
-  #   manual run    → everything, or the chosen test_type tag
+  #   manual run    → everything, or the chosen test_type tag; against production
+  #                   nothing outside US night hours (us_night_window.sh)
   select:
     runs-on: ubuntu-24.04
     permissions:
@@ -71,6 +72,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           TEST_TYPE: ${{ github.event.inputs.test_type }}
+          TARGET: ${{ github.event.inputs.environment }}
         run: |
           case "$EVENT" in
             pull_request)
@@ -81,6 +83,10 @@ jobs:
               { echo "run=true"; echo "args=--grep @smoke"; } >> "$GITHUB_OUTPUT"
               echo "Push to main: @smoke" ;;
             *)
+              if [ "$TARGET" = "production" ] && ! bash .github/scripts/us_night_window.sh; then
+                echo "run=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
               if [ -n "$TEST_TYPE" ] && [ "$TEST_TYPE" != "all" ]; then A="--grep @$TEST_TYPE"; else A=""; fi
               { echo "run=true"; echo "args=$A"; } >> "$GITHUB_OUTPUT"
               echo "Manual run: ${A:-all tests}" ;;
@@ -108,6 +114,7 @@ jobs:
       environment: ${{ steps.env.outputs.environment }}
       report_url: ${{ steps.report-url.outputs.url }}
       areas: ${{ steps.areas.outputs.areas }}
+      night_ok: ${{ steps.night.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
       
@@ -138,7 +145,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh "${{ steps.env.outputs.environment }}" 90
 
+      - name: Check US night hours again (production only; the queue wait can take 90 min)
+        id: night
+        env:
+          TARGET: ${{ steps.env.outputs.environment }}
+        run: |
+          if [ "$TARGET" != "production" ] || bash .github/scripts/us_night_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Playwright tests
+        if: steps.night.outputs.ok == 'true'
         env:
           ENV: ${{ steps.env.outputs.environment }}
           BASE_URL: ${{ secrets[format('BASE_URL_{0}', steps.env.outputs.environment)] }}
@@ -285,7 +304,7 @@ jobs:
     name: Send Slack Notification
     runs-on: ubuntu-24.04
     needs: [select, test]
-    if: always() && needs.select.outputs.run == 'true'
+    if: always() && needs.select.outputs.run == 'true' && needs.test.outputs.night_ok != 'false'
     steps:
       - name: Check out the report script
         uses: actions/checkout@v4
