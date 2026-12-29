@@ -1,7 +1,8 @@
 name: Scheduled Tests - Production
 
 # Schedule:
-# - Daily read-only @prod health check at 05:07 UTC = 10:37 IST (overnight ET); first slot of
+# - Daily read-only @prod health check at 00:07 UTC = 05:37 IST. GitHub starts it 5-9 h late,
+#   so it lands in the US night window (us_night_window.sh); an on-time start is skipped. First slot of
 #   the shared no-overlap timetable (operator / rider / driver suites, docs in workflows README)
 
 # ⚠️ PRODUCTION SAFETY NOTES:
@@ -12,8 +13,8 @@ name: Scheduled Tests - Production
 
 on:
   schedule:
-    # Daily at 05:07 UTC = 10:37 IST (overnight ET) - read-only @prod health check
-    - cron: '7 5 * * *'
+    # Daily at 00:07 UTC = 05:37 IST (expected start 05:00-09:00 UTC, overnight ET) - read-only @prod health check
+    - cron: '7 0 * * *'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -51,6 +52,8 @@ concurrency:
 env:
   ENV: production
   BASE_URL: https://trackmyshuttle.com
+  # One browser at a time: parallel workers overloaded production PHP on 2026-12-28.
+  PW_WORKERS: '1'
 
 jobs:
   # Check if secrets are configured
@@ -87,9 +90,19 @@ jobs:
     outputs:
       proceed: ${{ steps.verify.outputs.proceed }}
     steps:
-      - name: Verify manual trigger confirmation
+      - name: Checkout the night-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check US night hours, then manual trigger confirmation
         id: verify
         run: |
+          # GitHub starts this cron 5-9 h late, which put it in US business hours.
+          if ! bash .github/scripts/us_night_window.sh; then
+            echo "proceed=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
           if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
             if [ "${{ github.event.inputs.confirm_production }}" != "CONFIRM" ]; then
               echo "❌ Manual production runs require confirmation"
@@ -126,6 +139,7 @@ jobs:
       duration: ${{ steps.test-result.outputs.duration }}
       report_url: ${{ steps.report-url.outputs.url }}
       areas: ${{ steps.areas.outputs.areas }}
+      night_ok: ${{ steps.night.outputs.ok }}
 
     steps:
       - name: Checkout repository
@@ -176,8 +190,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh production 90
 
+      - name: Check US night hours again (the queue wait can take 90 min)
+        id: night
+        run: |
+          if bash .github/scripts/us_night_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Playwright tests
         id: run-tests
+        if: steps.night.outputs.ok == 'true'
         run: |
           TEST_TYPE="${{ steps.test-config.outputs.test_type }}"
           TEST_SUITE="${{ steps.test-config.outputs.test_suite }}"
@@ -293,7 +317,7 @@ jobs:
     name: Send Notification
     runs-on: ubuntu-24.04
     needs: [check-secrets, safety-check, production-tests]
-    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.safety-check.outputs.proceed == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.safety-check.outputs.proceed == 'true' && needs.check-secrets.outputs.slack_configured == 'true' && needs.production-tests.outputs.night_ok != 'false'
     steps:
       - name: Check out the report script
         uses: actions/checkout@v4
