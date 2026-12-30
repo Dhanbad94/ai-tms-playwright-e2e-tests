@@ -8,8 +8,8 @@ name: Scheduled Tests - Pick Me (Staging)
 #   drivers in through the driver API.
 # - Mon/Wed 23:12 UTC. GitHub starts it 6.5-11 h late, so it lands in India
 #   daytime on Tue/Thu; india_day_window.sh skips a start outside 09:00-16:59 IST.
-#   Needs AUTOFR's Pick Me availability on "Any time": on a schedule, the live
-#   tests skip with the API's reason outside the route's hours.
+#   Route 2499 takes requests while a trip is still ahead that day (last ones
+#   until 22:00 IST); after that the live tests skip with the API's reason.
 # - Tuesday and Thursday only, to keep the text messages down; run it by hand
 #   (Actions → this workflow → Run workflow) any other time.
 # - No retries: a live test that fails once is reported as failed.

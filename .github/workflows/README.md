@@ -58,7 +58,7 @@ This directory contains all automated CI/CD workflows for the AI TMS Playwright 
 
 ### scheduled-pickme-staging.yml
 **Purpose**: Pick Me (Fixed Route mode) tests on staging, org AUTOFR (`tests/FRPickMe`)
-- **Schedule**: for Tuesday & Thursday: cron Mon/Wed 23:12 UTC, lands in India daytime. Needs AUTOFR's Pick Me availability on "Any time"; on a schedule, the live tests skip outside the route's hours
+- **Schedule**: for Tuesday & Thursday: cron Mon/Wed 23:12 UTC, lands in India daytime. Route 2499 takes requests until about 22:00 IST; after that the live tests skip with the API's reason
 - **Why its own workflow**: the live tests create real Pick Me requests with the team's test phone (the rider API texts it, ~20 messages a run) and log the automation drivers in, so they run alone, one worker, no retries
 - **Secrets**: `STAGING_PICKME_MANAGER_EMAIL/PASSWORD`, `STAGING_PICKME_OPERATOR_EMAIL/PASSWORD`, `STAGING_PICKME_DRIVER1/2_PASSCODE`, `STAGING_DRIVER_API_BASIC_USER/PASS`; skipped when they are missing
 - **Queue**: waits behind earlier operator, rider and driver app test runs (`wait_for_env_turn.sh`)
