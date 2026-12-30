@@ -44,10 +44,11 @@ run-name: QA Agent [${{ inputs.environment || 'staging' }}]
 # warns and falls back to NO-DIFF mode instead of failing.
 
 on:
-  # Mon/Wed/Fri 10:37 UTC = 16:07 IST, after the morning production, staging,
-  # rider and preprod runs of the shared no-overlap timetable (workflows README).
+  # For Mon/Wed/Fri: Sun/Tue/Thu 23:42 UTC, after the staging, preprod and rider
+  # runs of the shared no-overlap timetable (workflows README). GitHub starts it
+  # 6.5-11 h late, so it lands in India daytime (US night).
   schedule:
-    - cron: '37 10 * * 1,3,5'
+    - cron: '42 23 * * 0,2,4'
   workflow_dispatch:
     inputs:
       environment:
@@ -70,7 +71,27 @@ permissions:
 
 
 jobs:
+  # Scheduled runs only start 09:00-16:59 IST (US night); manual runs always pass.
+  india-hours:
+    runs-on: ubuntu-24.04
+    outputs:
+      ok: ${{ steps.window.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
   qa-agent:
+    needs: india-hours
+    if: needs.india-hours.outputs.ok == 'true'
     runs-on: ubuntu-24.04
     # Agent budget is 30 min (QA_AGENT_PROMPT.md hard rule 8); the extra time
     # covers checkout, npm ci and the browser install.

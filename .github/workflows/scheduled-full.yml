@@ -3,13 +3,14 @@ name: Scheduled Tests - Full Suite (Multi-Browser)
 run-name: Full Suite [${{ inputs.environment || 'staging' }}]
 
 # Schedule:
-# - Saturday at 06:07 UTC = 11:37 IST - Comprehensive multi-browser run on staging
-#   (after Saturday's 05:07 production check)
+# - For Saturday: Friday 21:07 UTC - Comprehensive multi-browser run on staging.
+#   GitHub starts it 6.5-11 h late, so it lands in India daytime (US night);
+#   india_day_window.sh skips a start outside 09:00-16:59 IST.
 
 on:
   schedule:
-    # Saturday at 06:07 UTC = 11:37 IST
-    - cron: '7 6 * * 6'
+    # For Saturday
+    - cron: '7 21 * * 5'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -48,9 +49,25 @@ jobs:
     name: Verify Secrets
     runs-on: ubuntu-24.04
     outputs:
+      window_ok: ${{ steps.window.outputs.ok }}
       staging_configured: ${{ steps.check.outputs.staging }}
       preprod_configured: ${{ steps.check.outputs.preprod }}
     steps:
+      - name: Check out the time-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      # Scheduled runs only start 09:00-16:59 IST; a skipped run posts nothing to Slack.
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check secrets
         id: check
         run: |
@@ -98,6 +115,9 @@ jobs:
             BASE_URL="https://php-preprod.trackmyshuttle.com"
             CAN_RUN="${{ needs.check-secrets.outputs.preprod_configured }}"
           fi
+
+          # Scheduled run outside India day hours: skip it
+          if [ "${{ needs.check-secrets.outputs.window_ok }}" != "true" ]; then CAN_RUN=false; fi
 
           # Set browser matrix
           if [ "$BROWSERS" == "all" ]; then
