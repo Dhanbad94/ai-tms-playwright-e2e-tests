@@ -48,9 +48,9 @@ export const LIST_READ_POSTS = /\/web\/Ajax\/(exportDispatchRange|odBoardTrips)(
 export const EXPORT_HEADERS: Record<ExportColumn, string[]> = {
   time: ["Requested"],
   rider: ["Rider", "Riders"],
-  room: ["Room", "Bags", "Notes"],
+  room: ["Room", "ADA", "Notes"],
   route: ["Pick-up", "Drop-off"],
-  flight: ["Flight", "Flight time"],
+  flight: ["Flight"],
   driver: ["Driver", "Shuttle"],
   status: ["Status", "Status details", "Pick-up time", "Drop-off time"],
   phone: ["Phone"],

@@ -72,9 +72,9 @@ function recordCells(record: Record<string, string>, column: ExportColumn): unkn
   switch (column) {
     case "time": return [r.requested];
     case "rider": return [r.rider, r.riders];
-    case "room": return [r.room, r.bags, r.notes];
+    case "room": return [r.room, r.ada ? "Yes" : "", r.notes];
     case "route": return [r.pickup, r.dropoff];
-    case "flight": return [r.flight, r.flight_time];
+    case "flight": return [r.flight];
     case "driver": return [r.driver, r.shuttle];
     case "status": return [r.status, r.detail, r.picked, r.dropped];
     case "phone": return [r.phone];
@@ -338,7 +338,9 @@ test.describe("ASAP List view: columns, filters, sort, group, dates, export @asa
     await list.selectTab("completed");
     const shown = list.rows("completed");
     test.skip((await shown.count()) === 0, "No completed requests today to export");
-    const records = (await list.rowData(shown)).map((r) => r.record);
+    const rows = await list.rowData(shown);
+    const records = rows.map((r) => r.record);
+    expect(records.map((r) => Boolean(r.ada)), "the exported ADA value matches each row's ADA flag").toEqual(rows.map((r) => r.ada));
     appWrites.reset();
 
     await list.openExport();
