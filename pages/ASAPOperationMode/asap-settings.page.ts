@@ -167,6 +167,16 @@ export class AsapSettingsPage {
     await expect(this.menuLinks.first()).toBeVisible({ timeout: 10_000 });
   }
 
+  /**
+   * True on the app version before auto-assign came to ASAP (staging got it
+   * 2026-12-15; preprod still had the older one on 2026-12-31): Operation
+   * Settings carries the "Coming soon for ASAP" note instead of the ASAP text.
+   * Both are server-rendered, so call it any time after goto().
+   */
+  async isOlderBuild(): Promise<boolean> {
+    return (await this.autoAssignNote.count()) > 0 && (await this.autoAssignAsapText.count()) === 0;
+  }
+
   /** Visible menu tab names, in order. */
   async menuNames(): Promise<string[]> {
     return this.menuLinks.evaluateAll((els) =>

@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures/asap-fixtures";
 import { getBaseUrl } from "./fixtures/asap-test-data";
-import { ASAP_SETTINGS_TABS, NON_ASAP_TABS, WEEK_DAYS } from "../../pages/ASAPOperationMode";
+import { ASAP_SETTINGS_TABS, AsapSettingsPage, NON_ASAP_TABS, WEEK_DAYS } from "../../pages/ASAPOperationMode";
 
 /**
  * Phase 6: Settings as an org in ASAP Pickup mode sees it, read-only.
@@ -15,6 +15,18 @@ import { ASAP_SETTINGS_TABS, NON_ASAP_TABS, WEEK_DAYS } from "../../pages/ASAPOp
  * one. The only POST allowed is a read (Stop_Schedule/updateDayWiseStopSchedule).
  */
 const baseUrl = getBaseUrl();
+const env = (process.env.ENV || "staging").toLowerCase();
+
+/**
+ * Off staging, the app can be a version behind (preprod, 2026-12-31): there the
+ * tests check what that version shows. Staging is always held to the current
+ * one, and so is any environment once the newer version reaches it.
+ */
+async function onOlderBuild(settings: AsapSettingsPage): Promise<boolean> {
+  if (env === "staging" || !(await settings.isOlderBuild())) return false;
+  test.info().annotations.push({ type: "older build", description: `${env} runs the app version before ASAP auto-assign` });
+  return true;
+}
 
 test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
   let writes: () => string[];
@@ -96,7 +108,10 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
   }) => {
     await settings.open("Service Area Schedule");
     const pane = settings.serviceAreaPane;
-    await expect(pane.getByText("Set the days and hours when shuttles serve each service area.")).toBeVisible();
+    // The older version has no intro line under the heading
+    if (!(await onOlderBuild(settings))) {
+      await expect(pane.getByText("Set the days and hours when shuttles serve each service area.")).toBeVisible();
+    }
     await expect(pane.getByRole("link", { name: "Learn more" })).toBeVisible();
     const empty = pane.getByRole("heading", { name: "Create your First Service Area Schedule" });
     if (await empty.isVisible()) {
@@ -113,7 +128,9 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
     await settings.open("Rider App");
     await expect(settings.riderPane.getByRole("heading", { name: "Ride Request Field Settings" })).toBeVisible();
     const fields = (await settings.requestFields.allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
-    expect(fields).toEqual(["Rider Name", "Phone Number", "Numbers of Riders", "Special Assistance", "Note to Driver", "Room Number"]);
+    // The older version still offers Flight Number to ASAP orgs
+    const flight = (await onOlderBuild(settings)) ? ["Flight Number"] : [];
+    expect(fields).toEqual(["Rider Name", "Phone Number", "Numbers of Riders", "Special Assistance", "Note to Driver", ...flight, "Room Number"]);
 
     for (const required of ["Rider Name", "Phone Number", "Numbers of Riders"]) {
       const row = settings.requestFields.filter({ hasText: required }).locator("xpath=..");
@@ -172,6 +189,12 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
       await expect(pane.getByText("Please contact support to enable this setting.")).toHaveCount(2);
     });
     await test.step("Automatic Driver Assignment is offered for ASAP (since 2026-12-15); never clicked: it saves on click", async () => {
+      if (await onOlderBuild(settings)) {
+        await expect(settings.autoAssignToggle, "older version: not offered yet").toBeDisabled();
+        await expect(settings.autoAssignToggle).not.toBeChecked();
+        await expect(settings.autoAssignNote).toBeVisible();
+        return;
+      }
       await expect(settings.autoAssignToggle).toBeEnabled();
       // Kept off in the test org: on, it would auto-assign the rider suite's requests
       await expect(settings.autoAssignToggle).not.toBeChecked();
@@ -193,6 +216,7 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
   test("ASAP-SET-022: Rider App offers no Flight Number field (Future Booking only) @regression @negative @manager @prod", async ({
     asapSettingsPage: settings,
   }) => {
+    test.skip(await onOlderBuild(settings), `${env} runs the older app version, which still offers Flight Number (ASAP-SET-005 checks it)`);
     await settings.open("Rider App");
     await expect(settings.riderPane.getByRole("heading", { name: "Ride Request Field Settings" })).toBeVisible();
     await expect(settings.requestFields.filter({ hasText: /Flight/i })).toHaveCount(0);
