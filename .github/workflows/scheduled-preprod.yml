@@ -1,12 +1,13 @@
 name: Scheduled Tests - Preproduction
 
 # Schedule:
-# - Full suite nightly Mon-Fri at 07:52 UTC = 13:22 IST (overnight ET)
+# - Full suite for Mon-Fri: Sun-Thu 21:42 UTC. GitHub starts it 6.5-11 h late, so it
+#   lands in India daytime (US night); india_day_window.sh skips a start outside 09:00-16:59 IST.
 
 on:
   schedule:
-    # Mon-Fri at 07:52 UTC = 13:22 IST (overnight ET) - full pre-release validation suite
-    - cron: '52 7 * * 1-5'
+    # For Mon-Fri - full pre-release validation suite
+    - cron: '42 21 * * 0-4'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -48,8 +49,24 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       secrets_configured: ${{ steps.check.outputs.configured }}
+      window_ok: ${{ steps.window.outputs.ok }}
       slack_configured: ${{ steps.check.outputs.slack }}
     steps:
+      - name: Check out the time-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      # Scheduled runs only start 09:00-16:59 IST; a skipped run posts nothing to Slack.
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check if preproduction secrets exist
         id: check
         run: |
@@ -71,13 +88,14 @@ jobs:
     name: Preproduction ${{ github.event.inputs.test_type || 'Full Suite' }} Tests
     runs-on: ubuntu-24.04
     needs: check-secrets
-    if: needs.check-secrets.outputs.secrets_configured == 'true'
+    if: needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true'
     # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
     timeout-minutes: 180
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
       actions: read          # wait_for_env_turn.sh lists workflow runs
     outputs:
+      window_ok: ${{ steps.window.outputs.ok }}
       test_type: ${{ steps.test-config.outputs.test_type }}
       test_suite: ${{ steps.test-config.outputs.test_suite }}
       total_tests: ${{ steps.test-result.outputs.total }}
@@ -138,7 +156,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh preproduction 90
 
+      - name: Check India day hours again (the queue wait can take 90 min)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Playwright tests
+        if: steps.window.outputs.ok == 'true'
         id: run-tests
         run: |
           TEST_TYPE="${{ steps.test-config.outputs.test_type }}"
@@ -255,7 +283,7 @@ jobs:
     name: Send Notification
     runs-on: ubuntu-24.04
     needs: [check-secrets, preprod-tests]
-    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true' && needs.preprod-tests.outputs.window_ok != 'false'
     steps:
       - name: Check out the report script
         uses: actions/checkout@v4

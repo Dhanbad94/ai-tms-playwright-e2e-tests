@@ -62,14 +62,7 @@ Go to your GitHub repository → **Settings** → **Secrets and variables** → 
 
 The following scheduled workflows are configured:
 
-| Workflow | Schedule | Environment | Test Type |
-|----------|----------|-------------|-----------|
-| `scheduled-staging.yml` | Mon-Fri 6:00 AM UTC | Staging | Smoke |
-| `scheduled-staging.yml` | Tue, Thu 8:00 AM UTC | Staging | Regression |
-| `scheduled-preprod.yml` | Wed 7:00 AM UTC | Preproduction | Full Suite |
-| `scheduled-production.yml` | Fri 10:00 AM UTC | Production | Smoke |
-| `scheduled-production.yml` | Sun 6:00 AM UTC | Production | Regression |
-| `scheduled-full.yml` | Sat 5:00 AM UTC | Staging | Multi-browser |
+See the timetable in [.github/workflows/README.md](.github/workflows/README.md#no-overlapping-test-runs-operator-rider-driver-app): it covers the operator, rider and driver app suites.
 
 ### Enabling/Disabling Schedules
 
