@@ -79,7 +79,9 @@ pending request's Assign panel / Reject, by `pickme-requests-crud.spec.ts`
 - `requireFrPickme` (auto): skips when the Pick Me credentials aren't set for
   the environment, or the org isn't Fixed Route; skips `pickmeRequired` tests
   when Pick Me is off or the org is legacy. **Fails** when the mode can't be
-  read (page error, timeout, flags missing). Same design as the ASAP guard.
+  read (page error, timeout, flags missing) on two attempts: staging's /setting
+  sometimes needs more than one 45 s wait, so one slow load is retried on a fresh
+  context before the tests fail. Same design as the ASAP guard.
 - `appWrites`: read-only tests call `appWrites.reset()` before their actions
   and `appWrites.expectNone()` after. Any non-GET/HEAD request or uncaught page
   error fails the test. Background calls (`BACKGROUND_REQUESTS`), requests sent
@@ -119,6 +121,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Validation | `pickme-validation.spec.ts` | Rider API: PM-API-004 / RID-008 (field rules and their limits), RID-004, API-010, RID-011, RID-014 and RID-015 (`test.fail`). Operator create: PM-CRT-012, API-006 (`test.fail`), CRT-010, CRT-008 (`test.fail`). PM-BELL-009 (mocked, `@prod`). Staging only, serial, no phone; see "Validation" below |
 | Settings rules | `pickme-settings-rules.spec.ts` | PM-SET-006 (forged invalid values), RBAC-004 (Operator can't save), API-011 (`test.fail`: no CSRF check), SET-008 (quick clicks; two tabs) (`@crud`, staging only, serial, settings restored and proven) |
 | Driver accept | `pickme-driver-accept.spec.ts` | PM-SET-009 (no Driver Assignment setting: a driver can accept) (`@crud`, staging only, needs the driver API secrets: run in CI or with them in `.env.local`) |
+| Driver run | `pickme-driver-run.spec.ts` | PM-DRV-003 (accepted Pick Me stop placed in the run's stop_list at its route place; an un-accepted one is not driven; two accepted stops in route order), PM-DRV-009 (a run with no timezone is dated by the org's day; runs only 00:00 – ~11:30 IST) (`@crud`, staging only, route 2500, driver 1 through the driver API, no phone) |
 | Scale and seats | `pickme-scale.spec.ts` | PM-API-007 (parallel dashboard calls < 30 s, read-only, `@prod`), PM-BELL-008 (ten requests at once), PM-ASG-011 (more riders than seats; driver API) (writes: `@crud`, staging only, serial, no phone, every request cancelled) |
 | Booked-trip guards | `pickme-booked-guards.spec.ts` | PM-GRD-004 (pending: `test.fail`, bd48d23c; accepted: refused), GRD-005, SCH-047 (pending: `test.fail`; accepted: refused), GRD-007 (pending: `test.fail`; accepted: kept) + control, E2E-006 (`@crud`, staging only, serial, temporary schedule on route 2500, no phone, driver API). Run 2026-12-07: all as marked |
 | Shuttle card create | `pickme-shuttle-create.spec.ts` | PM-CRT-003 / ASG-002: the shuttle ⋯ menu's Create Pick Me request (form for that shuttle; nothing sent) and Create & Assign → that shuttle's driver → ASSIGN; PM-CRT-003 / MAP-015 (`test.fail`, dc1ed545: menu below a 1366×768 screen). `@crud`, staging only, operator, driver API; the page's create is intercepted (no SMS) |
@@ -126,7 +129,7 @@ ASAP org's `<PREFIX>_MANAGER_*`. Without them the folder skips.
 | Map pins | `pickme-map-pins.spec.ts` | PM-MAP-001 / 003 / 006 (pin count, colour and title per stop against the server; split once one is assigned; the stop card and its "Request k of K" pager; the assigned card's driver), PM-MAP-013 ("9+" with ten or more). `@crud`, staging only, serial, no phone, every request cancelled by its rider; the operator assigns a driver without a shuttle |
 | Map shared stop | `pickme-map-shared-stop.spec.ts` | PM-MAP-012 (a stop on two routes: one pin with "2 routes" in its title and chip, the stop card grouped by route, each request's pager within its own route, "All N requests at this stop", back to a one-route pin when one route's requests close). `@crud`, staging only, manager, no phone; changes route 2500 for the run (book it with the rider-app session) and saves it back |
 | Map View shuttle | `pickme-map-view-shuttle.spec.ts` | PM-MAP-006 "View shuttle" (driver 1 holds a shuttle and accepts: the accepted card names driver and shuttle; View shuttle centres the map on the shuttle and opens its card with the request and pickup stop; with the shuttle given back, no shuttle and no button). `@crud`, staging only, operator, driver API, no phone; every operator pickme-action is aborted |
-| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers: list, pick kept through ‹ back, CANCEL / ✕ / Esc; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
+| Map selection | `pickme-map-selection.spec.ts` | PM-MAP-004 (View all drivers opens the rest of the list in the card, above three drivers; a pick is kept through Show fewer; ✕ / Esc close; nothing assigned), PM-MAP-005 (ring on the chosen driver's live shuttle, preview label; driver API) and PM-MAP-007 (Enter / Space on the shuttle card's Pick Me line; driver API). `@crud`, staging only, serial, no phone; every operator pickme-action is aborted |
 
 Run on 2026-12-05 for the untouched items (staging, no retries, 1 worker for writes):
 PM-SCH-004 / 014 / 016 / 018 passed, PM-SCH-015 / 017 passed after the fixes
@@ -144,7 +147,7 @@ and PM-BELL-012 now run with Pick Me on. Staging is slow (Settings 30-40 s,
 
 | Area | Positive | Negative | Edge |
 |---|---|---|---|
-| Settings | sections + values, "N routes have no schedule" tag / warning from the data (SET-001) | mode locked, click changes nothing (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
+| Settings | sections + values, "N routes have no schedule" tag / warning from the data (SET-001) | no Mode of Operation control at all since 2026-12-11 (SET-004) | stops pill wording / chips (SET-010), same values after another page (SET-011) |
 | Roles | Manager menu + flags (RBAC-001), Operator sees the same data (API-008) | Operator: no Settings (RBAC-002), signed out (RBAC-003) | — |
 | Dashboard | bell opens Active / History (BELL-012) | the Pick Me UI matches `pickme_create` (BELL-005) | — |
 | Endpoints | requests shape (API-001), create options (API-005) | unknown / missing vin (API-003), non-AJAX, route 0 (API-009) | `org_key` query ignored (API-001) |
@@ -465,7 +468,7 @@ afterEach restores all three Operation Settings values and proves them.
 | PM-RID-001 / 003 / 009 | create pending (4 riders); same rider + stop again → same request; 0 / 16 riders, a non on-demand stop and a second live request refused; an unscheduled route takes requests with "As per Route Schedule" |
 | PM-BELL-001 / 002 / 003 / 004 / 010, MAP-015 | live toast, badge, card (name with accents / apostrophe); counts match the server; reload shows it once; View Requests; list fits 1280×720 |
 | PM-ASG-003 / LIFE-001 / E2E-006 | Reject asks first (Keep sends nothing), then declines: History "Declined", rider reads rejected |
-| PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs confirm(); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
+| PM-ASG-001 / 005 / 007 / 008, LIFE-002, E2E-001, RID-013 | Assign panel lists the org's drivers; not-ready driver needs the page's warning dialog ("Assign …?", Choose another / Assign anyway); assigned → Accepted with the driver; rider reads accepted; a stale tab can't assign again; rider cancel removes it |
 | PM-RID-005 / 007 | time-dependent: on the persistent route while it is closed, a create is refused with the same message |
 | PM-SET-002 / 003 | availability saves, survives a reload, can be set back; "As per Route Schedule" shows the no-schedule warning |
 | PM-SET-005 / SCH-048 / RID-006 / E2E-005 / BELL-005 | Pick Me off hides the request options, closes every route for riders ("Pick Me requests are not available right now"), refuses a create; on again reopens |
@@ -560,7 +563,7 @@ Plan PM-ASG and LIFE-001/002 (phase P6). Staging only, `@crud`, serial.
 |---|---|
 | PM-ASG-001 / LIFE-002 | Assign to a driver with a shuttle → "Driver Assigned" toast, card "Waiting for trip start" + driver, badge −1, rider reads `accepted`, the driver sees it `accepted_by_me`, the other driver no longer sees it pending |
 | PM-ASG-003 / LIFE-001 | Dismiss Request → "Reject this request?"; Keep request sends nothing; Reject request → toast, History "Declined", rider reads `rejected`, drivers stop seeing it |
-| PM-ASG-007 | Driver without a shuttle: NO SHUTTLE row, "Driver warning" toast, ASSIGN asks `confirm()`; dismissing sends nothing |
+| PM-ASG-007 | Driver without a shuttle: NO SHUTTLE row; ASSIGN disabled until a driver is picked, then named; ASSIGN asks "Assign without a shuttle?" in the page's own dialog (no toast, no `confirm()` since 2026-12-08); Choose another sends nothing |
 | PM-ASG-004 | A driver accepts while the panel is open → the operator sends no assign, the panel closes, the card shows the driver who took it |
 
 Secrets (`.env.local` locally; repository secrets for CI, none set yet):
@@ -602,7 +605,7 @@ API and fails the test if one stays open.
 |---|---|
 | PM-CRT-001 | Routes = the server's Fixed Route routes; a route's stops = its on-demand stops only |
 | PM-CRT-005 | The form's messages: route + stop, stop, "valid name", "valid phone number"; riders 1..max; Clear empties everything; nothing sent |
-| PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" toast, bell card "Created by you" with 2 riders at the stop, drivers are offered it |
+| PM-CRT-002 | Create Dispatch → the request is sent with the form's values, "Pick Me request created" in the page's green toaster (message only since 2026-12-11), bell card "Created by you" with 2 riders at the stop, drivers are offered it |
 | PM-CRT-003 / ASG-002 | After Create Dispatch the map's assign card opens on the new request; ASSIGN from it gives it to that driver |
 | PM-CRT-011 / CRT-009 | A double-click sends one request; the same phone again makes a SECOND request (operators are not limited: rider API decision, so the plan's "reused" note is out of date). Suggestion 03f4fec8: warn the operator first |
 | PM-CRT-006 (`pickme-create-closed.spec.ts`) | Route closed: the stop field shows the rider API's reason, Create Dispatch sends nothing, and a direct `pickmeCreateRequest` is refused (`RIDER_API`), nothing created. Runs only while route 2499 is closed (after its last trip, ~22:00 IST weekdays, and Sunday); skips otherwise |
@@ -693,7 +696,7 @@ the server, and pickme-action (assign / decline) is always aborted.
 | PM-BELL-006 | pickmeRequests HTTP 500 on first load | "Could not load Pick Me requests." + "Ref: REQUESTS_HTTP_500" (role=alert), no "empty" list, History "Could not load history"; Retry recovers |
 | PM-BELL-006 ×3 | server refusal, expired session, non-JSON page | the message and Ref code for each (REQUESTS_SCHEMA_MISMATCH, SESSION_REQUIRED + the server's text, REQUESTS_BAD_RESPONSE) |
 | PM-BELL-006 | a refresh fails after a good load | "Could not refresh Pick Me requests. The list below may be out of date."; the last cards stay |
-| PM-ASG-006 ×2 | pickme-drivers HTTP 500 / code 500 | "Could not load drivers. Please try again."; ASSIGN → "Choose a driver first.", nothing sent |
+| PM-ASG-006 ×2 | pickme-drivers HTTP 500 / code 500 | "Could not load drivers. Please try again."; ASSIGN stays disabled (since 2026-12-08; it used to toast "Choose a driver first."), nothing sent |
 | PM-MAP-010 | Google Maps SDK + tiles blocked | the Pick Me map stays silent (no Pick Me script errors); bell and Assign work |
 | PM-MAP-010 | routing provider down | GraphHopper orgs (AUTOFR): POST /maps/directions and /maps/distance-matrix answer 503; Google orgs: Directions / Distance Matrix aborted. Bell, stop chip and map card work, and the Pick Me UI makes **no** routing call |
 
@@ -718,7 +721,7 @@ team test phone.
 
 Route change on assign (TMSLive 2026-12-07): when the chosen driver's shuttle
 is on another route, the driver list says "route changes on assign" and ASSIGN
-first asks "Change <shuttle>'s route?" → `web/dashboard/pickmeMoveShuttle`
+first asks "Change <shuttle>'s route?" (since 2026-12-11 the page's own alertdialog: "Change & assign" / "Keep route") → `web/dashboard/pickmeMoveShuttle`
 moves the shuttle to the request's route for good, then assigns and reloads
 the dashboard. AUTOFR's Digital Shuttle- 1 runs Lt. Vijyant Thapar Marg, so the
 driver who picks it is moved. PM-ASG-008 confirms the move (approved
@@ -771,7 +774,7 @@ own on the route through the driver API.
 | Test | What | Staging (2026-12-07, 2 runs) |
 |---|---|---|
 | PM-ASG-009 | The driver is at Sector 15A. The operator assigns them: the card goes straight to "Heading to pickup", the same run now has 18617 in route order (resume-trip), and the driver picks the rider up. Then "Picked up · time" and History "Trip completed" | passes |
-| PM-ASG-010 | The driver has driven past 18617 (arrived at Noida Sector-15). The operator assigns them: must not answer "Driver assigned" while 18617 stays off their trip | `test.fail`: answers 200 "Driver assigned", stop not added, and the Assign list shows no "already passed this stop" note. Card d7c35b87 |
+| PM-ASG-010 | The driver has driven past 18617 (arrived at Noida Sector-15). The operator assigns them: must not answer "Driver assigned" while 18617 stays off their trip | Was `test.fail` (answered 200 "Driver assigned" with the stop not added; card d7c35b87). Passed unexpectedly in CI 2026-12-11, so `test.fail` is removed; the test now asserts the fixed behaviour. The "already passed this stop" note is still recorded, not asserted |
 
 - **Run order:** the driver API's stop list also has the route's on-demand stops the run doesn't serve (`seq` -1). A stop added mid-run keeps `is_included` "0" but gets a `seq`, so `servedStops()` filters by `seq`.
 - **Repeats are safe:** run-stop-progress keeps the first arrived / departed value, so `driveTo` can replay a run from its start.
@@ -864,7 +867,7 @@ Route 2499, its first on-demand stop: one no-phone request. Both automation driv
 
 | Test | What | Staging (2026-12-08, 2 runs) |
 |---|---|---|
-| PM-MAP-011 | Driver 1 runs a trip on route 2500: listed "Unavailable" with why; its shuttle click warns with the reason and ASSIGN is refused ("Cannot assign", same reason); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: listed "OFF DUTY"; its shuttle click warns "This driver is off duty." and picks it (ASSIGN offered, not pressed) | passes |
+| PM-MAP-011 | Driver 1 runs a trip on route 2500: its card row says "Unavailable" (reason in the title) and "On a trip · <route>"; picked, a ring on its shuttle; ASSIGN is refused ("Cannot assign" in the page's red toaster); the request stays pending with nobody on it. Driver 2 holds a shuttle and is off duty: since 2026-12-11 its row has no "Off duty" / "Unavailable" pill (an assignable driver's pill shows the shuttle state); ASSIGN asks "Assign an off-duty driver?", Choose another sends nothing. Every pickme-action is aborted. Since 2026-12-08 a shuttle click on the map no longer picks a driver (the "All drivers" panel that allowed it is unreachable) | updated 2026-12-08, not yet run |
 
 - **As built, only one kind of driver is refused:** one out on a trip of another route (tms-driver `pickMeEligibleDrivers`). Off duty, signed out and without a shuttle are assignable by design, with a note. The plan row asked for "off duty → refused", so the test checks the refusal on the driver the app really refuses and the warning on the off-duty one.
 - **Off duty:** `PickmeDriverApi.setOnDuty(false)` (POST /active-status, the driver app's switch). Cleanup always switches the driver back on.
@@ -885,6 +888,19 @@ Plan PM-BELL-010 (the accents / apostrophe part is in `pickme-requests-crud.spec
 - **Emoji become "?"** when TMSLive reads them (database.php `char_set` utf8): card 8df8b334, tracked by PM-RID-014 (`test.fail`). Recorded here, not asserted.
 - **Shared list:** if the encoding fix regressed, pickmeRequests would fail for every AUTOFR dashboard while the requests are open, so each lives about a minute. Tell the other sessions before running it.
 - **Cleanup:** each request is cancelled by its rider and read back.
+
+## A live card before its database row (`pickme-socket-before-row.spec.ts`)
+
+Plan PM-BELL-007. Route 2499, its first on-demand stop, one no-phone request, no driver. How the dashboard takes a new request (TMSLive `pickup-notification.js`): the socket2 handler for `new_fr_pickme_request` adds a card at once (`addPickmeCard` skips an id that already has a card) and re-reads `web/dashboard/pickmeRequests`, which redraws every Pick Me card from the rows (`renderPickmeToday`).
+
+| Test | What | Staging (2026-12-08, 2 runs) |
+|---|---|---|
+| PM-BELL-007 | The page's list reads leave our row out (in the test's browser only) while the real frame arrives: the frame adds the card and the toast; once the row is readable and after a reload there is exactly one card; replaying the same frame (as a socket reconnect does) adds no card, no toast, and doesn't raise the badge | passes. Card while the row is hidden: 0 (dropped by the redraw until the next read) |
+
+- **Nothing faked on the server:** the frame is the real one. `page.route` only strips rows with our unique rider name from the page's own pickmeRequests answers while the test holds it.
+- **Recorded, not asserted:** a read without the row drops the socket card. In real use the row is saved before the frame goes out, so this is a note, not a bug.
+- **Badge:** it counts the whole org's pending requests (and legacy notifications), and other sessions change it. So the replay check only requires it not to rise above both its earlier value and the server's pending count.
+- **Cleanup:** the request is cancelled by its rider and read back.
 
 ## End of day: requests nobody serves are closed (`pickme-expiry.spec.ts`)
 
@@ -921,7 +937,7 @@ PW_WORKERS=2 npx playwright test tests/FRPickMe --project=chromium --no-deps --g
 # then the Route Schedule writes, alone and one at a time
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-route-schedule-crud.spec.ts --project=chromium --no-deps
 # then the operator assign / reject on live requests, alone and one at a time
-PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts tests/FRPickMe/pickme-name-encoding.spec.ts --project=chromium --no-deps
+PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-assign.spec.ts tests/FRPickMe/pickme-operator-trip.spec.ts tests/FRPickMe/pickme-create.spec.ts tests/FRPickMe/pickme-live-alerts.spec.ts tests/FRPickMe/pickme-guards.spec.ts tests/FRPickMe/pickme-races.spec.ts tests/FRPickMe/pickme-guards-route.spec.ts tests/FRPickMe/pickme-midtrip.spec.ts tests/FRPickMe/pickme-trip-refresh.spec.ts tests/FRPickMe/pickme-trip-skip.spec.ts tests/FRPickMe/pickme-rider-schedule.spec.ts tests/FRPickMe/pickme-trip-ignition.spec.ts tests/FRPickMe/pickme-map-popup-fit.spec.ts tests/FRPickMe/pickme-map-route-filter.spec.ts tests/FRPickMe/pickme-map-offduty.spec.ts tests/FRPickMe/pickme-name-encoding.spec.ts tests/FRPickMe/pickme-socket-before-row.spec.ts --project=chromium --no-deps
 # then the request and settings writes, one spec at a time (same route and org)
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-requests-crud.spec.ts --project=chromium --no-deps
 PW_WORKERS=1 npx playwright test tests/FRPickMe/pickme-settings-crud.spec.ts --project=chromium --no-deps

@@ -90,29 +90,27 @@ test.describe("Pick Me: FR Operation Settings @fr-pickme @manager", () => {
     appWrites.expectNone();
   });
 
-  test("PM-SET-004: Manager can't change Mode of Operation; Fixed Route stays selected @regression @negative @prod", async ({
+  test("PM-SET-004: Manager can't change Mode of Operation: the panel is gone, the Fixed Route pane stays @regression @negative @prod", async ({
     frSettingsPage,
     appWrites,
   }) => {
-    await test.step("Fixed Route is the current mode; On-Demand is locked with a support link", async () => {
-      await expect(frSettingsPage.fixedRouteRadio).toBeChecked();
-      await expect(frSettingsPage.fixedRouteCard).toContainText("Current");
-      await expect(frSettingsPage.onDemandRadio).toBeDisabled();
-      await expect(frSettingsPage.onDemandRadio).not.toBeChecked();
-      await expect(frSettingsPage.modeBadge).toHaveText("Admin controlled");
-      await expect(frSettingsPage.contactSupportLink).toHaveAttribute("href", /^mailto:/);
+    // TMSLive's 2026-12-11 staging Settings redesign removed the Mode of Operation
+    // panel (Fixed Route / On-Demand radios, "Admin controlled", support link).
+    // The mode is still not the Manager's to change: no control for it exists.
+    appWrites.reset();
+    await test.step("no Mode of Operation panel and no mode radios anywhere on the pane", async () => {
+      await expect(frSettingsPage.modePanel).toHaveCount(0);
+      await expect(frSettingsPage.fixedRouteRadio).toHaveCount(0);
+      await expect(frSettingsPage.onDemandRadio).toHaveCount(0);
+      await expect(frSettingsPage.operationPane.getByRole("radio", { name: /^(Fixed Route|On-Demand)/ })).toHaveCount(0);
     });
-
-    await test.step("clicking On-Demand changes nothing and saves nothing", async () => {
-      appWrites.reset();
-      // force: Playwright won't click a disabled control's label; a user can,
-      // and the browser must ignore it. That is what this step checks.
-      await frSettingsPage.onDemandCard.locator(".help-block").click({ force: true });
-      await expect(frSettingsPage.fixedRouteRadio).toBeChecked();
-      await expect(frSettingsPage.onDemandRadio).not.toBeChecked();
-      await expect(frSettingsPage.saveState).toHaveText("All changes saved");
-      appWrites.expectNone();
+    await test.step("the Fixed Route pane is what the org gets (Pick Me Requests panel shown)", async () => {
+      await expect(frSettingsPage.frPane).toBeVisible();
+      await expect(frSettingsPage.pickmePanel).toBeVisible();
+      expect((await frSettingsPage.readState()).isFixedRoute).toBe(true);
     });
+    await expect(frSettingsPage.saveState).toHaveText("All changes saved");
+    appWrites.expectNone();
   });
 
   test("PM-SET-010: 'Pick Me stops' summary matches its count, wording and stop chips @regression @prod", async ({ frSettingsPage, appWrites }) => {

@@ -11,7 +11,11 @@ const OPTION = {
 } as const;
 
 export type FrOperationState = {
-  /** The FR pane is shown with "Fixed Route" selected (operation_mode = 1). */
+  /**
+   * The org is in Fixed Route mode (operation_mode = 1): the FR pane is shown.
+   * Since TMSLive's 2026-12-11 staging Settings redesign there is no Mode of
+   * Operation panel; while one exists, its Fixed Route radio must be checked.
+   */
   isFixedRoute: boolean;
   /** Pick Me Requests switch as the page shows it (a missing key shows Enabled). */
   pickmeEnabled: boolean;
@@ -27,6 +31,12 @@ export type FrOperationState = {
  * On-Demand pickup-mode pane (platform-setting.php) when operation_mode is not
  * ONDEMAND. Every radio and the Pick Me switch SAVE ON CHANGE
  * (POST web/Ajax/updateGlobalSettings); read-only tests must never change them.
+ *
+ * The Mode of Operation panel (Fixed Route / On-Demand radios, "Admin
+ * controlled") is gone from staging since the 2026-12-11 Settings redesign
+ * (left menu grouped into Operation Setup / App Configuration / Notifications);
+ * the FR pane itself still renders only for a Fixed Route org. The mode
+ * locators stay so tests can prove the panel is gone (PM-SET-004).
  *
  * The Driver Assignment panel (pickme_assignment) was removed by design in
  * TMSLive f758d385 (2026-12-07): drivers accept in the Driver App and
@@ -89,8 +99,9 @@ export class FrOperationSettingsPage {
     this.pickmeSwitch = this.pickmePanel.locator("#frPickmeEnabled");
     this.pickmeSwitchText = this.pickmePanel.locator(".fr-ops-toggle-text");
     this.pickmeBody = this.pickmePanel.locator(".fr-ops-pickme-body");
-    this.pickmeStopsPill = this.pickmePanel.locator(".fr-ops-stop .fr-ops-pill");
-    this.pickmeStopsHelp = this.pickmePanel.locator(".fr-ops-stop .help-block");
+    // Not the "Maximum riders per request" row (.fr-ops-stop.fr-ops-riders, TMSLive 3fa34edf60, 2026-12-08), which shares the classes.
+    this.pickmeStopsPill = this.pickmePanel.locator(".fr-ops-stop:not(.fr-ops-riders) .fr-ops-pill");
+    this.pickmeStopsHelp = this.pickmePanel.locator(".fr-ops-stop:not(.fr-ops-riders) .help-block");
     this.pickmeStopChips = this.pickmePanel.locator(".fr-ops-stop-names li");
     this.manageOnRoutesLink = this.pickmePanel.getByRole("link", { name: /Manage on routes/ });
     this.anyTimeRadio = this.pickmePanel.getByRole("radio", { name: OPTION.anyTime });
@@ -173,8 +184,10 @@ export class FrOperationSettingsPage {
     }
     const checkedValue = (name: string) =>
       this.frPane.locator(`input[name="${name}"]:checked`).evaluateAll((els) => (els[0] as HTMLInputElement | undefined)?.value ?? "");
+    // No Mode of Operation panel (staging since 2026-12-11): the FR pane alone says Fixed Route.
+    const modeRadios = await this.fixedRouteRadio.count();
     return {
-      isFixedRoute: await this.fixedRouteRadio.isChecked(),
+      isFixedRoute: modeRadios === 0 ? true : await this.fixedRouteRadio.isChecked(),
       pickmeEnabled: await this.pickmeSwitch.isChecked(),
       availability: await checkedValue("frPickmeAvailability"),
     };

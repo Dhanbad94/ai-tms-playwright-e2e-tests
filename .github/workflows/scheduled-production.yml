@@ -1,7 +1,9 @@
 name: Scheduled Tests - Production
 
 # Schedule:
-# - Daily read-only @prod health check at 05:00 UTC (overnight ET: 1 AM EDT / 12 AM EST)
+# - Daily read-only @prod health check at 00:07 UTC = 05:37 IST. GitHub starts it 5-9 h late,
+#   so it lands in the US night window (us_night_window.sh); an on-time start is skipped. First slot of
+#   the shared no-overlap timetable (operator / rider / driver suites, docs in workflows README)
 
 # ⚠️ PRODUCTION SAFETY NOTES:
 # - Only read-only @prod-tagged tests run (enforced via --grep @prod below)
@@ -11,8 +13,8 @@ name: Scheduled Tests - Production
 
 on:
   schedule:
-    # Daily at 05:00 UTC (overnight ET) - read-only @prod health check
-    - cron: '0 5 * * *'
+    # Daily at 00:07 UTC = 05:37 IST (expected start 05:00-09:00 UTC, overnight ET) - read-only @prod health check
+    - cron: '7 0 * * *'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -50,6 +52,8 @@ concurrency:
 env:
   ENV: production
   BASE_URL: https://trackmyshuttle.com
+  # One browser at a time: parallel workers overloaded production PHP on 2026-12-28.
+  PW_WORKERS: '1'
 
 jobs:
   # Check if secrets are configured
@@ -86,9 +90,19 @@ jobs:
     outputs:
       proceed: ${{ steps.verify.outputs.proceed }}
     steps:
-      - name: Verify manual trigger confirmation
+      - name: Checkout the night-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check US night hours, then manual trigger confirmation
         id: verify
         run: |
+          # GitHub starts this cron 5-9 h late, which put it in US business hours.
+          if ! bash .github/scripts/us_night_window.sh; then
+            echo "proceed=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
           if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
             if [ "${{ github.event.inputs.confirm_production }}" != "CONFIRM" ]; then
               echo "❌ Manual production runs require confirmation"
@@ -124,6 +138,8 @@ jobs:
       pass_rate: ${{ steps.test-result.outputs.passRate }}
       duration: ${{ steps.test-result.outputs.duration }}
       report_url: ${{ steps.report-url.outputs.url }}
+      areas: ${{ steps.areas.outputs.areas }}
+      night_ok: ${{ steps.night.outputs.ok }}
 
     steps:
       - name: Checkout repository
@@ -174,8 +190,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh production 90
 
+      - name: Check US night hours again (the queue wait can take 90 min)
+        id: night
+        run: |
+          if bash .github/scripts/us_night_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Playwright tests
         id: run-tests
+        if: steps.night.outputs.ok == 'true'
         run: |
           TEST_TYPE="${{ steps.test-config.outputs.test_type }}"
           TEST_SUITE="${{ steps.test-config.outputs.test_suite }}"
@@ -213,6 +239,12 @@ jobs:
         if: always()
         run: npx tsx helpers/generate-report.ts || true
 
+      # Per-area passed / failed / flaky for the Slack report (as the rider repo's ASAP vs Future Booking split).
+      - name: Per-area counts for Slack
+        id: areas
+        if: always()
+        run: python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
+
       - name: Parse test results
         id: test-result
         if: always()
@@ -244,6 +276,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -283,123 +317,31 @@ jobs:
     name: Send Notification
     runs-on: ubuntu-24.04
     needs: [check-secrets, safety-check, production-tests]
-    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.safety-check.outputs.proceed == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.safety-check.outputs.proceed == 'true' && needs.check-secrets.outputs.slack_configured == 'true' && needs.production-tests.outputs.night_ok != 'false'
     steps:
+      - name: Check out the report script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: helpers
+
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area.
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          RESULT="${{ needs.production-tests.result }}"
-          # CTA target: the rendered per-run dashboard, else the CI run.
-          REPORT_URL="${{ needs.production-tests.outputs.report_url }}"
-          [ -z "$REPORT_URL" ] && REPORT_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          TEST_TYPE="${{ needs.production-tests.outputs.test_type }}"
-          TOTAL="${{ needs.production-tests.outputs.total_tests }}"
-          PASSED="${{ needs.production-tests.outputs.passed_tests }}"
-          FAILED="${{ needs.production-tests.outputs.failed_tests }}"
-          SKIPPED="${{ needs.production-tests.outputs.skipped_tests }}"
-          ON_RETRY="${{ needs.production-tests.outputs.passed_on_retry }}"
-          RETRIED="${{ needs.production-tests.outputs.retried_tests }}"
-          PASS_RATE="${{ needs.production-tests.outputs.pass_rate }}"
-          DURATION="${{ needs.production-tests.outputs.duration }}"
-
-          if [ "$RESULT" == "success" ]; then
-            EMOJI="✅"
-            COLOR="#36a64f"
-            HEADER="Production Tests Passed"
-            EXTRA_MSG="\n\n✅ Production health check OK!"
-          else
-            EMOJI="🚨"
-            COLOR="#dc3545"
-            HEADER="CRITICAL: Production Tests Failed"
-            EXTRA_MSG="\n\n🚨 *IMMEDIATE ATTENTION REQUIRED!*"
-          fi
-
-          curl -X POST -H 'Content-type: application/json' \
-            --data "{
-              \"attachments\": [
-                {
-                  \"color\": \"$COLOR\",
-                  \"blocks\": [
-                    {
-                      \"type\": \"header\",
-                      \"text\": {
-                        \"type\": \"plain_text\",
-                        \"text\": \"$EMOJI $HEADER\",
-                        \"emoji\": true
-                      }
-                    },
-                    {
-                      \"type\": \"section\",
-                      \"fields\": [
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Environment:*\n🚨 PRODUCTION\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Test Type:*\n${TEST_TYPE}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Total Tests:*\n${TOTAL}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Pass Rate:*\n${PASS_RATE}%\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Passed:*\n${PASSED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Failed:*\n${FAILED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Skipped:*\n${SKIPPED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Passed on Retry:*\n${ON_RETRY}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Retried:*\n${RETRIED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Duration:*\n${DURATION}\"
-                        }
-                      ]
-                    },
-                    {
-                      \"type\": \"section\",
-                      \"text\": {
-                        \"type\": \"mrkdwn\",
-                        \"text\": \"*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref_name }}${EXTRA_MSG}\"
-                      }
-                    },
-                    {
-                      \"type\": \"actions\",
-                      \"elements\": [
-                        {
-                          \"type\": \"button\",
-                          \"text\": {
-                            \"type\": \"plain_text\",
-                            \"text\": \"View Report Results\",
-                            \"emoji\": true
-                          },
-                          \"url\": \"$REPORT_URL\"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }" \
-            $SLACK_WEBHOOK_URL
+          TITLE: Production
+          ENVIRONMENT: Production
+          TEST_TYPE: ${{ needs.production-tests.outputs.test_type }}
+          RESULT: ${{ needs.production-tests.result }}
+          TOTAL: ${{ needs.production-tests.outputs.total_tests }}
+          PASSED: ${{ needs.production-tests.outputs.passed_tests }}
+          FAILED: ${{ needs.production-tests.outputs.failed_tests }}
+          FLAKY: ${{ needs.production-tests.outputs.passed_on_retry }}
+          DURATION: ${{ needs.production-tests.outputs.duration }}
+          AREAS: ${{ needs.production-tests.outputs.areas }}
+          REPORT_URL: ${{ needs.production-tests.outputs.report_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 helpers/slack-notify.py
         continue-on-error: true
 
   # Skip notification when secrets not configured

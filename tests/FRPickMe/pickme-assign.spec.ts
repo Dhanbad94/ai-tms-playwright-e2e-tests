@@ -151,7 +151,7 @@ test.describe("Pick Me — the operator assigns or rejects a live request @fr-pi
     });
   });
 
-  test("PM-ASG-007: a driver without a shuttle shows NO SHUTTLE; picking them warns, and dismissing the confirm() assigns nothing @regression @negative", async ({
+  test("PM-ASG-007: a driver without a shuttle shows NO SHUTTLE; ASSIGN asks \"Assign without a shuttle?\" in the page's dialog, and Choose another assigns nothing @regression @negative", async ({
     page,
     seedRequest,
     pickmeRider,
@@ -175,18 +175,22 @@ test.describe("Pick Me — the operator assigns or rejects a live request @fr-pi
       await expect(row.locator(".driver-status")).toHaveText(/no shuttle/i);
     });
 
-    await test.step("picking the driver shows the driver warning", async () => {
-      await row.click();
-      await popup.expectToast("Driver warning", /\S/);
+    await test.step("ASSIGN is disabled until a driver is picked; picking them names them on it (no toast since 2026-12-08)", async () => {
+      await expect(popup.assignConfirmButton).toBeDisabled();
+      await row.locator(".driver-name").click();
+      await expect(row.locator(".driver-radio-input")).toBeChecked();
+      await expect(popup.assignConfirmButton).toBeEnabled();
+      await expect(popup.assignConfirmButton).toHaveText(`ASSIGN ${noShuttleDriver.account.name.split(/\s+/)[0].toUpperCase()}`);
     });
 
-    await test.step("ASSIGN asks to confirm the warning; dismissing it sends nothing", async () => {
-      const dialog = page.waitForEvent("dialog");
-      const click = popup.assignConfirmButton.click();
-      const shown = await dialog;
-      expect(shown.message()).toContain("Assign this driver anyway?");
-      await shown.dismiss();
-      await click;
+    await test.step("ASSIGN asks in the page's own dialog; Choose another sends nothing", async () => {
+      await popup.assignConfirmButton.click();
+      await expect(popup.confirmDialog).toBeVisible();
+      await expect(popup.confirmTitle).toHaveText("Assign without a shuttle?");
+      await expect(popup.confirmText).toHaveText("This driver has no shuttle assigned, so they can't pick riders up yet.");
+      await expect(popup.assignAnywayButton).toBeVisible();
+      await popup.chooseAnotherButton.click();
+      await expect(popup.confirmDialog).toHaveCount(0);
       await expect(popup.assignPanel).toBeVisible();
       expect(actions, "pickme-action calls after dismissing the warning").toEqual([]);
       expect((await pickmeRider.read(uid)).response.status).toBe("pending");

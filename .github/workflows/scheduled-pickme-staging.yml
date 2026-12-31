@@ -6,16 +6,18 @@ name: Scheduled Tests - Pick Me (Staging)
 #   (one worker): they create real Pick Me requests with the team's test phone
 #   (the rider API texts it, ~20 messages a run) and log the two automation
 #   drivers in through the driver API.
-# - 11:30 UTC = 17:00 IST, inside route 2499's Pick Me hours (Mon-Fri
-#   16:00-22:00 IST). Outside them the live tests skip with the API's reason.
+# - Mon/Wed 23:12 UTC. GitHub starts it 6.5-11 h late, so it lands in India
+#   daytime on Tue/Thu; india_day_window.sh skips a start outside 09:00-16:59 IST.
+#   Route 2499 takes requests while a trip is still ahead that day (last ones
+#   until 22:00 IST); after that the live tests skip with the API's reason.
 # - Tuesday and Thursday only, to keep the text messages down; run it by hand
 #   (Actions → this workflow → Run workflow) any other time.
 # - No retries: a live test that fails once is reported as failed.
-# - Queues behind any other staging run (wait_for_env_turn.sh lists this file).
+# - Queues behind any earlier operator, rider or driver app test run (wait_for_env_turn.sh lists this file).
 
 on:
   schedule:
-    - cron: '30 11 * * 2,4'
+    - cron: '12 23 * * 1,3'
   workflow_dispatch:
     inputs:
       spec:
@@ -33,8 +35,24 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       secrets_configured: ${{ steps.check.outputs.configured }}
+      window_ok: ${{ steps.window.outputs.ok }}
       slack_configured: ${{ steps.check.outputs.slack }}
     steps:
+      - name: Check out the time-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      # Scheduled runs only start 09:00-16:59 IST; a skipped run posts nothing to Slack.
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check the Pick Me secrets exist
         id: check
         env:
@@ -56,13 +74,14 @@ jobs:
     name: Pick Me Tests (staging)
     runs-on: ubuntu-24.04
     needs: check-secrets
-    if: needs.check-secrets.outputs.secrets_configured == 'true'
+    if: needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true'
     # +90 min: the queue wait counts toward this limit.
     timeout-minutes: 180
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
       actions: read          # wait_for_env_turn.sh lists workflow runs
     outputs:
+      window_ok: ${{ steps.window.outputs.ok }}
       total_tests: ${{ steps.test-result.outputs.total }}
       passed_tests: ${{ steps.test-result.outputs.passed }}
       failed_tests: ${{ steps.test-result.outputs.failed }}
@@ -70,6 +89,8 @@ jobs:
       pass_rate: ${{ steps.test-result.outputs.passRate }}
       duration: ${{ steps.test-result.outputs.duration }}
       report_url: ${{ steps.report-url.outputs.url }}
+      areas: ${{ steps.areas.outputs.areas }}
+      flaky: ${{ steps.test-result.outputs.flaky }}
 
     steps:
       - name: Checkout repository
@@ -112,7 +133,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh staging 90
 
+      - name: Check India day hours again (the queue wait can take 90 min)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Pick Me tests (one worker, no retries)
+        if: steps.window.outputs.ok == 'true'
         id: run-tests
         run: |
           set +e
@@ -132,11 +163,17 @@ jobs:
         if: always()
         run: npx tsx helpers/generate-report.ts || true
 
+      # Per-area passed / failed / flaky for the Slack report (as the rider repo's ASAP vs Future Booking split).
+      - name: Per-area counts for Slack
+        id: areas
+        if: always()
+        run: python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
+
       - name: Parse test results
         id: test-result
         if: always()
         run: |
-          for k in total passed failed skipped passRate duration; do
+          for k in total passed failed skipped flaky passRate duration; do
             if [ -f report-summary.json ]; then v=$(jq -r ".$k" report-summary.json); else v=N/A; fi
             echo "$k=$v" >> "$GITHUB_OUTPUT"
           done
@@ -156,6 +193,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -192,30 +231,29 @@ jobs:
     name: Send Notification
     runs-on: ubuntu-24.04
     needs: [check-secrets, pickme-tests]
-    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true' && needs.pickme-tests.outputs.window_ok != 'false'
     steps:
+      - name: Check out the report script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: helpers
+
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area.
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TITLE: Pick Me (Staging)
+          ENVIRONMENT: Staging
+          TEST_TYPE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
           RESULT: ${{ needs.pickme-tests.result }}
-          REPORT_URL: ${{ needs.pickme-tests.outputs.report_url }}
           TOTAL: ${{ needs.pickme-tests.outputs.total_tests }}
           PASSED: ${{ needs.pickme-tests.outputs.passed_tests }}
           FAILED: ${{ needs.pickme-tests.outputs.failed_tests }}
-          SKIPPED: ${{ needs.pickme-tests.outputs.skipped_tests }}
-          PASS_RATE: ${{ needs.pickme-tests.outputs.pass_rate }}
+          FLAKY: ${{ needs.pickme-tests.outputs.flaky }}
           DURATION: ${{ needs.pickme-tests.outputs.duration }}
+          AREAS: ${{ needs.pickme-tests.outputs.areas }}
+          REPORT_URL: ${{ needs.pickme-tests.outputs.report_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          [ -z "$REPORT_URL" ] && REPORT_URL="$RUN_URL"
-          if [ "$RESULT" == "success" ]; then COLOR="#36a64f"; HEADER="✅ Pick Me Tests Passed (Staging)"; else COLOR="#dc3545"; HEADER="❌ Pick Me Tests Failed (Staging)"; fi
-          FIELDS=$(printf '*Total:* %s   *Passed:* %s   *Failed:* %s   *Skipped:* %s\n*Pass rate:* %s%%   *Duration:* %s' \
-            "$TOTAL" "$PASSED" "$FAILED" "$SKIPPED" "$PASS_RATE" "$DURATION")
-          jq -n --arg color "$COLOR" --arg header "$HEADER" --arg url "$REPORT_URL" --arg fields "$FIELDS" \
-            '{attachments: [{color: $color, blocks: [
-               {type: "header", text: {type: "plain_text", text: $header, emoji: true}},
-               {type: "section", text: {type: "mrkdwn", text: $fields}},
-               {type: "actions", elements: [{type: "button", text: {type: "plain_text", text: "View Report Results", emoji: true}, url: $url}]}
-             ]}]}' \
-          | curl -sS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+        run: python3 helpers/slack-notify.py
         continue-on-error: true

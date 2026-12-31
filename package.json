@@ -18,8 +18,8 @@
     "test:prod": "cross-env ENV=production npx playwright test",
     "report": "npx playwright show-report",
     "report:dashboard": "npx tsx helpers/generate-report.ts",
-    "notify:slack": "npx tsx helpers/notify-slack.ts",
-    "report:notify": "npx tsx helpers/generate-report.ts && npx tsx helpers/notify-slack.ts",
+    "notify:slack": "python3 helpers/slack-notify.py",
+    "report:notify": "npx tsx helpers/generate-report.ts && python3 helpers/parse-stats.py > report-areas.txt; SUMMARY_FILE=report-summary.json AREAS_FILE=report-areas.txt python3 helpers/slack-notify.py",
     "codegen": "npx playwright codegen",
     "install:browsers": "npx playwright install --with-deps"
   },

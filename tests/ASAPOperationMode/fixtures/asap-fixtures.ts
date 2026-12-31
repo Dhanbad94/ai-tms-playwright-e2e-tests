@@ -39,9 +39,11 @@ import { ASAP_RIDER_PREFIX, getBaseUrl } from "./asap-test-data";
  * - routeReset: dashboard housekeeping on load and on a timer (expires stale
  *   dispatches older than EXPIREDIN hours); any visitor's page sends it
  * - jsErrorLog: the app's own JS error reporting (errors still surface as page errors)
+ * - autoAssignWaiting: auto-assign-waiting.js polls it on every Dispatch load (since 2026-12-15)
+ * - asapRecommendation: the driver suggestion chips read it over POST (null while auto-assign is off)
  */
 const BACKGROUND_REQUESTS =
-  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog/;
+  /socket\.io|google|gstatic|NRJS|nr-data|newrelic|\/browser\/|mapUseLogs|getUserMata|checkUpdates|routeReset|jsErrorLog|autoAssignWaiting|asapRecommendation/;
 
 export type AppWrites = {
   /** Forget everything recorded so far (call right before the actions under test). */

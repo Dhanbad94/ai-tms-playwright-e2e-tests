@@ -52,7 +52,7 @@ export class PickmeApi {
     return (await this.get(`web/dashboard/pickmeRequests${query}`)).json();
   }
 
-  async createOptions(): Promise<{ status: boolean; code?: string; data?: { org: string; routes: PickmeCreateRoute[] } }> {
+  async createOptions(): Promise<{ status: boolean; code?: string; data?: { org: string; routes: PickmeCreateRoute[]; /** Operation Settings "Maximum riders per request" (since 2026-12-08). */ max_riders?: number } }> {
     return (await this.get("web/dashboard/pickmeCreateOptions")).json();
   }
 

@@ -160,8 +160,6 @@ test.describe("Pick Me — the operator assigns a driver who is already on a tri
     pickmeDrivers,
     requestsPopup: popup,
   }) => {
-    test.info().annotations.push({ type: "issue", description: "Roadmap card d7c35b87: the assign succeeds and the stop is not added to the trip" });
-    test.fail(true, "Card d7c35b87: runAssign ignores addRunStop's \"The shuttle has already passed this stop.\" and answers Driver assigned");
     const [driver] = pickmeDrivers;
     const run = await startRun(driver);
     await test.step("the driver drives past the on-demand stop (arrives at Noida Sector-15)", async () => {

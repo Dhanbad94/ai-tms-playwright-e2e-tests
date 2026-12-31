@@ -3,12 +3,14 @@ name: Scheduled Tests - Full Suite (Multi-Browser)
 run-name: Full Suite [${{ inputs.environment || 'staging' }}]
 
 # Schedule:
-# - Saturday at 5:00 AM UTC - Comprehensive multi-browser run on staging
+# - For Saturday: Friday 21:07 UTC - Comprehensive multi-browser run on staging.
+#   GitHub starts it 6.5-11 h late, so it lands in India daytime (US night);
+#   india_day_window.sh skips a start outside 09:00-16:59 IST.
 
 on:
   schedule:
-    # Saturday at 5:00 AM UTC
-    - cron: '0 5 * * 6'
+    # For Saturday
+    - cron: '7 21 * * 5'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -47,9 +49,25 @@ jobs:
     name: Verify Secrets
     runs-on: ubuntu-24.04
     outputs:
+      window_ok: ${{ steps.window.outputs.ok }}
       staging_configured: ${{ steps.check.outputs.staging }}
       preprod_configured: ${{ steps.check.outputs.preprod }}
     steps:
+      - name: Check out the time-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      # Scheduled runs only start 09:00-16:59 IST; a skipped run posts nothing to Slack.
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check secrets
         id: check
         run: |
@@ -97,6 +115,9 @@ jobs:
             BASE_URL="https://php-preprod.trackmyshuttle.com"
             CAN_RUN="${{ needs.check-secrets.outputs.preprod_configured }}"
           fi
+
+          # Scheduled run outside India day hours: skip it
+          if [ "${{ needs.check-secrets.outputs.window_ok }}" != "true" ]; then CAN_RUN=false; fi
 
           # Set browser matrix
           if [ "$BROWSERS" == "all" ]; then
@@ -194,6 +215,11 @@ jobs:
           ENV: ${{ needs.setup.outputs.environment }}
           REPORT_TITLE: TMS Operator
 
+      # Per-area counts for the Slack report (counts only, nothing from the tests' output).
+      - name: Per-area counts for Slack
+        if: always()
+        run: python3 helpers/parse-stats.py > report-areas.txt
+
       # Raw Playwright reports, traces and failure snapshots are NOT published or uploaded:
       # they capture typed form values, so they exposed the test accounts' passwords on the
       # public Pages site (2026-11-28). Only the custom dashboard and summaries are kept.
@@ -205,6 +231,7 @@ jobs:
           path: |
             dashboard-report.html
             report-summary.json
+            report-areas.txt
           retention-days: 30
 
   # Summary job
@@ -286,6 +313,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -307,28 +336,21 @@ jobs:
             echo "url=$RUN_URL" >> "$GITHUB_OUTPUT"
           fi
 
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area. Counts come from the
+      # chromium job's report-summary.json and report-areas.txt; with neither, the post says failed (N/A counts).
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TITLE: Full Suite (${{ needs.setup.outputs.environment }})
+          ENVIRONMENT: ${{ needs.setup.outputs.environment }}
+          TEST_TYPE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
+          RESULT: ${{ needs.full-suite-tests.result }}
+          SUMMARY_FILE: report-summary.json
+          AREAS_FILE: report-areas.txt
           REPORT_URL: ${{ steps.report-url.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          REPORT_TITLE: TMS Operator
-          ENV: ${{ needs.setup.outputs.environment }}
-        run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "SLACK_WEBHOOK_URL not set — skipping Slack notification."
-            exit 0
-          fi
-          if [ -f report-summary.json ]; then
-            npx tsx helpers/notify-slack.ts
-          else
-            echo "report-summary.json missing — sending minimal fallback."
-            RESULT="${{ needs.full-suite-tests.result }}"
-            [ "$RESULT" == "success" ] && EMOJI="✅" && TEXT="Full Suite Tests Passed" || EMOJI="❌" && TEXT="Full Suite Tests Failed"
-            curl -X POST -H 'Content-type: application/json' \
-              --data "{\"text\":\"$EMOJI $TEXT — <${RUN_URL}|View Report Results>\"}" \
-              "$SLACK_WEBHOOK_URL"
-          fi
+        run: python3 helpers/slack-notify.py
         continue-on-error: true
 
   # Skip notification

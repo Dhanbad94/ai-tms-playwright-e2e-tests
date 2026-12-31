@@ -37,9 +37,11 @@ test.describe("Pick Me — the operator follows a request through the trip @fr-p
     pickmeDrivers,
     pickmeLive,
     requestsPopup: popup,
+    frDashboardPage,
   }) => {
     const [driver] = pickmeDrivers;
-    await driver.holdShuttle();
+    // A shuttle on the request's route: another route's shuttle makes ASSIGN ask to change its route.
+    await driver.holdShuttle(await frDashboardPage.shuttleVinsOnRoute(pickmeLive.route.id));
     const uid = await seedRequest("QA PM Trip");
     const card = await popup.openAndFind(uid);
     const notificationId = String(await card.getAttribute("data-notification-id"));
@@ -89,9 +91,11 @@ test.describe("Pick Me — the operator follows a request through the trip @fr-p
     pickmeDrivers,
     pickmeLive,
     requestsPopup: popup,
+    frDashboardPage,
   }) => {
     const [driver] = pickmeDrivers;
-    await driver.holdShuttle();
+    // A shuttle on the request's route: another route's shuttle makes ASSIGN ask to change its route.
+    await driver.holdShuttle(await frDashboardPage.shuttleVinsOnRoute(pickmeLive.route.id));
     const uid = await seedRequest("QA PM NoShow");
     const card = await popup.openAndFind(uid);
     const notificationId = String(await card.getAttribute("data-notification-id"));

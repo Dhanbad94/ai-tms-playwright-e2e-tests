@@ -238,6 +238,13 @@ export class PickmeDriverApi {
     };
   }
 
+  /** The service date the driver server gave the open run (operation.service_date from /resume-trip). */
+  async runServiceDate(): Promise<string> {
+    const resumed = await this.call("post", "resume-trip", {});
+    if (resumed.code !== 200) throw new Error(`resume-trip refused: ${resumed.message}`);
+    return String((resumed.response.operation as { service_date?: string } | undefined)?.service_date ?? "");
+  }
+
   /** Arrive at and leave every stop before `stopId`, then arrive at it. */
   async driveTo(run: StartedRun, stopId: number): Promise<void> {
     await this.drive(run, stopId, false);
@@ -264,6 +271,11 @@ export class PickmeDriverApi {
       if (stop.stop_id === stopId) return;
     }
     throw new Error(`Stop ${stopId} is not on the run`);
+  }
+
+  /** One run-stop-progress event ("arrived" / "departed") for a stop, answered as is (for refusal checks). */
+  stopProgress(operationId: string, stopId: number, occurrence: number, event: "arrived" | "departed"): Promise<PickmeDriverAnswer> {
+    return this.call("post", "run-stop-progress", { operation_id: operationId, stop_id: stopId, occurrence, event });
   }
 
   markPickup(uid: string, status: (typeof PICKUP_STATUS)[keyof typeof PICKUP_STATUS]): Promise<PickmeDriverAnswer> {
@@ -294,10 +306,14 @@ export class PickmeDriverApi {
     return Number((await this.call("get", "trip-details")).response.shuttle_id ?? 0);
   }
 
-  /** Pick the org's first free shuttle (the driver app's "select shuttle"). Returns its name. */
-  async holdShuttle(): Promise<string> {
+  /**
+   * Pick a free shuttle (the driver app's "select shuttle"): the first free one
+   * whose VIN is in `prefer`, else the org's first free one. Returns its name.
+   */
+  async holdShuttle(prefer: string[] = []): Promise<string> {
     const shuttles = (await this.call("get", "shuttle-list")).response.shuttles as { name: string; vin: string; assigned: boolean }[] | undefined;
-    const shuttle = (shuttles ?? []).find((s) => !s.assigned);
+    const free = (shuttles ?? []).filter((s) => !s.assigned);
+    const shuttle = free.find((s) => prefer.includes(s.vin)) ?? free[0];
     if (!shuttle) throw new Error(`No free shuttle for ${this.account.label}`);
     const picked = await this.call("post", "pick-shuttle", { shuttle_update: shuttle.vin, previous_driver: 0 });
     if (picked.code !== 200) throw new Error(`pick-shuttle refused for ${this.account.label}: ${picked.message}`);

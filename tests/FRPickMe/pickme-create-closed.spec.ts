@@ -49,9 +49,9 @@ test.describe("Pick Me — the operator cannot create a request while the route 
       await frDashboardPage.goto(getBaseUrl());
       await form.open();
       await form.chooseRoute(pickmeLive.route.id);
-      await form.stopSelect.selectOption(String(pickmeLive.onDemandStop.id));
+      await form.chooseStop(pickmeLive.onDemandStop.id);
       await form.nameInput.fill(NAME);
-      await form.ridersSelect.selectOption("1");
+      await form.chooseRiders(1);
       await form.setPhoneCountry("in");
       await form.phoneInput.fill(pickmeLive.riderPhone.number);
       expect(await form.phoneDialCode(), "the phone field is on +91 (team test phone)").toBe(pickmeLive.riderPhone.countryCode.replace("+", ""));

@@ -144,7 +144,7 @@ test.describe("Pick Me: Create & Assign from a shuttle card (writes, staging onl
       await expect(form.routeSelect).toHaveValue(String(routeId));
     });
     await test.step("submitting empty shows the rider message and sends nothing", async () => {
-      await form.stopSelect.selectOption(String(route!.stops[0].stop_id));
+      await form.chooseStop(route!.stops[0].stop_id);
       await form.dispatchButton.click();
       await expect(form.riderError).toHaveText("Please enter rider information");
     });
@@ -205,7 +205,7 @@ test.describe("Pick Me: Create & Assign from a shuttle card (writes, staging onl
 
     await item.click();
     await expect(form.dispatchButton).toHaveText("Create & Assign");
-    await form.stopSelect.selectOption(String(stop.stop_id));
+    await form.chooseStop(stop.stop_id);
     await form.nameInput.fill(NAME);
     // The form needs a valid phone; the create is intercepted above, so nothing is sent
     await form.setPhoneCountry("in");

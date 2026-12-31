@@ -1,15 +1,17 @@
 name: Scheduled Tests - Staging
 
 # Schedule:
-# - Daily smoke tests Mon-Fri at 6:00 AM UTC
-# - Regression tests Tue, Thu at 8:00 AM UTC
+# - Smoke for Mon-Fri: Sun-Thu 21:32 UTC
+# - Regression for Tue, Thu: Mon, Wed 22:27 UTC
+# GitHub starts these 6.5-11 h late, so they land in India daytime (US night);
+# india_day_window.sh skips a start outside 09:00-16:59 IST.
 
 on:
   schedule:
-    # Daily smoke tests Monday-Friday at 6:00 AM UTC
-    - cron: '0 6 * * 1-5'
-    # Regression tests Tuesday and Thursday at 8:00 AM UTC
-    - cron: '0 8 * * 2,4'
+    # Smoke for Monday-Friday
+    - cron: '32 21 * * 0-4'
+    # Regression for Tuesday and Thursday
+    - cron: '27 22 * * 1,3'
 
   # Allow manual trigger
   workflow_dispatch:
@@ -45,8 +47,24 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       secrets_configured: ${{ steps.check.outputs.configured }}
+      window_ok: ${{ steps.window.outputs.ok }}
       slack_configured: ${{ steps.check.outputs.slack }}
     steps:
+      - name: Check out the time-window script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      # Scheduled runs only start 09:00-16:59 IST; a skipped run posts nothing to Slack.
+      - name: Check India day hours (scheduled runs)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check if staging secrets exist
         id: check
         run: |
@@ -68,13 +86,14 @@ jobs:
     name: Staging ${{ github.event.inputs.test_type || 'Scheduled' }} Tests
     runs-on: ubuntu-24.04
     needs: check-secrets
-    if: needs.check-secrets.outputs.secrets_configured == 'true'
+    if: needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true'
     # +90 min: the queue wait (wait_for_env_turn.sh) counts toward this limit.
     timeout-minutes: 150
     permissions:
       contents: write        # push the dashboard to the gh-pages branch
       actions: read          # wait_for_env_turn.sh lists workflow runs
     outputs:
+      window_ok: ${{ steps.window.outputs.ok }}
       test_type: ${{ steps.test-config.outputs.test_type }}
       test_suite: ${{ steps.test-config.outputs.test_suite }}
       test_result: ${{ steps.test-result.outputs.result }}
@@ -87,6 +106,7 @@ jobs:
       pass_rate: ${{ steps.test-result.outputs.passRate }}
       duration: ${{ steps.test-result.outputs.duration }}
       report_url: ${{ steps.report-url.outputs.url }}
+      areas: ${{ steps.areas.outputs.areas }}
 
     steps:
       - name: Checkout repository
@@ -121,11 +141,9 @@ jobs:
             TEST_TYPE="${{ github.event.inputs.test_type }}"
             TEST_SUITE="${{ github.event.inputs.test_suite }}"
           else
-            # Determine based on cron schedule
-            HOUR=$(date -u +%H)
-            DAY=$(date -u +%u)
-
-            if [ "$HOUR" == "08" ] && ([ "$DAY" == "2" ] || [ "$DAY" == "4" ]); then
+            # Determine by WHICH cron fired, not the clock: GitHub starts scheduled
+            # runs hours late here, so a clock check turned regression runs into smoke.
+            if [ "${{ github.event.schedule }}" == "27 22 * * 1,3" ]; then
               TEST_TYPE="regression"
             else
               TEST_TYPE="smoke"
@@ -145,7 +163,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait_for_env_turn.sh staging 90
 
+      - name: Check India day hours again (the queue wait can take 90 min)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || bash .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Playwright tests
+        if: steps.window.outputs.ok == 'true'
         id: run-tests
         run: |
           TEST_TYPE="${{ steps.test-config.outputs.test_type }}"
@@ -188,6 +216,12 @@ jobs:
         if: always()
         run: npx tsx helpers/generate-report.ts || true
 
+      # Per-area passed / failed / flaky for the Slack report (as the rider repo's ASAP vs Future Booking split).
+      - name: Per-area counts for Slack
+        id: areas
+        if: always()
+        run: python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
+
       - name: Parse test results
         id: test-result
         if: always()
@@ -225,6 +259,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -264,126 +300,31 @@ jobs:
     name: Send Notification
     runs-on: ubuntu-24.04
     needs: [check-secrets, staging-tests]
-    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true'
+    if: always() && needs.check-secrets.outputs.secrets_configured == 'true' && needs.check-secrets.outputs.slack_configured == 'true' && needs.check-secrets.outputs.window_ok == 'true' && needs.staging-tests.outputs.window_ok != 'false'
     steps:
+      - name: Check out the report script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: helpers
+
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area.
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          # Determine status and emoji
-          RESULT="${{ needs.staging-tests.result }}"
-          # CTA target: the rendered per-run dashboard, else the CI run.
-          REPORT_URL="${{ needs.staging-tests.outputs.report_url }}"
-          [ -z "$REPORT_URL" ] && REPORT_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          TEST_TYPE="${{ needs.staging-tests.outputs.test_type }}"
-          TEST_SUITE="${{ needs.staging-tests.outputs.test_suite }}"
-          TOTAL="${{ needs.staging-tests.outputs.total_tests }}"
-          PASSED="${{ needs.staging-tests.outputs.passed_tests }}"
-          FAILED="${{ needs.staging-tests.outputs.failed_tests }}"
-          SKIPPED="${{ needs.staging-tests.outputs.skipped_tests }}"
-          ON_RETRY="${{ needs.staging-tests.outputs.passed_on_retry }}"
-          RETRIED="${{ needs.staging-tests.outputs.retried_tests }}"
-          PASS_RATE="${{ needs.staging-tests.outputs.pass_rate }}"
-          DURATION="${{ needs.staging-tests.outputs.duration }}"
-
-          if [ "$RESULT" == "success" ]; then
-            EMOJI="✅"
-            COLOR="#36a64f"
-            STATUS="Passed"
-            HEADER="Staging Tests Passed"
-          else
-            EMOJI="❌"
-            COLOR="#dc3545"
-            STATUS="Failed"
-            HEADER="Staging Tests Failed"
-          fi
-
-          # Build the message
-          curl -X POST -H 'Content-type: application/json' \
-            --data "{
-              \"attachments\": [
-                {
-                  \"color\": \"$COLOR\",
-                  \"blocks\": [
-                    {
-                      \"type\": \"header\",
-                      \"text\": {
-                        \"type\": \"plain_text\",
-                        \"text\": \"$EMOJI $HEADER\",
-                        \"emoji\": true
-                      }
-                    },
-                    {
-                      \"type\": \"section\",
-                      \"fields\": [
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Environment:*\nStaging\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Test Type:*\n${TEST_TYPE}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Total Tests:*\n${TOTAL}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Pass Rate:*\n${PASS_RATE}%\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Passed:*\n${PASSED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Failed:*\n${FAILED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Skipped:*\n${SKIPPED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Passed on Retry:*\n${ON_RETRY}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Retried:*\n${RETRIED}\"
-                        },
-                        {
-                          \"type\": \"mrkdwn\",
-                          \"text\": \"*Duration:*\n${DURATION}\"
-                        }
-                      ]
-                    },
-                    {
-                      \"type\": \"section\",
-                      \"text\": {
-                        \"type\": \"mrkdwn\",
-                        \"text\": \"*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref_name }}\"
-                      }
-                    },
-                    {
-                      \"type\": \"actions\",
-                      \"elements\": [
-                        {
-                          \"type\": \"button\",
-                          \"text\": {
-                            \"type\": \"plain_text\",
-                            \"text\": \"View Report Results\",
-                            \"emoji\": true
-                          },
-                          \"url\": \"$REPORT_URL\"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }" \
-            $SLACK_WEBHOOK_URL
+          TITLE: Staging
+          ENVIRONMENT: Staging
+          TEST_TYPE: ${{ needs.staging-tests.outputs.test_type }}
+          RESULT: ${{ needs.staging-tests.result }}
+          TOTAL: ${{ needs.staging-tests.outputs.total_tests }}
+          PASSED: ${{ needs.staging-tests.outputs.passed_tests }}
+          FAILED: ${{ needs.staging-tests.outputs.failed_tests }}
+          FLAKY: ${{ needs.staging-tests.outputs.passed_on_retry }}
+          DURATION: ${{ needs.staging-tests.outputs.duration }}
+          AREAS: ${{ needs.staging-tests.outputs.areas }}
+          REPORT_URL: ${{ needs.staging-tests.outputs.report_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 helpers/slack-notify.py
         continue-on-error: true
 
   # Skip notification when secrets not configured

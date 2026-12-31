@@ -29,8 +29,9 @@ import { envName, getBaseUrl, hasPickmeCredentials, PickmeRole } from "./pickme-
  * - `requireFrPickme` (auto): skips every test when the Pick Me credentials
  *   aren't set for this environment or the org isn't Fixed Route, and skips a
  *   `pickmeRequired` test when Pick Me is off or the org is a legacy org. If the
- *   mode could not be read at all (page error, timeout, missing flags) the test
- *   FAILS instead: a broken page must not turn the folder into silent skips.
+ *   mode could not be read at all (page error, timeout, missing flags) on two
+ *   attempts, the test FAILS instead: a broken page must not turn the folder
+ *   into silent skips.
  *   Same design as the ASAP guard (tests/ASAPOperationMode/fixtures).
  */
 
@@ -161,6 +162,9 @@ type PickmeWorkerFixtures = {
   frPickmeOrg: FrPickmeOrg;
 };
 
+/** How many times the FR / Pick Me guard tries to read the org's mode before failing the tests. */
+const GUARD_ATTEMPTS = 2;
+
 export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
   pickmeRole: ["manager", { option: true }],
   pickmeRequired: [true, { option: true }],
@@ -262,28 +266,37 @@ export const test = base.extend<PickmeTestFixtures, PickmeWorkerFixtures>({
         await use(result);
         return;
       }
-      let context;
-      try {
-        context = await browser.newContext({ storageState: await ensurePickmeAuth(browser, "manager"), ignoreHTTPSErrors: true });
-        const page = await context.newPage();
-        const settings = new FrOperationSettingsPage(page);
-        await settings.goto(getBaseUrl());
-        result.isFixedRoute = (await settings.readState()).isFixedRoute;
-        if (result.isFixedRoute) {
-          const dashboard = new FrDashboardPage(page);
-          await dashboard.goto(getBaseUrl());
-          const config = await dashboard.readPickmeConfig();
-          result.pickmeOn = config.pickmeOn;
-          result.legacy = config.legacy;
+      // Staging's /setting sometimes takes longer than one 45 s wait (seen 2026-12-07: the evening
+      // expiry run failed twice before its test). A second attempt on a fresh context, so one slow
+      // load doesn't fail the whole worker; an error on both attempts still fails the tests.
+      const errors: string[] = [];
+      for (let attempt = 1; attempt <= GUARD_ATTEMPTS; attempt++) {
+        let context;
+        try {
+          context = await browser.newContext({ storageState: await ensurePickmeAuth(browser, "manager"), ignoreHTTPSErrors: true });
+          const page = await context.newPage();
+          const settings = new FrOperationSettingsPage(page);
+          await settings.goto(getBaseUrl());
+          result.isFixedRoute = (await settings.readState()).isFixedRoute;
+          if (result.isFixedRoute) {
+            const dashboard = new FrDashboardPage(page);
+            await dashboard.goto(getBaseUrl());
+            const config = await dashboard.readPickmeConfig();
+            result.pickmeOn = config.pickmeOn;
+            result.legacy = config.legacy;
+          }
+          break;
+        } catch (error) {
+          errors.push(`attempt ${attempt}: ${(error as Error).message.split("\n")[0]}`);
+        } finally {
+          await context?.close();
         }
-      } catch (error) {
-        result.error = (error as Error).message.split("\n")[0];
-      } finally {
-        await context?.close();
       }
+      if (errors.length === GUARD_ATTEMPTS) result.error = errors.join("; ");
       await use(result);
     },
-    { scope: "worker", timeout: 240_000 },
+    // Two attempts of up to ~4 min each (Settings, then the dashboard).
+    { scope: "worker", timeout: GUARD_ATTEMPTS * 240_000 },
   ],
 
   requireFrPickme: [

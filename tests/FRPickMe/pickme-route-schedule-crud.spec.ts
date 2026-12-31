@@ -1,6 +1,7 @@
 import type { TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures/pickme-fixtures";
 import { TIMEOUTS } from "../../constants";
+import { pickFromList } from "../../pages/FRPickMe/fr-pickme-create.page";
 import {
   envName,
   getBaseUrl,
@@ -251,10 +252,10 @@ test.describe("Route Schedule: temporary schedules, edits and availability (writ
     await dashboard.goto(baseUrl);
     await dashboard.openCreatePanel();
     const checked = dashboard.page.waitForResponse((r) => r.url().includes("/web/dashboard/pickmeAvailability"), { timeout: TIMEOUTS.NAVIGATION });
-    await dashboard.createRouteSelect.selectOption(String(TEMP));
+    await pickFromList(dashboard.createRoutePicker, dashboard.createRouteSelect, String(TEMP));
     const api = ((await (await checked).json())?.data ?? {}) as { open?: boolean; message?: string };
     expect(api, "the panel's own availability call").toMatchObject(expected);
-    await expect(dashboard.createStopSelect).toBeEnabled();
+    await expect(dashboard.createStopPicker).toBeEnabled();
     await expect(dashboard.createStopError, "under the stop field").toHaveText(expected.message);
     await dashboard.createCloseButton.click();
     await expect(dashboard.createPanel).toBeHidden();

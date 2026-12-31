@@ -37,7 +37,8 @@ export type ListBoard = "list" | "time" | "stops";
 export type ListGroup = "none" | "driver" | "stop";
 export type ListDate = "today" | "yesterday" | "week" | "custom";
 export type ExportFormat = "csv" | "xlsx" | "pdf";
-export type ExportScope = "filtered" | "all" | "selected";
+/** "Selected rows only" was removed on 2026-12-15. */
+export type ExportScope = "filtered" | "all";
 export type ExportColumn = "time" | "rider" | "room" | "route" | "flight" | "driver" | "status" | "phone";
 
 /** Requests the List view reads with a POST; none of them changes data. */
@@ -93,6 +94,8 @@ export class AsapListViewPage {
   readonly groupButton: Locator;
   readonly groupRows: Locator;
 
+  /** The date chips (#olDates); hidden for ASAP orgs, whose lists are the last EXPIREDIN hours. */
+  readonly dateChips: Locator;
   readonly dateLabel: Locator;
   readonly datePop: Locator;
   readonly board: Locator;
@@ -131,6 +134,7 @@ export class AsapListViewPage {
     this.groupButton = page.locator("#olGroupBtn");
     this.groupRows = this.root.locator("tr.ol-group-row").filter({ visible: true });
 
+    this.dateChips = page.locator("#olDates");
     this.dateLabel = page.locator("#olDateLabel");
     this.datePop = page.locator("#olDatePop");
     this.board = page.locator("#olBoard");

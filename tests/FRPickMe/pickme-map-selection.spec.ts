@@ -11,11 +11,12 @@ import { FrPickmeMap } from "../../pages/FRPickMe/fr-pickme-map.page";
  * unscheduled route 2500, each cancelled by its rider afterwards. Nothing is
  * assigned by the operator: every pickme-action call is aborted.
  *
- * - PM-MAP-004 (no driver API): the request card's "View all drivers (N)"
- *   turns the card into the full list. Picking a driver marks its row
- *   (CANCEL / ASSIGN); ‹ back returns to the request with that driver still
- *   chosen; CANCEL, ✕ and Esc close the list. As built there is no "Exit
- *   Selection" control (the plan's wording is older than the panel).
+ * - PM-MAP-004 (no driver API): the request card shows the first three
+ *   drivers; "View all drivers (N)" (above three) opens the rest under them in
+ *   the same card and turns into "Show fewer" (TMSLive 27fe4c630e, 2026-12-08;
+ *   before, the card turned into a separate "All drivers" panel). Picking a
+ *   driver marks its row and names them on ASSIGN; Show fewer keeps the pick
+ *   (it takes the third place); ✕ and Esc close the card.
  * - PM-MAP-005 (driver API: driver 1 holds a shuttle, no trip): choosing
  *   that driver draws the blue selection ring on its shuttle and a preview
  *   label with the shuttle's name; choosing a driver without a shuttle takes
@@ -97,7 +98,7 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
     }
   });
 
-  test("PM-MAP-004: View all drivers: the list opens in the card, a pick is kept through ‹ back, and CANCEL / ✕ / Esc close it; nothing is assigned @regression", async ({
+  test("PM-MAP-004: View all drivers opens the rest of the list in the card; a pick is kept through Show fewer; ✕ and Esc close it; nothing is assigned @regression", async ({
     page,
     playwright,
     frDashboardPage,
@@ -109,60 +110,59 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
     await frDashboardPage.goto(baseUrl);
     await openOurRequest(page, map, stop.name, name);
 
-    const panelRows = map.card.locator(".pm-panel-row");
+    // Since TMSLive 27fe4c630e (2026-12-08) "View all drivers (N)" opens the rest of the list under the first
+    // three, in the same request card (shown only above three drivers); the separate "All drivers" panel is gone.
+    const cands = map.card.locator(".pm-cand");
+    const seeAll = map.card.locator(".pm-see-all");
     let chosen = "";
-    await test.step("\"View all drivers (N)\" turns the card into the list: title \"All drivers (N)\", N rows, the request on top", async () => {
-      const link = map.card.locator(".pm-see-all");
-      const n = Number(((await link.textContent()) ?? "").replace(/\D/g, ""));
-      expect(n, "drivers offered").toBeGreaterThan(0);
-      await link.click();
-      await expect(map.card).toHaveAttribute("data-kind", "drivers");
-      await expect(map.card.locator(".pm-panel-title")).toHaveText(`All drivers (${n})`);
-      await expect(panelRows).toHaveCount(n);
-      await expect(map.card.locator(".pm-panel-req")).toContainText(name);
-      await expect(map.card.locator(".pm-hint")).toHaveText("Ranked by the driver app. You can also click a shuttle on the map.");
-      await expect(page.locator(".pm-banner")).toBeHidden();
+    let n = 0;
+    await test.step("\"View all drivers (N)\" opens every driver in the card: still the request card, N rows, the link turns to Show fewer", async () => {
+      await expect(cands.first()).toBeVisible({ timeout: TIMEOUTS.ACTION });
+      test.skip((await seeAll.count()) === 0, `Only ${await cands.count()} drivers: "View all drivers" shows above three`);
+      n = Number(((await seeAll.textContent()) ?? "").replace(/\D/g, ""));
+      expect(n, "more than three drivers offered").toBeGreaterThan(3);
+      await expect(cands).toHaveCount(3);
+      await seeAll.click();
+      await expect(map.card).toHaveAttribute("data-kind", "request");
+      await expect(cands).toHaveCount(n, { timeout: TIMEOUTS.ACTION });
+      await expect(map.card.locator(".pm-card-body")).toHaveClass(/pm-body-more/);
+      await expect(seeAll).toHaveText(/^Show fewer/);
+      await expect(map.card).toContainText(name);
     });
 
-    await test.step("picking a driver marks only that row and offers CANCEL / ASSIGN on it", async () => {
-      const row = panelRows.last();
+    await test.step("picking the last driver marks only that row and names them on ASSIGN", async () => {
+      const row = cands.last();
       chosen = String(await row.getAttribute("data-driver"));
       await row.click();
-      await expect(map.card.locator(`.pm-panel-row[data-driver="${chosen}"]`)).toHaveClass(/pm-panel-row-on/);
-      await expect(map.card.locator(".pm-panel-row-on")).toHaveCount(1);
-      await expect(map.card.locator(".pm-panel-row-on .pm-cancel")).toHaveText("CANCEL");
-      await expect(map.card.locator(".pm-panel-row-on .pm-assign")).toHaveText("ASSIGN");
-    });
-
-    await test.step("‹ back returns to the request with that driver still chosen", async () => {
-      await map.card.locator(".pm-back").click();
-      await expect(map.card).toHaveAttribute("data-kind", "request");
-      const top = map.card.locator(`.pm-cand[data-driver="${chosen}"]`);
-      if (await top.count()) await expect(top).toHaveClass(/pm-cand-on/);
+      await expect(map.card.locator(`.pm-cand[data-driver="${chosen}"]`)).toHaveClass(/pm-cand-on/);
+      await expect(map.card.locator(".pm-cand-on")).toHaveCount(1);
       await expect(map.card.locator(".pm-assign")).toHaveText(/^ASSIGN \S+/);
-      await map.card.locator(".pm-see-all").click();
-      await expect(map.card.locator(`.pm-panel-row[data-driver="${chosen}"]`), "still chosen in the list").toHaveClass(/pm-panel-row-on/);
+      await expect(map.card.locator(".pm-assign")).toBeEnabled();
+      await expect(map.card.locator(".pm-dismiss")).toHaveText("REJECT");
     });
 
-    await test.step("CANCEL on the chosen row returns to the request", async () => {
-      await map.card.locator(".pm-panel-row-on .pm-cancel").click();
-      await expect(map.card).toHaveAttribute("data-kind", "request");
+    await test.step("Show fewer keeps the pick: three rows, the chosen driver among them; View all again, still chosen", async () => {
+      await seeAll.click();
+      await expect(cands).toHaveCount(3);
+      await expect(map.card.locator(`.pm-cand[data-driver="${chosen}"]`), "the chosen driver takes the third place").toHaveClass(/pm-cand-on/);
+      await expect(map.card.locator(".pm-assign")).toHaveText(/^ASSIGN \S+/);
+      await seeAll.click();
+      await expect(cands).toHaveCount(n, { timeout: TIMEOUTS.ACTION });
+      await expect(map.card.locator(`.pm-cand[data-driver="${chosen}"]`), "still chosen in the full list").toHaveClass(/pm-cand-on/);
     });
 
-    await test.step("✕ closes the list and the card", async () => {
-      await map.card.locator(".pm-see-all").click();
-      await expect(map.card).toHaveAttribute("data-kind", "drivers");
-      await map.card.locator(".pm-x").click();
+    await test.step("✕ closes the card", async () => {
+      await map.card.locator(".pm-x").first().click();
       await expect(map.card).toBeHidden();
     });
 
-    await test.step("Esc closes the list and the card", async () => {
+    await test.step("Esc closes the card with the full list open", async () => {
       await openOurRequest(page, map, stop.name, name);
-      await map.card.locator(".pm-see-all").click();
-      await expect(map.card).toHaveAttribute("data-kind", "drivers");
+      await seeAll.click();
+      await expect(cands).toHaveCount(n, { timeout: TIMEOUTS.ACTION });
       // Keyboard focus in the card, as after the operator's last click there. A Google info window the
       // dashboard opens for a live shuttle takes focus and keeps Esc to itself.
-      await map.card.locator(".pm-panel-title").click();
+      await map.card.locator(".pm-card-title").first().click();
       await page.keyboard.press("Escape");
       await expect(map.card).toBeHidden();
     });
@@ -204,8 +204,8 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       console.log(`PM-MAP-005 not checked: ${note}`);
     } else {
       await openOurRequest(page, map, stop.name, name);
-      await map.card.locator(".pm-see-all").click();
-      const mine = map.card.locator(".pm-panel-row").filter({ hasText: driver.account.name });
+      if (await map.card.locator(".pm-see-all").count()) await map.card.locator(".pm-see-all").click();
+      const mine = map.card.locator(".pm-cand").filter({ hasText: driver.account.name });
       await expect(mine).toHaveCount(1);
 
       await test.step(`MAP-005: choosing ${driver.account.name} rings ${shuttle} on the map and labels it; no Pick Me line (no trip)`, async () => {
@@ -228,7 +228,7 @@ test.describe("Pick Me map: choosing a driver (writes, staging only) @fr-pickme 
       });
 
       await test.step("MAP-005: choosing a driver without a shuttle takes the ring away", async () => {
-        const other = map.card.locator(".pm-panel-row").filter({ hasNotText: driver.account.name }).filter({ hasText: "No shuttle" }).first();
+        const other = map.card.locator(".pm-cand").filter({ hasNotText: driver.account.name }).filter({ hasText: "No shuttle" }).first();
         if (await other.count()) {
           await other.click();
           await expect.poll(async () => (await map.rings()).length, { timeout: TIMEOUTS.ACTION }).toBe(0);

@@ -107,6 +107,7 @@ jobs:
       duration: ${{ steps.parse-results.outputs.duration }}
       environment: ${{ steps.env.outputs.environment }}
       report_url: ${{ steps.report-url.outputs.url }}
+      areas: ${{ steps.areas.outputs.areas }}
     steps:
       - uses: actions/checkout@v4
       
@@ -177,6 +178,12 @@ jobs:
           ENV: ${{ steps.env.outputs.environment }}
           REPORT_TITLE: TMS Operator
 
+      # Per-area passed / failed / flaky for the Slack report (as the rider repo's ASAP vs Future Booking split).
+      - name: Per-area counts for Slack
+        id: areas
+        if: always()
+        run: python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
+
       - name: Parse report summary
         id: parse-results
         if: always()
@@ -216,6 +223,8 @@ jobs:
 
       - name: Publish report to GitHub Pages
         id: pages
+        # A push race on the shared gh-pages branch must not fail the run: the report is a side artifact.
+        continue-on-error: true
         if: always() && steps.stage.outputs.staged == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -278,62 +287,27 @@ jobs:
     needs: [select, test]
     if: always() && needs.select.outputs.run == 'true'
     steps:
+      - name: Check out the report script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: helpers
+
+      # The rider repo's report design (helpers/slack-notify.py): passed / failed from the failed count, not the job
+      # result; the Pages link is polled and falls back to the run page; one line per area.
       - name: Send Slack notification
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "Slack webhook not configured, skipping notification"
-            exit 0
-          fi
-
-          RESULT="${{ needs.test.result }}"
-          ENV="${{ needs.test.outputs.environment }}"
-          TEST_TYPE="${{ github.event.inputs.test_type || 'all' }}"
-          TOTAL="${{ needs.test.outputs.total_tests }}"
-          PASSED="${{ needs.test.outputs.passed_tests }}"
-          FAILED="${{ needs.test.outputs.failed_tests }}"
-          SKIPPED="${{ needs.test.outputs.skipped_tests }}"
-          ON_RETRY="${{ needs.test.outputs.passed_on_retry }}"
-          RETRIED="${{ needs.test.outputs.retried_tests }}"
-          PASS_RATE="${{ needs.test.outputs.pass_rate }}"
-          DURATION="${{ needs.test.outputs.duration }}"
-          REPORT_URL="${{ needs.test.outputs.report_url }}"
-          # Fallback so the CTA is always present even if report_url didn't resolve.
-          [ -z "$REPORT_URL" ] && REPORT_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
-          if [ "$RESULT" == "success" ]; then
-            EMOJI="✅"; COLOR="#36a64f"; HEADER="TMS Operator — Tests Passed"
-          else
-            EMOJI="❌"; COLOR="#dc3545"; HEADER="TMS Operator — Tests Failed"
-          fi
-
-          curl -s -X POST "$SLACK_WEBHOOK_URL" \
-            -H 'Content-type: application/json' \
-            --data "{
-              \"attachments\": [{
-                \"color\": \"$COLOR\",
-                \"blocks\": [
-                  {\"type\":\"header\",\"text\":{\"type\":\"plain_text\",\"text\":\"$EMOJI $HEADER\",\"emoji\":true}},
-                  {\"type\":\"section\",\"fields\":[
-                    {\"type\":\"mrkdwn\",\"text\":\"*Environment:*\n$ENV\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Test Type:*\n$TEST_TYPE\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Total:*\n$TOTAL\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Pass Rate:*\n${PASS_RATE}%\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Passed:*\n$PASSED\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Failed:*\n$FAILED\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Skipped:*\n$SKIPPED\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Passed on Retry:*\n$ON_RETRY\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Retried:*\n$RETRIED\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Duration:*\n$DURATION\"}
-                  ]},
-                  {\"type\":\"section\",\"text\":{\"type\":\"mrkdwn\",\"text\":\"*Branch:* ${{ github.ref_name }}\"}},
-                  {\"type\":\"actions\",\"elements\":[{
-                    \"type\":\"button\",
-                    \"text\":{\"type\":\"plain_text\",\"text\":\"View Report Results\",\"emoji\":true},
-                    \"url\":\"$REPORT_URL\"
-                  }]}
-                ]
-              }]
-            }"
+          TITLE: Operator (${{ needs.test.outputs.environment }})
+          ENVIRONMENT: ${{ needs.test.outputs.environment }}
+          TEST_TYPE: ${{ github.event.inputs.test_type || 'all' }}
+          RESULT: ${{ needs.test.result }}
+          TOTAL: ${{ needs.test.outputs.total_tests }}
+          PASSED: ${{ needs.test.outputs.passed_tests }}
+          FAILED: ${{ needs.test.outputs.failed_tests }}
+          FLAKY: ${{ needs.test.outputs.passed_on_retry }}
+          DURATION: ${{ needs.test.outputs.duration }}
+          AREAS: ${{ needs.test.outputs.areas }}
+          REPORT_URL: ${{ needs.test.outputs.report_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 helpers/slack-notify.py
         continue-on-error: true

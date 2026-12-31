@@ -9,9 +9,12 @@ import { TIMEOUTS } from "../../constants";
  *   request uid (`data-uid`), its numeric id (`data-notification-id`) and its
  *   status (`data-status`: pending, accepted...).
  * - Assign opens an inline "Assign Driver" panel under the card, filled from
- *   the driver server's pickme-drivers (ranked). Each row is a radio; a row a
- *   driver cannot take (`data-assignable="0"`, e.g. "NO SHUTTLE") shows a
- *   "Driver warning" toast when picked and asks a window.confirm() on assign.
+ *   the driver server's pickme-drivers (ranked). Each row is a radio. ASSIGN
+ *   stays disabled until a driver is picked. For a driver who isn't ready
+ *   (`data-assignable="0"`, e.g. "NO SHUTTLE") ASSIGN first asks in the page's
+ *   own dialog (title by reason, e.g. "Assign without a shuttle?"; "Choose
+ *   another" / "Assign anyway"). Since TMSLive 27fe4c630e (2026-12-08) there is
+ *   no "Driver warning" toast on picking and no window.confirm().
  *   ASSIGN <FIRST NAME> posts pickme-action {action: 'assign'} to the driver
  *   server, then "Driver Assigned" toasts.
  * - The card's ⋯ menu holds "Dismiss Request" (reject). It asks the page's
@@ -36,6 +39,11 @@ export class FrPickmeRequestsPopup {
   readonly toastTitle: Locator;
   readonly toastMessage: Locator;
   readonly confirmDialog: Locator;
+  readonly confirmTitle: Locator;
+  readonly confirmText: Locator;
+  /** The warning dialog's go-ahead ("Assign anyway") and its way back ("Choose another"). */
+  readonly assignAnywayButton: Locator;
+  readonly chooseAnotherButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -51,6 +59,10 @@ export class FrPickmeRequestsPopup {
     this.toastTitle = this.toast.locator(".toast-title");
     this.toastMessage = this.toast.locator(".toast-message");
     this.confirmDialog = page.getByRole("alertdialog");
+    this.confirmTitle = this.confirmDialog.locator(".pm-confirm-title");
+    this.confirmText = this.confirmDialog.locator(".pm-confirm-text");
+    this.assignAnywayButton = this.confirmDialog.getByRole("button", { name: "Assign anyway" });
+    this.chooseAnotherButton = this.confirmDialog.getByRole("button", { name: "Choose another" });
   }
 
   /** The Active card of a request, by uid. */
@@ -135,12 +147,23 @@ export class FrPickmeRequestsPopup {
       if (w.__pmToasts) return;
       w.__pmToasts = [];
       const el = document.getElementById("toastNotification");
-      if (!el) return;
-      new MutationObserver(() => {
-        if (!el.classList.contains("show")) return;
-        const entry = `${el.querySelector(".toast-title")?.textContent ?? ""} | ${el.querySelector(".toast-message")?.textContent ?? ""}`;
-        if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
-      }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      if (el) {
+        new MutationObserver(() => {
+          if (!el.classList.contains("show")) return;
+          const entry = `${el.querySelector(".toast-title")?.textContent ?? ""} | ${el.querySelector(".toast-message")?.textContent ?? ""}`;
+          if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
+        }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      }
+      // The page's own toaster (message only, ~3 s): "toaster:success | <message>" / "toaster:error | <message>".
+      const toaster = document.querySelector(".toaster");
+      if (toaster) {
+        new MutationObserver(() => {
+          const message = toaster.querySelector(".tmsg")?.textContent ?? "";
+          if (!toaster.classList.contains("active") || !message) return;
+          const entry = `toaster:${toaster.classList.contains("notification_error") ? "error" : "success"} | ${message}`;
+          if (w.__pmToasts!.at(-1) !== entry) w.__pmToasts!.push(entry);
+        }).observe(toaster, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+      }
     });
     return () => this.page.evaluate(() => [...((window as unknown as { __pmToasts?: string[] }).__pmToasts ?? [])]);
   }

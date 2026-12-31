@@ -144,8 +144,10 @@ test.describe("ASAP dashboard: layout, cards, panel, search, views @asap-mode @m
     await dash.selectTab("new");
     const total = await dash.visibleRequestCards.count();
     test.skip(total === 0, "No ASAP requests in the queue to search");
-
-    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    const plain = await dash.searchableRequestCard();
+    // A stored name with repeated spaces can't be found by its shown name (ASAP-DASH-029)
+    test.skip(!plain, "No ASAP request whose stored rider name matches its shown name");
+    const riderName = await dash.riderNameOf(plain!);
 
     await test.step("Matching name: only matching cards stay visible", async () => {
       await dash.search(riderName);
@@ -181,7 +183,7 @@ test.describe("ASAP dashboard: layout, cards, panel, search, views @asap-mode @m
     });
     await test.step("Table columns", async () => {
       // In order; a Flight column appears between them only for orgs with flight numbers.
-      await expect(dash.listColumnHeaders).toContainText(["Requested", "Rider Details", "Pick-up & Drop-off", "Driver", "Status", "Action"]);
+      await expect(dash.listColumnHeaders).toContainText(["Requested", "Rider Details", "Pick-up", "Drop-off", "Driver", "Status", "Action"]);
     });
     await test.step("Map switches back", async () => {
       await dash.switchToMapView();
@@ -289,7 +291,10 @@ test.describe("ASAP dashboard: search edge cases @asap-mode @manager", () => {
 
   test("ASAP-DASH-013: Search ignores letter case @regression @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
     test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
-    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    const plain = await dash.searchableRequestCard();
+    // A stored name with repeated spaces can't be found by its shown name (ASAP-DASH-029)
+    test.skip(!plain, "No ASAP request whose stored rider name matches its shown name");
+    const riderName = await dash.riderNameOf(plain!);
     appWrites.reset();
 
     for (const query of [riderName.toLowerCase(), riderName.toUpperCase()]) {
@@ -303,7 +308,10 @@ test.describe("ASAP dashboard: search edge cases @asap-mode @manager", () => {
 
   test("ASAP-DASH-014: Search matches part of a name @regression @manager @prod", async ({ asapDashboardPage: dash }) => {
     test.skip((await dash.visibleRequestCards.count()) === 0, "No ASAP requests in the queue to search");
-    const riderName = await dash.riderNameOf(dash.visibleRequestCards.first());
+    const plain = await dash.searchableRequestCard();
+    // A stored name with repeated spaces can't be found by its shown name (ASAP-DASH-029)
+    test.skip(!plain, "No ASAP request whose stored rider name matches its shown name");
+    const riderName = await dash.riderNameOf(plain!);
     test.skip(riderName.length < 6, "Rider name too short for a middle-of-name search");
     const middle = riderName.slice(2, riderName.length - 2);
 
@@ -481,9 +489,10 @@ test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => 
 
   test("ASAP-DASH-023: List search finds a rider; no match shows a message whose Clear search restores the rows @regression @negative @manager @prod", async ({ asapDashboardPage: dash, appWrites }) => {
     // An ASCII name: names with non-ASCII capitals hit a known bug (ASAP-DASH-028)
-    const names = (await dash.visibleRequestCards.getByRole("heading", { level: 4 }).allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
-    const riderName = names.find((n) => /^[\x20-\x7e]+$/.test(n));
-    test.skip(!riderName, "No ASAP request with an ASCII rider name in the queue to search");
+    // and so do stored names with repeated spaces (ASAP-DASH-029)
+    const names = (await dash.visibleRequestCards.getByRole("heading", { level: 4 }).allTextContents()).map((n) => n.trim());
+    const riderName = names.find((n) => /^[\x20-\x7e]+$/.test(n) && !/\s{2,}/.test(n));
+    test.skip(!riderName, "No ASAP request with a plain ASCII rider name in the queue to search");
     await dash.switchToListView();
     await expect(dash.listRows.first()).toBeVisible();
     const rowsBefore = await dash.listRows.count();
@@ -520,6 +529,29 @@ test.describe("ASAP dashboard: List view edge cases @asap-mode @manager", () => 
     await expect(dash.listRows.first()).toBeVisible();
     await dash.searchList(riderName!);
     await expect(dash.listRows.filter({ hasText: riderName }).first()).toBeVisible();
+  });
+
+  test("ASAP-DASH-029: Map and List search find a rider whose stored name has two spaces in a row, by the name shown @regression @edge @manager @prod", async ({ asapDashboardPage: dash }) => {
+    test.fail(
+      true,
+      "Known bug (2026-12-15, roadmap 9ec20346): both searches match the stored name with its repeated spaces, while the card " +
+        "shows them collapsed, so the name an operator can see finds nothing. When this passes, delete this test.fail line."
+    );
+    const card = await dash.doubleSpacedRequestCard();
+    // Pass (and so fail the test.fail) when there is no such rider: skip instead
+    test.skip(!card, "No ASAP request whose stored rider name has repeated spaces");
+    const shown = await dash.riderNameOf(card!);
+    await test.step("Map search", async () => {
+      await dash.search(shown);
+      await expect(dash.visibleRequestCards.first()).toBeVisible();
+      await dash.clearSearch();
+    });
+    await test.step("List search", async () => {
+      await dash.switchToListView();
+      await expect(dash.listRows.first()).toBeVisible();
+      await dash.searchList(shown);
+      await expect(dash.listRows.first()).toBeVisible();
+    });
   });
 
   test("ASAP-DASH-024: List and Map show the same New Requests count @regression @manager @prod", async ({ asapDashboardPage: dash }) => {

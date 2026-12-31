@@ -131,9 +131,10 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
     await settings.open("Driver App");
     await expect(settings.tutorialButton).toBeVisible();
     await settings.tutorialButton.click();
-    await expect(settings.tutorialPlayer, "one ASAP video: the player opens directly, no list").toBeVisible();
-    await expect(settings.tutorialVideo, "ASAP-only orgs get the ASAP Rides tutorial (watch-tutorial.js)").toHaveAttribute("src", /Driver_App_Tutorial_1_ASAP\.mp4$/);
-    await expect(settings.tutorialVideo).toHaveAttribute("poster", /DriverAppASAP\.png$/);
+    // .first(): the page has two players while watch-tutorial.js loads twice (ASAP-SET-042)
+    await expect(settings.tutorialPlayer.first(), "one ASAP video: the player opens directly, no list").toBeVisible();
+    await expect(settings.tutorialVideo.first(), "ASAP-only orgs get the ASAP Rides tutorial (watch-tutorial.js)").toHaveAttribute("src", /Driver_App_Tutorial_1_ASAP\.mp4$/);
+    await expect(settings.tutorialVideo.first()).toHaveAttribute("poster", /DriverAppASAP\.png$/);
   });
 
   // ------------------------------------------------------------------ negative
@@ -158,7 +159,7 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
     }
   });
 
-  test("ASAP-SET-021: Options ASAP can't use are disabled and clicking them changes nothing @regression @negative @manager @prod", async ({
+  test("ASAP-SET-021: Options ASAP can't use are disabled and clicking them changes nothing; Automatic Driver Assignment is offered @regression @negative @manager @prod", async ({
     asapSettingsPage: settings,
   }) => {
     await settings.open("Operation Settings");
@@ -170,10 +171,12 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
       await expect(disabled).toHaveCount(2);
       await expect(pane.getByText("Please contact support to enable this setting.")).toHaveCount(2);
     });
-    await test.step("Automatic Driver Assignment is off, disabled and 'coming soon for ASAP'", async () => {
-      await expect(settings.autoAssignToggle).toBeDisabled();
+    await test.step("Automatic Driver Assignment is offered for ASAP (since 2026-12-15); never clicked: it saves on click", async () => {
+      await expect(settings.autoAssignToggle).toBeEnabled();
+      // Kept off in the test org: on, it would auto-assign the rider suite's requests
       await expect(settings.autoAssignToggle).not.toBeChecked();
-      await expect(settings.autoAssignNote).toBeVisible();
+      await expect(settings.autoAssignAsapText).toBeVisible();
+      await expect(settings.autoAssignNote).toBeHidden();
     });
     await test.step("Private Rides is disabled", async () => {
       await expect(settings.sharingGroup.and(pane.locator("[disabled]"))).toHaveCount(1);
@@ -224,5 +227,22 @@ test.describe("ASAP settings (read-only) @asap-mode @manager", () => {
     const group = settings.operationPane.locator("input[type=radio][name=driverSetting]");
     await expect(settings.driverAssignment).toHaveCount(2);
     await expect(group, "radios named driverSetting: only the two Driver Assignment choices").toHaveCount(2);
+  });
+
+  test("ASAP-SET-042: Watch Tutorial opens exactly one player, and one Close closes it @regression @edge @manager @prod", async ({
+    asapSettingsPage: settings,
+    page,
+  }) => {
+    test.fail(
+      true,
+      "Known bug (2026-12-15, roadmap 749eb0cf): watch-tutorial.js loads twice on Settings (setting.php and the included " +
+        "driver_settings.php), so two players open stacked. When this passes, delete this test.fail line."
+    );
+    await settings.open("Driver App");
+    await expect(page.locator("#tutorialPlayerModal"), "the player is on the page once").toHaveCount(1);
+    await settings.tutorialButton.click();
+    await expect(settings.tutorialPlayer).toHaveCount(1);
+    await settings.tutorialPlayer.locator("[data-close-player]").click();
+    await expect(settings.tutorialPlayer, "no player left open").toHaveCount(0);
   });
 });

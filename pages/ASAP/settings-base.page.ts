@@ -205,6 +205,17 @@ export class SettingsBasePage {
   }
 
   /**
+   * Names of the visible left-panel tabs, in page order (whitespace collapsed)
+   */
+  async getVisibleTabNames(): Promise<string[]> {
+    const names: string[] = [];
+    for (const tab of await this.page.getByRole("tab").all()) {
+      if (await tab.isVisible()) names.push(((await tab.textContent()) ?? "").replace(/\s+/g, " ").trim());
+    }
+    return names;
+  }
+
+  /**
    * Get count of visible tabs
    */
   async getTabCount(): Promise<number> {
